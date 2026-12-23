@@ -26,7 +26,16 @@ start() {
     fail "the download never started: $(<"$tmp/first.out")"
 }
 
-for signal in TERM INT HUP; do
+signals=(TERM INT HUP)
+# A signal ignored when bash starts cannot be trapped, and children inherit it:
+# so it is in a background job of a shell without job control.
+ignored=0x$(awk '$1 == "SigIgn:" { print $2 }' /proc/$$/status)
+if ((ignored & 1 << 1)); then
+    echo "note: SIGINT is ignored here, so it is not tested"
+    signals=(TERM HUP)
+fi
+
+for signal in "${signals[@]}"; do
     start
     reset_calls
     began=$SECONDS

@@ -49,7 +49,7 @@ eq "nothing installed" "[]" "$json"
 new_db
 game 7 copper-kettle "Copper Kettle" wine 1 1700000000 1.5
 read_games lutris
-eq "the entry" '[{"id":"lutris:7","source":"lutris","title":"Copper Kettle","lastPlayed":1700000000,"playtimeMin":90,"cover":"","hero":"","logo":"","launch":["lutris","lutris:rungameid/7"]}]' \
+eq "the entry" '[{"id":"lutris:7","source":"lutris","title":"Copper Kettle","lastPlayed":1700000000,"playtimeMin":90,"cover":"","hero":"","logo":"","launch":["lutris","lutris:rungameid/7"],"aliases":["lutris:slug/copper-kettle"]}]' \
     "$(jq -c . <<<"$json")"
 
 # Hidden, uninstalled and Steam games are left out; a slug used twice is not.
