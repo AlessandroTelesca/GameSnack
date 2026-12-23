@@ -3,7 +3,8 @@ import QtQuick.Effects
 import "ui"
 
 // Everything that is drawn: the art and the facts of the selected game, the play
-// button and the carousel. Whatever takes the pointer is a direct child and is
+// button, the categories and the carousel. Whatever takes the pointer is a direct
+// child, or one of the category bar which lies over the whole window, and is
 // moved by its own x and y, so that the input mask notices every move.
 Item {
     id: shelf
@@ -46,6 +47,36 @@ Item {
     property string lastId: ""
     property real wheelTurn: 0
 
+    // At once, unlike "shown": the panel and its buttons are about this one.
+    readonly property var selectedGame: entries[session.selected] ?? null
+    readonly property int detailsWidth: Math.round(Math.min(width - 2 * margin, Math.max(unit * 0.42, 260)))
+    // No room beside the facts: the panel takes their place.
+    readonly property bool stacked: width - margin - detailsWidth < info.x + info.width + gap
+    readonly property var keyHints: {
+        if (!session.navActive) return [];
+        const hint = (key, label, rank) => ({ key: key, label: label, rank: rank });
+        const found = [];
+        if (session.searching) {
+            found.push(hint("Enter", "Done", 9), hint("↑↓", "Choose", 8), hint("←→", "Cursor", 5),
+                       hint("Esc", session.search === "" ? "Close" : "Clear", 10));
+        } else if (session.detailsOpen) {
+            found.push(hint("←→", "Choose", 6), hint("Enter", "Play", 7), hint("F", "Favorite", 8),
+                       hint("H", "Hide", 9), hint("Esc", "Close details", 10));
+        } else {
+            found.push(hint("←→", "Choose", 8), hint("Enter", "Play", 9));
+            if (session.search !== "")
+                found.push(hint("/", "Edit search", 7), hint("I", "Details", 5), hint("F", "Favorite", 4),
+                           hint("Esc", "Clear", 10));
+            else
+                found.push(hint("↑↓", "Category", 6), hint("F", "Favorite", 4), hint("I", "Details", 5),
+                           hint("/", "Search", 7), hint("Esc", "Leave", 10));
+            if (session.category === "favorites" && session.search === "")
+                found.splice(2, 0, hint("Shift ←→", "Move", 3));
+        }
+        if (session.undoTitle !== "" && !session.searching) found.unshift(hint("U", "Undo", 9));
+        return found;
+    }
+
     function clamp(value: int, low: int, high: int): int {
         return Math.max(low, Math.min(high, value));
     }
@@ -86,6 +117,10 @@ Item {
             if (item && item.interactive) items.push(item);
         }
         if (play.visible) items.push(play);
+        if (more.visible) items.push(more);
+        items.push(...bar.hitItems);
+        if (details.visible) items.push(details);
+        if (toast.visible) items.push(toast);
         if (items.length !== hitItems.length || items.some((item, i) => item !== hitItems[i]))
             hitItems = items;
     }
@@ -124,7 +159,8 @@ Item {
             const drawn = card.face.mapToItem(null, 0, 0);
             row.push({
                 index: card.gameIndex, id: card.gameId, generated: card.generated,
-                hit: rect(card, card.x, card.y), drawn: rect(card.face, drawn.x, drawn.y)
+                hit: rect(card, card.x, card.y), drawn: rect(card.face, drawn.x, drawn.y),
+                favorite: card.favorite, starting: card.starting
             });
         }
         return JSON.stringify({
@@ -134,7 +170,15 @@ Item {
             empty: empty, shown: shown?.id ?? "", title: shown ? info.title : "",
             logo: info.usesLogo, facts: info.facts, art: hero.kind,
             logoBox: info.usesLogo ? { w: info.logoSize.width, h: info.logoSize.height } : null,
-            info: rect({ width: info.width, height: info.used }, info.x, info.y + info.height - info.used)
+            info: rect({ width: info.width, height: info.used }, info.x, info.y + info.height - info.used),
+            infoShown: info.visible, favorite: info.favorite, playText: play.text,
+            more: more.visible ? rect(more, more.x, more.y) : null,
+            bar: bar.report(),
+            details: details.visible ? details.report() : null,
+            toast: toast.visible ? toast.report() : null,
+            hints: hints.visible ? {
+                rect: rect(hints, hints.x, hints.y), text: hints.text
+            } : null
         });
     }
 
@@ -168,6 +212,8 @@ Item {
         pointing = true;
         session.activate(index);
         pointing = false;
+        // Nothing was started, and the press may have taken the keyboard.
+        if (session.navActive) session.keysTaken();
     }
 
     function turnWheel(delta: real): void {
@@ -232,7 +278,9 @@ Item {
         width: Math.round(Math.min(shelf.width - 2 * shelf.margin, Math.max(shelf.width * 0.34, shelf.unit * 0.6)))
         height: Math.max(0, Math.min(play.y - Math.round(shelf.height * 0.026), Math.round(shelf.height * 0.42)))
         y: play.y - Math.round(shelf.height * 0.026) - height
+        visible: !(details.visible && shelf.stacked)
         game: shelf.shown
+        favorite: shelf.shown?.favorite ?? false
         logoWidth: Math.round(Math.min(width, shelf.unit * 0.48))
         logoHeight: Math.round(shelf.height * 0.19)
         titleSize: Math.max(12, Math.round(shelf.unit * 0.058))
@@ -264,9 +312,58 @@ Item {
         width: Math.round(implicitWidth)
         height: implicitHeight
         textSize: Math.max(14, Math.round(shelf.unit * 0.021))
+        text: shelf.session.launchingId !== "" && shelf.session.launchingId === shelf.session.selectedId
+            ? "Starting…" : "Play"
         activateOnPress: shelf.session.navActive
         onActivated: shelf.activate(shelf.session.selected)
         onVisibleChanged: shelf.collectHitItems()
+    }
+
+    // Opens the panel with the facts.
+    Chip {
+        id: more
+        visible: play.visible
+        x: play.x + play.width + Math.round(play.textSize * 0.6)
+        y: play.y
+        width: play.height
+        height: play.height
+        textSize: Math.round(play.textSize * 1.1)
+        text: "i"
+        marked: shelf.session.detailsOpen
+        activateOnPress: shelf.session.navActive
+        onTouched: shelf.session.keysTaken()
+        onActivated: shelf.session.toggleDetails()
+        onVisibleChanged: Qt.callLater(shelf.collectHitItems)
+    }
+
+    CategoryBar {
+        id: bar
+        anchors.fill: parent
+        visible: shelf.session.library.ready
+            && (shelf.count > 0 || fieldShown || shelf.session.category !== "all")
+        categories: shelf.session.categories
+        current: shelf.session.search !== "" ? "" : shelf.session.category
+        // Not "All" and one source which holds the same games.
+        choices: categories.length > 2 || (categories.length === 2
+            && (!categories[1].key.startsWith("source:") || categories[1].count !== categories[0].count))
+        fieldShown: shelf.session.searching || shelf.session.search !== ""
+        typing: shelf.session.searching
+        text: shelf.session.search
+        preedit: shelf.session.preedit
+        cursor: shelf.session.cursor
+        selectionStart: shelf.session.selectionStart
+        selectionEnd: shelf.session.selectionEnd
+        activateOnPress: shelf.session.navActive
+        textSize: Math.max(12, Math.round(shelf.unit * 0.0172))
+        start: shelf.margin
+        end: shelf.width - shelf.margin
+        middle: shelf.rowTop - Math.round(shelf.shelfSpace / 2)
+        onTouched: shelf.session.keysTaken()
+        onChosen: key => shelf.session.setCategory(key)
+        onStepped: step => shelf.session.nextCategory(step)
+        onSearchAsked: shelf.session.openSearch()
+        onSearchCleared: shelf.session.closeSearch()
+        onHitItemsChanged: shelf.collectHitItems()
     }
 
     // The rounded outline of a cover, for all cards.
@@ -307,6 +404,8 @@ Item {
             }
 
             selected: gameIndex === selectedIndex
+            favorite: game?.favorite ?? false
+            starting: shelf.session.launchingId === gameId
             interactive: gameIndex >= 0 && column >= 0 && column < shelf.places
             peek: gameIndex >= 0 && column === shelf.places
             navActive: shelf.session.navActive
@@ -354,5 +453,66 @@ Item {
                 border.color: "#60000000"
             }
         }
+    }
+
+    Details {
+        id: details
+        visible: shelf.session.detailsOpen && shelf.selectedGame !== null
+        game: shelf.selectedGame
+        source: shelf.selectedGame ? shelf.session.sourceName(shelf.selectedGame.source) : ""
+        textSize: Math.max(12, Math.round(shelf.unit * 0.0165))
+        activateOnPress: shelf.session.navActive
+        // Right of the facts, level with the button; or in the place of the facts.
+        readonly property int floor: shelf.stacked ? play.y - Math.round(shelf.height * 0.026) : play.y + play.height
+        width: shelf.stacked
+            ? Math.min(shelf.width - 2 * shelf.margin, Math.max(shelf.detailsWidth, Math.round(shelf.unit * 0.62)))
+            : shelf.detailsWidth
+        height: Math.min(implicitHeight, floor - Math.round(shelf.margin * 0.3))
+        x: shelf.stacked ? shelf.margin : shelf.width - shelf.margin - width
+        y: floor - height
+        onTouched: shelf.session.keysTaken()
+        onClosed: shelf.session.detailsOpen = false
+        onFavored: shelf.session.favorite()
+        onHid: shelf.session.hide()
+        onVisibleChanged: Qt.callLater(shelf.collectHitItems)
+    }
+
+    Toast {
+        id: toast
+        // In the row of the categories if there is room, else at the top.
+        readonly property bool beside: shelf.width - shelf.margin - implicitWidth >= bar.used + 2 * bar.gap
+        visible: shelf.session.undoTitle !== ""
+        title: shelf.session.undoTitle
+        textSize: bar.textSize
+        room: shelf.width - 2 * shelf.margin
+        activateOnPress: shelf.session.navActive
+        width: implicitWidth
+        height: implicitHeight
+        x: beside ? shelf.width - shelf.margin - width : Math.round((shelf.width - width) / 2)
+        y: beside ? bar.middle - Math.round(height / 2) : Math.round(shelf.margin * 0.4)
+        onTouched: shelf.session.keysTaken()
+        onUndone: shelf.session.undoHide()
+        onDismissed: shelf.session.forgetHidden()
+        onVisibleChanged: Qt.callLater(shelf.collectHitItems)
+    }
+
+    // Under the row, only while the keys are GameSnack's. Takes no pointer.
+    Hints {
+        id: hints
+        visible: shelf.session.navActive
+        keys: shelf.keyHints
+        textSize: Math.max(11, Math.round(shelf.unit * 0.0142))
+        room: shelf.width - 2 * shelf.margin
+        x: shelf.margin
+        y: Math.min(shelf.height - implicitHeight - 1,
+                    shelf.floorY + Math.round((shelf.height - shelf.floorY) * 0.69 - implicitHeight / 2))
+        width: implicitWidth
+        height: implicitHeight
+    }
+
+    Binding {
+        target: shelf.session
+        property: "pageSize"
+        value: shelf.places
     }
 }

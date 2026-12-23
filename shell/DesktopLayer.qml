@@ -99,5 +99,16 @@ PanelWindow {
         function move(id: string, step: int): void {
             window.session.move(id, step);
         }
+
+        // What is open, beside the view.
+        function ui(): string {
+            const session = window.session;
+            return JSON.stringify({
+                nav: session.navActive, searching: session.searching, search: session.search,
+                cursor: session.cursor, details: session.detailsOpen, undoable: session.undoable,
+                launching: session.launchingId, category: session.category, selectedId: session.selectedId,
+                pageSize: session.pageSize
+            });
+        }
     }
 }

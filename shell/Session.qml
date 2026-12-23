@@ -26,6 +26,22 @@ Scope {
     // Not empty: "entries" are the games with every word of it, whatever the
     // category.
     property string search: ""
+    // The search field takes what is typed.
+    property bool searching: false
+    // What an input method is composing in the field, its cursor and selection.
+    property string preedit: ""
+    property int cursor: 0
+    property int selectionStart: 0
+    property int selectionEnd: 0
+    // The panel with the facts of the selected game.
+    property bool detailsOpen: false
+    // Games hidden with hide(), the latest last, which undoHide() brings back.
+    property var undoable: []
+    readonly property string undoTitle: byId.get(undoable[undoable.length - 1])?.title ?? ""
+    // How many games a page is; the shelf knows.
+    property int pageSize: 5
+    // The search ends as soon as the launch under way is over.
+    property bool searchEnds: false
     property var hiddenGames: []
     readonly property alias favorites: userState.favorites
     readonly property var favoriteSet: new Set(userState.favorites)
@@ -52,6 +68,8 @@ Scope {
     // goBack: nothing was done with the output, so the previous one can have the
     // focus again.
     signal navEnded(goBack: bool)
+    // The pointer was pressed on a control, which may have taken the keyboard.
+    signal keysTaken
     // "entries", "selected" or both changed; emitted once they agree.
     signal changed
 
@@ -59,6 +77,7 @@ Scope {
         if (navActive) return;
         // The desktop is being looked at again.
         if (release(false)) refresh(true);
+        searchEnds = false;
         navRound++;
         navActive = true;
         console.info("gamesnack: nav on");
@@ -71,6 +90,13 @@ Scope {
         if (!navActive) return;
         navActive = false;
         console.info("gamesnack: nav off: " + reason);
+        searching = false;
+        detailsOpen = false;
+        // Without the keyboard nothing can edit a search, and a shelf which shows
+        // only its results would look as if games were gone. After a launch they
+        // stay until it is over, so that nothing moves meanwhile.
+        searchEnds = search !== "";
+        if (reason !== "activated" || launchingId === "") endSearch();
         navEnded(reason === "escape" || reason === "command" || reason === "no focus");
     }
 
@@ -88,7 +114,120 @@ Scope {
         if (entries.length === 0) return;
         select(index);
         console.info("gamesnack: activate " + selected);
-        if (launcher.launch(entries[selected])) endNav("activated");
+        if (!launcher.launch(entries[selected])) return;
+        detailsOpen = false;
+        endNav("activated");
+    }
+
+    function endSearch(): void {
+        if (!searchEnds) return;
+        searchEnds = false;
+        if (navActive || search === "") return;
+        search = "";
+        refresh(true);
+    }
+
+    // What the keys do, one function each, for a controller to call as well.
+    // They work at rest too.
+    function left(): void {
+        select(selected - 1);
+    }
+
+    function right(): void {
+        select(selected + 1);
+    }
+
+    // In the search field: along the results, so that nothing typed is lost.
+    function up(): void {
+        if (searching) left();
+        else nextCategory(-1);
+    }
+
+    function down(): void {
+        if (searching) right();
+        else nextCategory(1);
+    }
+
+    function first(): void {
+        select(0);
+    }
+
+    function last(): void {
+        select(entries.length - 1);
+    }
+
+    function page(step: int): void {
+        select(selected + step * pageSize);
+    }
+
+    // Enter: leaves the search field and keeps the results, or plays.
+    function accept(): void {
+        if (searching) searching = false;
+        else activate(selected);
+    }
+
+    // Escape: closes one thing at a time, navigation mode last.
+    function back(): void {
+        if (searching) closeSearch();
+        else if (detailsOpen) detailsOpen = false;
+        else if (search !== "") setSearch("");
+        else endNav("escape");
+    }
+
+    // The field needs the keyboard, so this turns navigation mode on.
+    function openSearch(): void {
+        startNav();
+        searching = true;
+    }
+
+    function closeSearch(): void {
+        searching = false;
+        setSearch("");
+    }
+
+    function toggleDetails(): void {
+        detailsOpen = !detailsOpen && entries.length > 0;
+    }
+
+    function favorite(): void {
+        if (entries.length > 0) toggleFavorite(entries[selected].id);
+    }
+
+    // Moves the selected game in Favorites; elsewhere it is left or right.
+    function reorder(step: int): void {
+        if (category === "favorites" && search === "") move(selectedId, step);
+        else select(selected + step);
+    }
+
+    // Hides the selected game, or brings it back if it is a hidden one.
+    function hide(): void {
+        const game = entries[selected];
+        if (game === undefined) return;
+        const id = game.id;
+        const hidden = game.hidden;
+        setHidden(id, !hidden);
+        if (hidden) return;
+        undoable = undoable.concat(id);
+        forgetting.restart();
+    }
+
+    function undoHide(): void {
+        if (undoable.length === 0) return;
+        const id = undoable[undoable.length - 1];
+        undoable = undoable.slice(0, -1);
+        forgetting.restart();
+        setHidden(id, false);
+        const index = entries.findIndex(game => game.id === id);
+        if (index >= 0) select(index);
+    }
+
+    function forgetHidden(): void {
+        undoable = [];
+    }
+
+    function sourceName(source: string): string {
+        if (source === "") return "Unknown";
+        return sourceNames.hasOwnProperty(source) ? sourceNames[source] : source[0].toUpperCase() + source.slice(1);
     }
 
     function windowOpened(): void {
@@ -103,6 +242,7 @@ Scope {
 
     function setCategory(key: string): void {
         if (key === "hidden" ? hiddenGames.length === 0 : !categories.some(other => other.key === key)) return;
+        searching = false;
         search = "";
         category = key;
         viewChanged();
@@ -229,12 +369,13 @@ Scope {
         for (const name of Array.from(sources.keys()).sort((a, b) => place(a) - place(b) || a.localeCompare(b)))
             found.push({
                 key: "source:" + name,
-                name: known.includes(name) ? sourceNames[name] : name[0].toUpperCase() + name.slice(1),
+                name: sourceName(name),
                 count: sources.get(name)
             });
         if (JSON.stringify(found) !== JSON.stringify(categories)) categories = found;
         if (category === "hidden" ? gone.length === 0 : !found.some(other => other.key === category))
             category = "all";
+        if (undoable.some(id => !hidden.has(id))) undoable = undoable.filter(id => hidden.has(id));
     }
 
     // Without case, accents and apostrophes.
@@ -289,6 +430,7 @@ Scope {
         entries = list;
         selected = index;
         selectedId = list[index]?.id ?? "";
+        if (list.length === 0) detailsOpen = false;
         changed();
     }
 
@@ -309,5 +451,13 @@ Scope {
     Launcher {
         id: launcher
         onAccepted: id => root.started(id)
+        onLaunchingIdChanged: if (launchingId === "") root.endSearch()
+    }
+
+    // How long hiding can be undone here; the variable is for the tests.
+    Timer {
+        id: forgetting
+        interval: Number(Quickshell.env("GAMESNACK_UNDO_MS")) || 20000
+        onTriggered: root.forgetHidden()
     }
 }

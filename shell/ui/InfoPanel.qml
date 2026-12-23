@@ -7,6 +7,7 @@ Item {
     id: panel
 
     property var game: null
+    property bool favorite: false
     // The most room a logo may take.
     property real logoWidth
     property real logoHeight
@@ -189,17 +190,33 @@ Item {
             elide: Text.ElideRight
         }
 
-        Text {
-            id: facts
-            visible: text !== ""
+        Row {
+            id: factRow
+            visible: star.visible || facts.text !== ""
             width: parent.width
-            text: Format.facts(panel.game, new Date())
-            textFormat: Text.PlainText
-            color: Theme.text
-            font.family: Theme.font
-            font.pixelSize: panel.factSize
-            font.weight: Font.DemiBold
-            elide: Text.ElideRight
+            spacing: Math.round(panel.factSize * 0.45)
+
+            // The mark of a favorite.
+            Icon {
+                id: star
+                anchors.verticalCenter: parent.verticalCenter
+                visible: panel.favorite
+                name: "star"
+                color: Theme.accent
+                size: Math.round(panel.factSize * 1.05)
+            }
+
+            Text {
+                id: facts
+                width: factRow.width - (star.visible ? star.width + factRow.spacing : 0)
+                text: Format.facts(panel.game, new Date()) || (panel.favorite ? "Favorite" : "")
+                textFormat: Text.PlainText
+                color: Theme.text
+                font.family: Theme.font
+                font.pixelSize: panel.factSize
+                font.weight: Font.DemiBold
+                elide: Text.ElideRight
+            }
         }
     }
 }

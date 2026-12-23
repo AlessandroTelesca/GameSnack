@@ -9,8 +9,11 @@ Item {
     // cancels the click.
     property bool activateOnPress: false
     property int textSize
+    property string text: "Play"
 
     signal activated
+    // Every press, before what it does.
+    signal touched
 
     implicitWidth: row.implicitWidth + textSize * 2.8
     implicitHeight: Math.round(textSize * 2.7)
@@ -52,7 +55,7 @@ Item {
             }
 
             Text {
-                text: "Play"
+                text: button.text
                 textFormat: Text.PlainText
                 color: Theme.accentText
                 font.family: Theme.font
@@ -62,16 +65,11 @@ Item {
         }
     }
 
-    MouseArea {
+    Press {
         id: pointer
-        // Whether this press has activated already.
-        property bool spent: false
         anchors.fill: parent
-        hoverEnabled: true
-        onPressed: {
-            spent = button.activateOnPress;
-            if (spent) button.activated();
-        }
-        onClicked: if (!spent) button.activated()
+        activateOnPress: button.activateOnPress
+        onTouched: button.touched()
+        onActivated: button.activated()
     }
 }

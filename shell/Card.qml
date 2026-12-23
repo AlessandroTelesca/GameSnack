@@ -16,6 +16,9 @@ Item {
     // The one waiting after the row: seen faintly, as a sign that there is more.
     property bool peek: false
     property bool navActive: false
+    property bool favorite: false
+    // Its game is on its way.
+    property bool starting: false
     property bool animate: false
     property size grown
     property Item mask
@@ -149,6 +152,55 @@ Item {
                 color: "black"
                 opacity: card.selected ? 0 : 0.18
                 Behavior on opacity { NumberAnimation { duration: Theme.move } }
+            }
+
+            // Stands still: nothing is to be drawn while the game loads.
+            Rectangle {
+                anchors.fill: parent
+                visible: card.starting
+                color: "#a6000000"
+            }
+        }
+
+        Rectangle {
+            visible: card.starting
+            anchors.centerIn: parent
+            width: Math.min(parent.width, Math.ceil(wait.implicitWidth + wait.font.pixelSize * 1.6))
+            height: Math.round(wait.font.pixelSize * 2.2)
+            radius: height / 2
+            color: Theme.panel
+            border.width: 1
+            border.color: Theme.accent
+
+            Text {
+                id: wait
+                anchors.centerIn: parent
+                text: "Starting…"
+                textFormat: Text.PlainText
+                color: Theme.text
+                font.family: Theme.font
+                font.pixelSize: Math.max(10, Math.round(card.grown.width * 0.09))
+                font.weight: Font.DemiBold
+            }
+        }
+
+        // The mark of a favorite.
+        Rectangle {
+            visible: card.favorite
+            width: Math.round(parent.width * 0.19)
+            height: width
+            x: parent.width - width - Math.round(width * 0.25)
+            y: Math.round(width * 0.25)
+            radius: width / 2
+            color: "#d0101013"
+            border.width: 1
+            border.color: "#40ffffff"
+
+            Icon {
+                anchors.centerIn: parent
+                name: "star"
+                color: Theme.accent
+                size: Math.round(parent.width * 0.66)
             }
         }
 

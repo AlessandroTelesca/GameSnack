@@ -4,7 +4,8 @@ import Quickshell.Wayland
 
 // Holds the keyboard during navigation mode, and exists only then. niri gives
 // on-demand focus to a newly mapped surface, not to one that merely changes its
-// keyboard interactivity, and remapping the cards would make them blink.
+// keyboard interactivity, and remapping the cards would make them blink. What
+// the keys do is in Session; the search field is shown by the shelf.
 //
 // Automatic mode asks for exclusive focus instead. On the bottom layer niri
 // honours it only while no window has the focus, any other surface that wants
@@ -25,6 +26,111 @@ PanelWindow {
         if (round === session.navRound) dropped(reason);
     }
 
+    // A click on a control of the shelf takes an on-demand keyboard away. A newly
+    // mapped surface gets it back.
+    function reclaim(): void {
+        if (automatic || !session.navActive || round !== session.navRound) return;
+        hadFocus = false;
+        visible = false;
+        visible = true;
+    }
+
+    // Gives the keys to the search field or to the commands.
+    function aim(): void {
+        if (!session.searching) {
+            commands.forceActiveFocus();
+            return;
+        }
+        field.text = session.search;
+        field.cursorPosition = field.length;
+        field.forceActiveFocus();
+        report();
+    }
+
+    function report(): void {
+        session.cursor = field.cursorPosition;
+        session.selectionStart = field.selectionStart;
+        session.selectionEnd = field.selectionEnd;
+    }
+
+    // Keys which mean the same with and without the field. True if it was one.
+    function common(event: var): bool {
+        const once = !event.isAutoRepeat;
+        switch (event.key) {
+        case Qt.Key_Up:
+            session.up();
+            return true;
+        case Qt.Key_Down:
+            session.down();
+            return true;
+        case Qt.Key_PageUp:
+            session.page(-1);
+            return true;
+        case Qt.Key_PageDown:
+            session.page(1);
+            return true;
+        // A held key must not go on to what comes after: to leaving the mode, or
+        // to a launch.
+        case Qt.Key_Escape:
+            if (once) session.back();
+            return true;
+        case Qt.Key_Return:
+        case Qt.Key_Enter:
+            if (once) session.accept();
+            return true;
+        }
+        return false;
+    }
+
+    function command(event: var): bool {
+        if (common(event)) return true;
+        const once = !event.isAutoRepeat;
+        const shift = event.modifiers & Qt.ShiftModifier;
+        switch (event.key) {
+        case Qt.Key_Left:
+            if (shift) session.reorder(-1);
+            else session.left();
+            return true;
+        case Qt.Key_Right:
+            if (shift) session.reorder(1);
+            else session.right();
+            return true;
+        case Qt.Key_Home:
+            session.first();
+            return true;
+        case Qt.Key_End:
+            session.last();
+            return true;
+        }
+        if (event.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return false;
+        if (event.modifiers & Qt.ControlModifier) {
+            if (event.key !== Qt.Key_Z) return false;
+            if (once) session.undoHide();
+            return true;
+        }
+        // By what is typed, as "/" is shifted on many layouts.
+        if (event.text === "/" || event.key === Qt.Key_Slash) {
+            if (once) session.openSearch();
+            return true;
+        }
+        switch (event.key) {
+        case Qt.Key_F:
+            if (once) session.favorite();
+            return true;
+        case Qt.Key_I:
+            if (once) session.toggleDetails();
+            return true;
+        // Only with the facts of the game in sight.
+        case Qt.Key_H:
+            if (once && session.detailsOpen) session.hide();
+            return true;
+        case Qt.Key_U:
+            if (once) session.undoHide();
+            return true;
+        }
+        return false;
+    }
+
     anchors {
         top: true
         left: true
@@ -40,11 +146,28 @@ PanelWindow {
     WlrLayershell.namespace: "gamesnack-keys"
     WlrLayershell.keyboardFocus: automatic ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
 
-    Component.onCompleted: round = session.navRound
+    Component.onCompleted: {
+        round = session.navRound;
+        aim();
+    }
+
+    Connections {
+        target: window.session
+
+        function onSearchingChanged(): void {
+            window.aim();
+        }
+
+        function onSearchChanged(): void {
+            if (field.text !== window.session.search) field.text = window.session.search;
+        }
+
+        function onKeysTaken(): void {
+            window.reclaim();
+        }
+    }
 
     Item {
-        focus: true
-
         // niri takes the focus away when the user focuses or opens a window,
         // clicks elsewhere or changes output or workspace.
         readonly property bool focused: Window.active
@@ -57,25 +180,32 @@ PanelWindow {
             }
         }
 
-        Keys.onPressed: event => {
-            switch (event.key) {
-            case Qt.Key_Left:
-                window.session.select(window.session.selected - 1);
-                break;
-            case Qt.Key_Right:
-                window.session.select(window.session.selected + 1);
-                break;
-            case Qt.Key_Return:
-            case Qt.Key_Enter:
-                window.session.activate(window.session.selected);
-                break;
-            case Qt.Key_Escape:
-                if (window.round === window.session.navRound) window.session.endNav("escape");
-                break;
-            default:
-                return;
+        Item {
+            id: commands
+            focus: true
+            Keys.onPressed: event => event.accepted = window.round === window.session.navRound && window.command(event)
+        }
+
+        // Never seen: it takes what is typed, with dead keys, compose and input
+        // methods, and the shelf shows it.
+        TextInput {
+            id: field
+            opacity: 0
+            maximumLength: 80
+            // A blinking cursor would draw frames for nobody.
+            onCursorVisibleChanged: if (cursorVisible) cursorVisible = false
+            onTextEdited: window.session.setSearch(text)
+            onPreeditTextChanged: window.session.preedit = preeditText
+            onCursorPositionChanged: window.report()
+            onSelectionStartChanged: window.report()
+            onSelectionEndChanged: window.report()
+
+            Keys.priority: Keys.BeforeItem
+            Keys.onPressed: event => {
+                // Tab would be typed.
+                event.accepted = window.round === window.session.navRound
+                    && (window.common(event) || event.key === Qt.Key_Tab);
             }
-            event.accepted = true;
         }
     }
 

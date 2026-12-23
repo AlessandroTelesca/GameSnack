@@ -37,6 +37,20 @@ function playtime(minutes) {
     return Math.floor(minutes / 60) + " h in total";
 }
 
+function date(seconds) {
+    const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September",
+                    "October", "November", "December"];
+    const then = new Date(seconds * 1000);
+    return then.getDate() + " " + months[then.getMonth()] + " " + then.getFullYear();
+}
+
+function duration(minutes) {
+    const hours = Math.floor(minutes / 60);
+    const rest = Math.floor(minutes % 60);
+    if (hours === 0) return rest + " min";
+    return hours + " h" + (rest > 0 ? " " + rest + " min" : "");
+}
+
 // What is known about a game, in one line.
 function facts(game, now) {
     if (!game) return "";

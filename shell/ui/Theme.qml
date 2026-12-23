@@ -9,6 +9,11 @@ Singleton {
     readonly property color accentText: "#22160a"
     readonly property color text: "#f8f6f3"
     readonly property color textDim: "#e8e5e0"
+    // Behind controls and panels, dark enough to carry text on any wallpaper.
+    readonly property color chip: "#ad0e0e11"
+    readonly property color chipHover: "#d923232a"
+    readonly property color panel: "#ec121216"
+    readonly property color edge: "#2effffff"
 
     readonly property string font: {
         const installed = Qt.fontFamilies();

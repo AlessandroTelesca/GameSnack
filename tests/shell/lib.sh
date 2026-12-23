@@ -202,13 +202,45 @@ nav_ended() {
 # The compositor does not send a keymap equal to the last one again, so a surface
 # that has just got the keyboard would read the key code of wtype with its own
 # keymap, where it is Escape. A spare key, which nothing listens to, keeps each
-# keymap unlike the one before.
+# keymap unlike the one before. (Not F14, which a text field takes for Undo.)
 presses=0
+spare() {
+    presses=$((presses + 1))
+    spare_key=F$((13 + 2 * (presses % 2)))
+}
+
 press() {
     local key
     for key in "$@"; do
-        presses=$((presses + 1))
-        wtype -k "F$((13 + presses % 2))" -k "$key"
+        spare
+        wtype -k "$spare_key" -k "$key"
+    done
+}
+
+# chord MODIFIER KEY
+chord() {
+    spare
+    wtype -k "$spare_key" -M "$1" -k "$2" -m "$1"
+}
+
+# enter TEXT: typed into GameSnack, to which the keys go.
+enter() {
+    spare
+    wtype -k "$spare_key" -- "$1"
+}
+
+# ui_is JQ-FILTER: of what is open. Needs GAMESNACK_DEBUG=1.
+ui_is() {
+    local reply
+    reply=$(debug ui 2>/dev/null) && jq -e "$1" <<<"$(grep -m1 '^{' <<<"$reply")" >/dev/null
+}
+
+# expect_ui DESCRIPTION JQ-FILTER
+expect_ui() {
+    local deadline=$((SECONDS + 10))
+    until ui_is "$2"; do
+        ((SECONDS < deadline)) || die "$1: $(debug ui) $(debug view)"
+        sleep 0.02
     done
 }
 
