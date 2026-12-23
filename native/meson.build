@@ -16,3 +16,9 @@ add_project_link_arguments(cc.get_supported_link_arguments('-Wl,-z,relro', '-Wl,
   language: 'c')
 
 executable('shortcuts2json', 'shortcuts2json.c')
+
+# Gamepad input for the UI. Without SDL3 there is none.
+sdl3 = dependency('sdl3', required: false)
+if sdl3.found()
+  executable('gamesnack-pad', ['gamesnack-pad.c', 'padlogic.c'], dependencies: sdl3)
+endif
