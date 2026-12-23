@@ -16,6 +16,8 @@ Scope {
     // The games on offer, in order. Filters over the library belong here.
     property var entries: []
     readonly property alias library: library
+    // The id of the game being started, "" if none. See Launcher.
+    readonly property alias launchingId: launcher.launchingId
 
     signal navStarted
     // goBack: nothing was done with the output, so the previous one can have the
@@ -49,12 +51,17 @@ Scope {
         changed();
     }
 
-    // Launching ends navigation mode. There is nothing to launch yet.
+    // Launching ends navigation mode, so that the window of the game gets the
+    // keyboard. An entry without a command leaves everything as it is.
     function activate(index: int): void {
         if (entries.length === 0) return;
         select(index);
         console.info("gamesnack: activate " + selected);
-        endNav("activated");
+        if (launcher.launch(entries[selected])) endNav("activated");
+    }
+
+    function windowOpened(): void {
+        launcher.windowOpened();
     }
 
     // A new list: the selection stays on the same game, or goes to the closest
@@ -75,4 +82,6 @@ Scope {
         id: library
         onGamesChanged: root.show(games)
     }
+
+    Launcher { id: launcher }
 }

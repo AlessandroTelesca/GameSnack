@@ -219,16 +219,17 @@ start_probe
 expect 0 "" nav off
 close
 
-# A launch ends it. Without a window it is back after some seconds.
+# A launch ends it. Without a window it is back once the launch no longer counts
+# as on its way, after 15 s.
 press Return
 nav_ended activated
 stays_off "after a launch"
 launched=$SECONDS
 until status_is '.nav'; do
-    ((SECONDS < launched + 15)) || die "not back after a launch without a window"
+    ((SECONDS < launched + 20)) || die "not back after a launch without a window"
     sleep 0.1
 done
-((SECONDS - launched >= 8)) || die "back too soon after a launch"
+((SECONDS - launched >= 13)) || die "back too soon after a launch"
 wait_for "its key surface" auto_surface_up
 # With a window, it is back when the window is closed.
 press Return
@@ -445,7 +446,4 @@ came_on "$before"
 stop
 wait_for "the surface to go away" no_surface
 
-if grep -E '^ *(WARN|ERROR|CRITICAL|FATAL)' "$log" |
-    grep -vF -e "gamesnack: settings: " -e "gamesnack: no event stream from niri"; then
-    die "warnings or errors in the log"
-fi
+log_clean "gamesnack: settings: " "gamesnack: no event stream from niri"

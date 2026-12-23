@@ -14,6 +14,7 @@ Scope {
     // The window that has the keyboard, null if none has.
     readonly property var focusedWindowId: internal.focusedWindowId
 
+    signal windowOpened(id: var)
     signal windowClosed(id: var)
     // A workspace has another active window now.
     signal windowActivated
@@ -85,12 +86,14 @@ Scope {
                 return;
             } else if (event.WindowOpenedOrChanged) {
                 const window = event.WindowOpenedOrChanged.window;
+                const opened = !windows.has(window.id);
                 if (window.is_focused) focus(window.id);
                 else if (focusedWindowId === window.id) focus(null);
                 // Also sent for every change of a title.
                 if (windows.get(window.id) === window.workspace_id) return;
                 windows.set(window.id, window.workspace_id);
                 update();
+                if (opened) root.windowOpened(window.id);
             } else if (event.WindowClosed) {
                 const id = event.WindowClosed.id;
                 windows.delete(id);

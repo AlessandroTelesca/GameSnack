@@ -1,4 +1,4 @@
-# The desktop layer: surfaces, input and keyboard focus
+# The desktop layer: surfaces, input, keyboard focus and the library
 
 Measured and tested with niri 26.04 and Quickshell 0.2.1.
 
@@ -6,21 +6,24 @@ Measured and tested with niri 26.04 and Quickshell 0.2.1.
 
 | Namespace | Exists | Size | Input | Keyboard interactivity |
 |---|---|---|---|---|
-| `gamesnack` | while the configured output is connected | the output, minus what bars reserve | the cards only | always `none` |
+| `gamesnack` | while the configured output is connected | the output, minus what bars reserve | the visible covers and the play button | always `none` |
 | `gamesnack-keys` | only during navigation mode | 1 x 1, top left | none | `on-demand` when asked for, `exclusive` in automatic mode |
 
 Both are layer-shell surfaces on the bottom layer with exclusive zone 0. There
 is never an xdg toplevel: GameSnack must not show up as a window in bars.
 
-**Input mask** (`DesktopLayer.qml`): one `Region` per card, everything else
-clicks through. In Quickshell 0.2.1 a `Region { item }` follows only that
-item's own `x`, `y`, `width` and `height`, not those of its parents, and not
-`scale`. Cards are therefore direct children of an item at the window origin
-and are moved and resized, never transformed.
+**Input mask** (`DesktopLayer.qml`): one `Region` for every visible cover and
+one for the play button (`Shelf.hitItems`), everything else clicks through. In
+Quickshell 0.2.1 a `Region { item }` follows only that item's own `x`, `y`,
+`width` and `height`, not those of its parents, and not `scale`. Covers and
+button are therefore direct children of an item at the window origin and are
+moved and resized, never transformed. The regions sit at the target geometry at
+once; only what is drawn follows with an animation.
 
 ## Keyboard focus
 
-At rest GameSnack has no keyboard focus, and clicking a card takes none.
+At rest GameSnack has no keyboard focus, and clicking a cover or the play button
+takes none.
 
 Navigation mode is either asked for (`gamesnack nav`) or turns itself on, see
 [Automatic mode](#automatic-mode). Asked for, in order:
@@ -42,7 +45,7 @@ It ends on:
 |---|---|---|
 | Escape, `nav off` | key, IPC | focused again |
 | no focus within 1 s (fullscreen window, overview) | timer, one log line | focused again |
-| Enter, pressing a card | key, pointer | stay |
+| a launch: Enter, pressing a cover or the play button | key, pointer | stay |
 | click elsewhere, new window, most focus key bindings, output or workspace change | the key surface loses the keyboard | stay |
 | window focused by an action that leaves the keyboard where it is | event stream | stay |
 | configured output gone or changed in the settings | settings, screens | stay |
@@ -76,7 +79,7 @@ condition of the mode, and it does the rest by itself:
 | coming back to the output | output gone or changed in the settings | it is there and empty |
 | setting switched on, event stream back | setting switched off, event stream lost | the reverse |
 | | Escape, `nav off` | the desktop has been left and is empty again, or `gamesnack nav` |
-| | a launch (Enter, pressing a card) | the same, or 10 s without a window |
+| | a launch (Enter, pressing a cover or the play button) | the desktop has been left, the launch has failed, or 15 s without a new window |
 
 A start waits 120 ms, so that passing over an empty workspace, or a window
 closing while another opens, does nothing.
@@ -88,13 +91,59 @@ starts an ordinary session, as anywhere else, with its `on-demand` surface and
 its ways out; if it loses the keyboard on an empty desktop, automatic mode takes
 over. A session that is already on is not changed by `nav on`.
 
+After a launch the mode is held off for as long as the game is on its way
+(`Session.launchingId`), also when the launch was a click at rest. A new window
+ends that, and normally the desktop is then not empty anyway. When a game takes
+longer than 15 s the mode comes back while there is nothing to see yet. That
+cannot take the keyboard from the game: niri honours `exclusive` focus on the
+bottom layer only while no window has the focus, so the window gets the keys
+when it opens (tested).
+
+## The library: scanning and launching
+
+`Scanner.qml` runs `backend/scan.sh`, which writes `library.json` only if it has
+changed; `Library.qml` reads the file. Scans run
+
+| When | How soon |
+|---|---|
+| GameSnack starts | at once |
+| a window closes | 2 s after the last close, and for this reason not more often than every 10 s; no close is forgotten |
+| every 5 minutes | |
+| `gamesnack refresh` | the command runs `scan.sh` itself, also without a running GameSnack; its exit status is the scan's |
+
+Never two of them at once: a reason that comes up during a scan causes one more
+after it. A scan that takes longer than 60 s is stopped, and killed 5 s later.
+Its warnings are logged when they differ from those of the scan before, so a
+drive that is not mounted is mentioned once. A scan that fails as a whole gives
+one line and leaves the library as it is. If nothing changed, nothing is written
+and nothing is drawn.
+
+`Launcher.qml` starts the `launch` array of an entry with
+`niri msg action spawn -- ...`, so the game is a child of niri and outlives
+GameSnack. The arguments are untrusted and pass through no shell; niri itself
+expands a `~/` at the start of the first one, the program.
+
+| Situation | What happens |
+|---|---|
+| activation | `gamesnack: activate <index>`, navigation mode ends, `gamesnack: launch <id>` once niri has taken the command |
+| entry without a command | one warning, nothing else changes |
+| the same game again within 15 s, no new window since | `gamesnack: already starting <id>`, nothing is started; navigation mode ends all the same |
+| another game meanwhile | started |
+| niri missing, failing, or silent for 3 s | one warning, `gamesnack: cannot launch <id>: ...`; the same game may be tried again at once |
+
+`Session.launchingId` is the id of the game on its way, for the UI to show: set
+by the activation, `""` again when any new window opens (that of the game cannot
+be told apart), the launch fails, or 15 s have passed. niri does not report
+whether the program could be run at all: a command that does not exist looks
+like a game without a window.
+
 ## niri's event stream
 
 `Niri.qml` runs `niri msg --json event-stream` for as long as GameSnack does and
 keeps only: per output the workspace it shows, the focused workspace, the
 workspace of every window and the focused window. It offers `connected`,
 `focusedOutput`, `focusedWindowId`, `isEmpty(output)` and the signals
-`windowClosed`, `windowActivated` and `workspaceFocused`. When the stream ends,
+`windowOpened`, `windowClosed`, `windowActivated` and `workspaceFocused`. When the stream ends,
 everything is cleared, one line is logged and it is started again after 1, 2,
 5 and then every 30 s. An explicit `nav` works without it.
 
@@ -111,8 +160,8 @@ everything is cleared, one line is logged and it is started again after 1, 2,
 
 - The visible surface stays at `none`. Giving it any other value lets a click
   on a card take the keyboard from the window the user is typing in.
-- **Pressing** a card activates it during navigation mode, releasing it at
-  rest. The press makes niri take the keyboard away, on which Qt cancels the
+- **Pressing** a cover or the play button activates it during navigation mode,
+  releasing it at rest. The press makes niri take the keyboard away, on which Qt cancels the
   click: one held for more than an instant never completes.
 - The window watch is needed for a session asked for. Some niri actions, from a
   key binding or its IPC (`focus-window`, `focus-window-previous`, switching
@@ -123,12 +172,17 @@ everything is cleared, one line is logged and it is started again after 1, 2,
   after `focus-monitor` must not count.
 - Automatic mode must not start through `OutputFocus.qml`: the user may be gone
   to the other output by the time niri answers, and would be pulled back.
-- Automatic mode is told apart from a launch by how it ends: `navEnded` with
-  `goBack` false and not caused by `AutoNav.drop()` counts as a launch. Ends
-  which the user did not choose must go through `drop()`.
+- Automatic mode tells a launch by how the mode ends: `navEnded` with `goBack`
+  false and not caused by `AutoNav.drop()`. Ends which the user did not choose
+  must go through `drop()`.
 - `gamesnack run` holds a lock on a file descriptor that children inherit. A
-  `niri msg` call must be short-lived (there is a 1 s watchdog), and the event
-  stream runs under `setpriv --pdeathsig` so that it cannot outlive a crash.
+  `niri msg` call must be short-lived (there is a watchdog, 1 s for focus and
+  3 s for a launch); the event stream and the scan run under
+  `setpriv --pdeathsig` so that they cannot outlive a crash. Games are not
+  affected, they are niri's children.
+- The scanner asks `Library.qml` to read again after a change: on the very first
+  start the cache directory may appear while the file watch is being set up,
+  which would then miss the file.
 - The focus-lost check only counts after the keyboard has arrived once, and a
   key surface on its way out must not end the next navigation session
   (`navRound`).
@@ -143,7 +197,7 @@ everything is cleared, one line is logged and it is started again after 1, 2,
   it.
 - At rest nothing is drawn: over 10 s no frames, no Wayland messages and less
   than 10 ms of CPU time, the event stream included. The same with navigation
-  mode on, asked for or automatic.
+  mode on, asked for or automatic. A scan which changes nothing draws nothing.
 - In automatic mode navigation mode is on whenever the desktop is empty, so a
   card activates on the press there.
 - A click which gives an on-demand surface the keyboard, a bar for instance,
@@ -155,8 +209,12 @@ everything is cleared, one line is logged and it is started again after 1, 2,
 ## Testing
 
 `tests/run.sh` runs everything in a nested niri: `tests/shell/` has the layer,
-focus, pointer, output and automatic mode tests. They run with `autoNavigation`
-off unless they switch it on. The pointer is `tests/nested/vpointer.c`
+focus, pointer, output, automatic mode, scanner and launch tests. They run with
+`autoNavigation` off unless they switch it on, and with `GAMESNACK_NO_SCAN=1`
+and no adapters, so that no test reads what is installed. `scan.test.sh` uses an
+adapter of its own and `GAMESNACK_SCAN_INTERVAL_MS` and
+`GAMESNACK_SCAN_LIMIT_MS`; `launch.test.sh` starts a script which opens a probe
+window, with `GAMESNACK_LAUNCH_WAIT_MS`. The pointer is `tests/nested/vpointer.c`
 (`zwlr_virtual_pointer_v1`); `tests/shell/probe` is a window that logs what it
 gets, and `tests/shell/floor` a background surface that proves click-through.
 The nested niri has one output, so `output.test.sh` and `auto.test.sh` stand a
@@ -168,6 +226,9 @@ got the keyboard then reads a `Right` as `Escape`; `press` in `lib.sh` avoids
 that with a spare key.
 
 Only a session with two monitors can confirm:
+
+- a game started by a click on a cover, while the other monitor is the focused
+  one, opens on the monitor of GameSnack and gets the keyboard;
 
 - `nav` from the other monitor really moves niri's focus, takes the keys, and
   Escape brings focus and pointer back;

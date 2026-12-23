@@ -17,7 +17,7 @@ commands:
   run                  run the desktop layer in the foreground
   nav [on|off|toggle]  switch navigation mode (default: toggle)
   status               print the state of the running layer as JSON
-  refresh              rescan the library (not implemented yet)
+  refresh              rescan the library, also while nothing runs
 
 files: $root
 USAGE
@@ -92,7 +92,10 @@ case $command in
         ipc status
         ;;
     refresh)
-        fail "not implemented yet" 2
+        (($# == 1)) || fail "takes no arguments" 64
+        # A running GameSnack notices the new file by itself. The summary and the
+        # exit status (1: no library, 75: another scan is running) are passed on.
+        exec bash "$root/backend/scan.sh"
         ;;
     *)
         printf 'gamesnack: unknown command: %s\n' "$command" >&2

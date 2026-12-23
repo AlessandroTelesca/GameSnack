@@ -30,6 +30,8 @@ ShellRoot {
         return JSON.stringify({
             nav: session.navActive,
             selected: session.selected,
+            selectedId: session.selectedId,
+            games: session.entries.length,
             output: settings.output,
             visible: shown
         });
@@ -52,7 +54,16 @@ ShellRoot {
 
     OutputFocus { id: outputFocus }
 
-    Niri { id: niriState }
+    Niri {
+        id: niriState
+        onWindowOpened: session.windowOpened()
+        onWindowClosed: scanner.windowClosed()
+    }
+
+    Scanner {
+        id: scanner
+        onWritten: session.library.reload()
+    }
 
     AutoNav {
         id: autoNav

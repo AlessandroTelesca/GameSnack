@@ -24,9 +24,7 @@ if [[ $1 == --other-session ]]; then
     WAYLAND_DISPLAY=$other expect 0 "" nav off
     stop
     rm -f -- "$XDG_RUNTIME_DIR/gamesnack.${WAYLAND_DISPLAY//\//_}.lock"
-    if grep -E '^ *(WARN|ERROR|CRITICAL|FATAL)' "$log"; then
-        die "warnings or errors in the log"
-    fi
+    log_clean
     exit 0
 fi
 
@@ -36,7 +34,8 @@ expect 1 "*not running in this session" nav
 start
 wait_for "the surface at rest" surface_up
 no_key_surface || die "a key surface at rest"
-status_is '. == {nav: false, selected: 0, output: "winit", visible: true}' || die "status at rest"
+wait_for "status at rest" status_is '. == {nav: false, selected: 0, selectedId: "sample:0", games: 5,
+    output: "winit", visible: true}'
 printf 'at rest: %s\n' "$(niri msg --json layers)"
 no_windows "at rest"
 printf 'windows at rest: %s\n' "$(niri msg --json windows)"
@@ -88,7 +87,8 @@ nav_on
 printf '{"output":"no-such-output"}\n' >"$settings"
 wait_for "the surface to go away" no_surface
 wait_for "the key surface to go away" no_key_surface
-status_is '. == {nav: false, selected: 0, output: "no-such-output", visible: false}' ||
+status_is '. == {nav: false, selected: 0, selectedId: "sample:0", games: 5, output: "no-such-output",
+    visible: false}' ||
     die "status with a missing output"
 expect 1 "*nothing is shown*" nav on
 expect 1 "*nothing is shown*" nav
@@ -145,6 +145,4 @@ wait_for "the surface" surface_up
 stop
 
 logged "Configuration Loaded" || die "no sign of a loaded configuration"
-if grep -E '^ *(WARN|ERROR|CRITICAL|FATAL)' "$log" | grep -vF "gamesnack: settings: "; then
-    die "warnings or errors in the log"
-fi
+log_clean "gamesnack: settings: "

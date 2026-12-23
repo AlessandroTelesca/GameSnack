@@ -44,7 +44,8 @@ types hello
 press Right
 typed+="<Right>"
 wait_for "Right to reach the probe" probe_has "$typed"
-status_is '. == {nav: false, selected: 0, output: "winit", visible: true}' || die "GameSnack reacted to typing"
+status_is '. == {nav: false, selected: 0, selectedId: "sample:0", games: 5, output: "winit", visible: true}' ||
+    die "GameSnack reacted to typing"
 no_key_surface || die "a key surface at rest"
 (($(lines "$log" "gamesnack: activate ") == 0)) || die "activated at rest"
 no_windows "at rest"
@@ -147,6 +148,4 @@ no_windows "at the end"
 
 stop
 wait_for "the surface to go away" no_surface
-if grep -E '^ *(WARN|ERROR|CRITICAL|FATAL)' "$log" | grep -vF "gamesnack: nav: no keyboard focus"; then
-    die "warnings or errors in the log"
-fi
+log_clean "gamesnack: nav: no keyboard focus"
