@@ -11,8 +11,10 @@ Item {
     property var game: null
     property bool selected: false
     // Whether it is within the row and takes the pointer. The others only wait
-    // outside, out of sight.
+    // outside, out of sight except for the peek.
     property bool interactive: false
+    // The one waiting after the row: seen faintly, as a sign that there is more.
+    property bool peek: false
     property bool navActive: false
     property bool animate: false
     property size grown
@@ -47,20 +49,34 @@ Item {
         y: card.drawY - card.y
         width: card.drawWidth
         height: card.drawHeight
-        opacity: card.interactive ? 1 : 0
+        opacity: card.interactive ? 1 : card.peek ? 0.35 : 0
         visible: opacity > 0
 
         readonly property real radius: card.mask.radius * width / Math.max(1, card.grown.width)
-        readonly property int ring: Math.max(2, Math.round(card.grown.width * 0.016))
+        readonly property int ring: Math.max(2, Math.round(card.grown.width * 0.022))
 
         Behavior on opacity { NumberAnimation { duration: Theme.move } }
 
         RectangularShadow {
+            // It would show through the peek.
+            visible: !card.peek
             anchors.fill: parent
             radius: face.radius
             blur: card.grown.width * (card.selected ? 0.16 : 0.09)
             offset.y: card.grown.width * 0.045
             color: card.selected ? "#a0000000" : "#70000000"
+        }
+
+        // Keeps the ring apart from a bright wallpaper.
+        Rectangle {
+            visible: card.selected && card.navActive
+            anchors.fill: parent
+            anchors.margins: -2 * face.ring - 1
+            radius: face.radius + 2 * face.ring + 1
+            color: "transparent"
+            border.width: 1
+            border.color: "#80000000"
+            antialiasing: true
         }
 
         // Focus ring of navigation mode.

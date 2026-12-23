@@ -20,7 +20,7 @@ Item {
     readonly property int unit: Math.min(width, height)
     readonly property int margin: Math.round(width * 0.055)
     readonly property int floorY: height - Math.round(height * 0.065)
-    readonly property int cardWidth: Math.round(Math.min(Math.max(width * 0.105, unit * 0.15), height * 0.17))
+    readonly property int cardWidth: Math.round(Math.min(Math.max(width * 0.105, unit * 0.15), height * 0.20))
     readonly property int cardHeight: Math.round(cardWidth * 1.5)
     readonly property int grownWidth: Math.round(cardWidth * 1.22)
     readonly property int grownHeight: Math.round(cardHeight * 1.22)
@@ -111,9 +111,14 @@ Item {
     // What is where and what is shown, for the tests.
     function report(): string {
         const rect = (item, x, y) => ({ x: x, y: y, w: item.width, h: item.height });
+        let peek = null;
         const row = [];
         for (let i = 0; i < cards.count; i++) {
             const card = cards.itemAt(i);
+            if (card.peek) {
+                const seen = card.face.mapToItem(null, 0, 0);
+                peek = { index: card.gameIndex, id: card.gameId, drawn: rect(card.face, seen.x, seen.y) };
+            }
             if (!card.interactive) continue;
             const drawn = card.face.mapToItem(null, 0, 0);
             row.push({
@@ -124,9 +129,10 @@ Item {
         return JSON.stringify({
             ready: session.library.ready, count: count, selected: session.selected,
             selectedId: session.selectedId, first: first, places: places, items: slots.count,
-            gap: gap, cards: row, play: play.visible ? rect(play, play.x, play.y) : null,
+            gap: gap, cards: row, peek: peek, play: play.visible ? rect(play, play.x, play.y) : null,
             empty: empty, shown: shown?.id ?? "", title: shown ? info.title : "",
             logo: info.usesLogo, facts: info.facts, art: hero.kind,
+            logoBox: info.usesLogo ? { w: info.logoSize.width, h: info.logoSize.height } : null,
             info: rect({ width: info.width, height: info.used }, info.x, info.y + info.height - info.used)
         });
     }
@@ -205,20 +211,15 @@ Item {
         x: portrait ? 0 : Math.round(shelf.width * 0.2)
         width: shelf.width - x
         height: Math.round(portrait ? Math.min(shelf.height * 0.5, shelf.width * 0.8) : shelf.height * 0.74)
+        upright: portrait
         game: shelf.shown
     }
 
-    // A local shade that keeps the text readable on a bright wallpaper.
-    RectangularShadow {
+    Shade {
         visible: shelf.count > 0 || shelf.empty
-        x: shelf.margin
-        y: shelf.empty ? emptyLine.y - emptyLine.height * 0.3 : info.y + info.height * 0.45
-        width: shelf.empty ? emptyLine.paintedWidth : info.width * 0.75
-        height: shelf.empty ? emptyLine.height * 1.6 : play.y + play.height - y
-        radius: height / 2
-        blur: shelf.unit * 0.24
-        spread: shelf.unit * 0.02
-        color: "#68000000"
+        width: shelf.height > shelf.width ? shelf.width : Math.round(shelf.width * 0.62)
+        height: shelf.height
+        solidFrom: play.y - shelf.unit * 0.18
     }
 
     InfoPanel {
@@ -231,7 +232,7 @@ Item {
         logoWidth: Math.round(Math.min(width, shelf.unit * 0.48))
         logoHeight: Math.round(shelf.height * 0.19)
         titleSize: Math.max(12, Math.round(shelf.unit * 0.058))
-        factSize: Math.max(10, Math.round(shelf.unit * 0.02))
+        factSize: Math.max(13, Math.round(shelf.unit * 0.02))
     }
 
     Text {
@@ -242,9 +243,9 @@ Item {
         width: shelf.width - 2 * shelf.margin
         text: "No games found yet"
         textFormat: Text.PlainText
-        color: Theme.textDim
+        color: Theme.text
         font.family: Theme.font
-        font.pixelSize: Math.max(12, Math.round(shelf.unit * 0.028))
+        font.pixelSize: Math.max(13, Math.round(shelf.unit * 0.028))
         font.weight: Font.Medium
         elide: Text.ElideRight
         style: Text.Raised
@@ -258,7 +259,7 @@ Item {
         y: shelf.rowTop - shelf.shelfSpace - height
         width: Math.round(implicitWidth)
         height: implicitHeight
-        textSize: Math.max(10, Math.round(shelf.unit * 0.021))
+        textSize: Math.max(14, Math.round(shelf.unit * 0.021))
         activateOnPress: shelf.session.navActive
         onActivated: shelf.activate(shelf.session.selected)
         onVisibleChanged: shelf.collectHitItems()
@@ -303,6 +304,7 @@ Item {
 
             selected: gameIndex === selectedIndex
             interactive: gameIndex >= 0 && column >= 0 && column < shelf.places
+            peek: gameIndex >= 0 && column === shelf.places
             navActive: shelf.session.navActive
             grown: Qt.size(shelf.grownWidth, shelf.grownHeight)
             mask: outline
@@ -328,14 +330,14 @@ Item {
         width: shelf.rowWidth
         height: Math.max(2, Math.round(shelf.unit * 0.003))
         radius: height / 2
-        color: "#50000000"
+        color: "#80909090"
 
         Rectangle {
             height: parent.height
             radius: height / 2
             width: Math.max(height * 4, parent.width * shelf.places / Math.max(1, shelf.count))
             x: (parent.width - width) * shelf.first / Math.max(1, shelf.count - shelf.places)
-            color: Theme.accent
+            color: Theme.text
             Behavior on x { NumberAnimation { duration: Theme.move; easing.type: Easing.OutCubic } }
         }
     }

@@ -288,6 +288,14 @@ wait_for "the longer list" shows '.count == 12'
 # The pointer elsewhere, then resting on the fourth place of the row.
 passes $((width - 100)) $((height - 300))
 hover 0
+# The card peeking in after the row is only there to be seen.
+wait_for "the peek" shows '.peek.index == 5'
+read -r px py < <(report | jq -r '.peek.drawn | "\(.x + .w / 2 | floor) \(.y + .h / 2 | floor)"')
+passes "$px" "$py"
+scrolls_through "$px" "$py"
+sleep 0.3
+status_is '.selected == 0' || die "the pointer on the peek selected it"
+hover 0
 pointer scroll 7
 wait_for "seven steps" status_is '.selected == 7'
 wait_for "the row to scroll" shows '.first > 0'
@@ -317,6 +325,7 @@ wait_for "the last game" status_is '.selected == 11'
 wait_for "the cards to settle" settled
 sleep 0.4
 status_is '.selected == 11' || die "a resting pointer took the selection from the keys"
+shows '.peek == null' || die "a peek after the last game"
 expect 0 "" nav off
 nav_ended command
 

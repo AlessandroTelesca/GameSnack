@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The library file and what is shown of it: live changes, bad input, missing and
-# broken art, short and long lists. Exit code 77: skipped.
+# The library file and what is shown of it: live changes, bad input, missing,
+# broken and padded art, short and long lists. Exit code 77: skipped.
 set -euo pipefail
 
 self=$(readlink -f -- "${BASH_SOURCE[0]}")
@@ -44,6 +44,8 @@ sound() {
     expect_shown "$1" '
         (.count == 0 and (.cards | length) == 0 and .play == null and .empty)
         or (.count > 0 and (.empty | not)
+            and (if .first + .places < .count then .peek.index == .first + .places
+                and .peek.drawn.x >= (.cards[-1].hit | .x + .w) else .peek == null end)
             and (.cards | length) == ([.count, .places] | min)
             and .items <= .places + 2
             and ([.cards[] | select(.index == $r.selected)] | length) == 1
@@ -196,6 +198,37 @@ ipc select 3
 expect_shown "vanished art" '.shown == "sample:3" and .art == "gradient"
     and (.cards | map(select(.id == "sample:3"))[0].generated)'
 sound "broken art"
+
+# A logo is cut down to what can be seen of it, whatever the output's scale: a
+# bar of 600 x 100 in a square of 1000 has to be drawn about six to one.
+if command -v magick >/dev/null; then
+    "$sample" --art 3
+    for name in padded scaled clear; do
+        magick -size 1000x1000 xc:none -fill white -draw "rectangle 150,500 749,599" "PNG32:$work/$name.png"
+    done
+    magick -size 800x200 xc:none "PNG32:$work/clear.png"
+    six='.logo and (.logoBox.h > 0) and (.logoBox.w / .logoBox.h | . > 5.5 and . < 6.5)'
+    replace "map(if .id == \"sample:0\" then .logo = \"$work/padded.png\" else . end)"
+    ipc select 0
+    expect_shown "a padded logo" "$six"
+    sound "a padded logo"
+    niri msg output winit scale 1.5 >/dev/null
+    sleep 0.3
+    # A pointer over the nested window meets other cards now.
+    ipc select 0
+    replace "map(if .id == \"sample:0\" then .logo = \"$work/scaled.png\" else . end)"
+    expect_shown "a padded logo on a scaled output" "$six"
+    niri msg output winit scale 1 >/dev/null
+    sleep 0.3
+    ipc select 0
+    # Nothing to cut down to: it is left as it is.
+    replace "map(if .id == \"sample:0\" then .logo = \"$work/clear.png\" else . end)"
+    expect_shown "a logo with nothing in it" '.logo and (.logoBox.w / .logoBox.h | . > 3.8 and . < 4.2)'
+    # A broken one gives way to the title.
+    printf 'not a picture\n' >"$XDG_CACHE_HOME/gamesnack/art/broken.png"
+    replace "map(if .id == \"sample:0\" then .logo = \"$XDG_CACHE_HOME/gamesnack/art/broken.png\" else . end)"
+    expect_shown "a broken logo" '(.logo | not) and .logoBox == null and .title == "Lantern Hollow" and .info.h > 60'
+fi
 
 # Titles far too long stay within their place.
 replace '("The Extraordinarily Long and Winding Chronicle of the Lighthouse Keeper " * 6) as $long
