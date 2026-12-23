@@ -6,7 +6,7 @@ set -euo pipefail
 
 self=$(readlink -f -- "${BASH_SOURCE[0]}")
 source "${self%/*}/../shell/lib.sh"
-needs=""
+needs="wtype"
 enter_nested "$@"
 
 export GAMESNACK_DEBUG=1
@@ -82,6 +82,16 @@ select_game 20
 wait_for "the game" shows '.shown == "sample:20"'
 sleep 1
 idle "in navigation mode"
+# Neither a cursor which blinks nor anything else.
+press i
+expect_ui "the panel" '.details'
+sleep 1
+idle "with the facts open"
+press slash
+enter "a"
+expect_ui "the field" '.searching and .search == "a"'
+sleep 2
+idle "in the search field"
 expect 0 "" nav off
 
 stop

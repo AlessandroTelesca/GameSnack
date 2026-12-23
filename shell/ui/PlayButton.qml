@@ -9,14 +9,23 @@ Item {
     // cancels the click.
     property bool activateOnPress: false
     property int textSize
-    property string text: "Play"
+    // Its game is on the way. The button says so and keeps its size, so that
+    // nothing moves beside it.
+    property bool busy: false
+    readonly property string text: busy ? "Starting…" : "Play"
 
     signal activated
     // Every press, before what it does.
     signal touched
 
-    implicitWidth: row.implicitWidth + textSize * 2.8
+    implicitWidth: Math.round(textSize * 0.7) + row.spacing + Math.ceil(play.advanceWidth) + textSize * 2.8
     implicitHeight: Math.round(textSize * 2.7)
+
+    TextMetrics {
+        id: play
+        text: "Play"
+        font: label.font
+    }
 
     RectangularShadow {
         anchors.fill: face
@@ -38,6 +47,7 @@ Item {
             spacing: Math.round(button.textSize * 0.6)
 
             Shape {
+                visible: !button.busy
                 anchors.verticalCenter: parent.verticalCenter
                 width: Math.round(button.textSize * 0.7)
                 height: Math.round(button.textSize * 0.85)
@@ -55,6 +65,7 @@ Item {
             }
 
             Text {
+                id: label
                 text: button.text
                 textFormat: Text.PlainText
                 color: Theme.accentText

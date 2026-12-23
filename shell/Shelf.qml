@@ -312,8 +312,7 @@ Item {
         width: Math.round(implicitWidth)
         height: implicitHeight
         textSize: Math.max(14, Math.round(shelf.unit * 0.021))
-        text: shelf.session.launchingId !== "" && shelf.session.launchingId === shelf.session.selectedId
-            ? "Starting…" : "Play"
+        busy: shelf.session.launchingId !== "" && shelf.session.launchingId === shelf.session.selectedId
         activateOnPress: shelf.session.navActive
         onActivated: shelf.activate(shelf.session.selected)
         onVisibleChanged: shelf.collectHitItems()
