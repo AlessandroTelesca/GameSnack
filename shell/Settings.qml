@@ -8,6 +8,8 @@ Scope {
 
     readonly property string defaultOutput: "DP-2"
     property string output: defaultOutput
+    // Whether an empty desktop turns navigation mode on by itself.
+    property bool autoNavigation: true
     // False until the first read finished, so nothing is shown on a guessed output.
     property bool ready: false
 
@@ -22,6 +24,7 @@ Scope {
 
     function useDefaults(reason: string, isError: bool): void {
         output = defaultOutput;
+        autoNavigation = true;
         ready = true;
         if (reason === complaint) return;
         complaint = reason;
@@ -48,8 +51,13 @@ Scope {
             useDefaults("has an \"output\" that is not a non-empty string", true);
             return;
         }
+        if (data.autoNavigation !== undefined && typeof data.autoNavigation !== "boolean") {
+            useDefaults("has an \"autoNavigation\" that is not true or false", true);
+            return;
+        }
         complaint = "";
         output = data.output ?? defaultOutput;
+        autoNavigation = data.autoNavigation ?? true;
         ready = true;
     }
 

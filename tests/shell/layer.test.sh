@@ -96,12 +96,12 @@ expect 0 "" nav off
 no_key_surface || die "a key surface with a missing output"
 no_windows "missing output"
 
-printf '{"output":"winit"}\n' >"$settings"
+printf '{"output":"winit","autoNavigation":false}\n' >"$settings"
 wait_for "the surface to come back" surface_up
 
 printf '{}\n' >"$settings"
 wait_for "the default output" status_is '.output == "DP-2" and (.visible | not)'
-printf '{"output":"winit"}\n' >"$settings"
+printf '{"output":"winit","autoNavigation":false}\n' >"$settings"
 wait_for "the surface to come back" surface_up
 
 printf '{not json\n' >"$settings"
@@ -115,7 +115,7 @@ cmp "$settings" "$work/expected" || die "malformed settings were changed"
 rm "$settings"
 wait_for "the complaint" logged "$settings does not exist, using defaults"
 [[ ! -e $settings ]] || die "the settings file was created"
-printf '{"output":"winit"}\n' >"$settings"
+printf '{"output":"winit","autoNavigation":false}\n' >"$settings"
 wait_for "the surface to come back" surface_up
 stop
 wait_for "the surface to go away" no_surface
@@ -140,7 +140,7 @@ start
 status_is '.output == "DP-2" and (.visible | not)' || die "started without settings"
 [[ ! -e $settings ]] || die "the settings file was created"
 # run creates the directory, so that a settings file added later is noticed.
-printf '{"output":"winit"}\n' >"$settings"
+printf '{"output":"winit","autoNavigation":false}\n' >"$settings"
 wait_for "the surface" surface_up
 stop
 

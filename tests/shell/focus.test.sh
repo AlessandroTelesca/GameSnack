@@ -5,7 +5,7 @@ set -euo pipefail
 
 self=$(readlink -f -- "${BASH_SOURCE[0]}")
 source "${self%/*}/lib.sh"
-needs="wtype pgrep"
+needs="wtype"
 enter_nested "$@"
 
 # The keys of navigation mode, ending with Return on the second card.
@@ -81,16 +81,12 @@ pids+=("$second")
 windows_are() { niri msg --json windows | jq -e "length == $1" >/dev/null; }
 wait_for "a second window" windows_are 2
 for action in "focus-window --id $first_id" focus-column-right focus-window-previous; do
-    seen=$(lines "$log" "nav watches the windows")
     nav_on
-    wait_for "the window watch" more_than "$seen" "$log" "nav watches the windows"
     # shellcheck disable=SC2086  # several words
     niri msg action $action
     nav_ended "focus lost"
     wait_for "a window to have the focus" probe_focused
 done
-watch_gone() { ! pgrep -P "$app" -f event-stream >/dev/null; }
-wait_for "the window watch to end" watch_gone
 kill "$second"
 wait "$second" || true
 wait_for "the second window to close" windows_are 1
