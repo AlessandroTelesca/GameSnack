@@ -128,9 +128,25 @@ close_games() {
     came_on "$seen"
 }
 
-select_entry() {
-    qs ipc --path "$root/shell" call gamesnack-debug select "$1" >/dev/null
-    wait_for "entry $1" status_is ".selected == $1"
+# selected_is ID
+selected_is() {
+    wait_for "$1 to be selected" status_is ".selectedId == \"$1\""
+}
+
+# select_game ID: by id, as launches change the order of the games.
+select_game() {
+    local index
+    index=$(debug view | grep -m1 '^{' | jq --arg id "$1" '.ids | index($id)')
+    [[ $index == [0-9]* ]] || die "$1 is not listed: $(debug view)"
+    debug select "$index" >/dev/null
+    selected_is "$1"
+}
+
+# Between two runs of GameSnack. Which game comes first after a restart depends
+# on the launches before it, and between two games on the seconds they fell into.
+# Without the history it is the order of the library: game, empty, other.
+forget_launches() {
+    rm -f -- "$state"
 }
 
 start
@@ -177,6 +193,8 @@ for signal in TERM KILL; do
     kill -0 "$pid" 2>/dev/null || die "the game ended with GameSnack (SIG$signal)"
     start
     wait_for "the surface" surface_up
+    # The only game launched so far.
+    selected_is test:game
     stays_off 1 "started beside a game"
     kill -0 "$pid" 2>/dev/null || die "the game ended when GameSnack started (SIG$signal)"
     probe_focused || die "the game lost the keyboard"
@@ -220,17 +238,23 @@ close_games
 rm "$work/delay"
 
 # An entry without a command: one line, and navigation mode stays.
-select_entry 1
+stop
+forget_launches
+seen=$(keyboards)
+start
+wait_for "the surface" surface_up
+came_on "$seen"
+select_game test:empty
 on=$(lines "$log" "gamesnack: nav ")
 press Return
 wait_for "the complaint" logged "gamesnack: cannot launch test:empty: no command"
 press Right
-wait_for "the keys still to work" status_is '.selected == 2'
+wait_for "the keys still to work" status_is '.selected == 2 and .selectedId == "test:other"'
 status_is '.nav' || die "an empty entry ended navigation mode"
 (($(lines "$log" "gamesnack: nav ") == on)) || die "an empty entry touched navigation mode"
 (($(lines "$log" "cannot launch test:empty") == 1)) || die "expected one line about the empty entry"
 (($(started game) == 5 && $(started other) == 1)) || die "an empty entry started something"
-select_entry 0
+select_game test:game
 log_clean "gamesnack: cannot launch test:empty"
 stop
 
@@ -244,8 +268,11 @@ play_is_there() {
 }
 : >"$log"
 echo 1.5 >"$work/delay"
+forget_launches
 start
 wait_for "the surface" surface_up
+# The button plays the selected game.
+selected_is test:game
 wait_for "the button" play_is_there
 new_window
 "$work/vpointer" "$width" "$height" move "$x" "$y" click click
@@ -277,9 +304,11 @@ printf '{"output":"winit"}\n' >"$settings"
 echo fail >"$work/fake/mode"
 : >"$log"
 app_path=$work/fake:$PATH
+forget_launches
 start
 wait_for "the surface" surface_up
 came_on 0
+selected_is test:game
 
 failures() {
     lines "$log" "gamesnack: cannot launch test:game"
@@ -316,9 +345,11 @@ done
 printf '{"output":"winit","autoNavigation":false}\n' >"$settings"
 : >"$log"
 app_path=$work/bare
+forget_launches
 start
 wait_for "the surface" surface_up
 wait_for "the library" status_is '.games == 3'
+selected_is test:game
 nav_on
 press Return
 wait_for "the warning" logged "gamesnack: cannot launch test:game: niri not found"

@@ -8,6 +8,10 @@ source "${self%/*}/lib.sh"
 needs="wtype"
 enter_nested "$@"
 
+# The checks here go by place. A game which has been launched moves to the front
+# once its launch is over: not while this test runs.
+export GAMESNACK_LAUNCH_WAIT_MS=600000
+
 # The keys of navigation mode, ending with Return on the second card.
 use_keys() {
     local seen

@@ -11,7 +11,7 @@ enter_nested "$@"
 
 export GAMESNACK_DEBUG=1
 export QT_QPA_PLATFORM=wayland WAYLAND_DISPLAY=${WAYLAND_DISPLAY#"$XDG_RUNTIME_DIR/"}
-export GAMESNACK_LAUNCH_WAIT_MS=5000
+export GAMESNACK_LAUNCH_WAIT_MS=10000
 dir=${state%/*}
 
 # saved JQ-FILTER: of the file as it is now.
@@ -249,14 +249,15 @@ order_is() {
 library_order='"sample:0", "sample:1", "sample:2", "sample:3", "sample:4"'
 
 debug select 2
-launched=$(date +%s)
+before=$EPOCHSECONDS
 launch_selected
-expect_saved "the record" '.history."sample:2" | .count == 1 and .last >= '"$launched"
+launched=$EPOCHSECONDS
+expect_saved "the record" '.history."sample:2" | .count == 1 and .last >= '"$before"
 # Recorded and told at once, but it keeps its place.
 order_is "no jump" "$library_order"
 view_is '.selectedId == "sample:2"' || die "the selection moved"
 entry=$(debug game)
-jq -e '.id == "sample:2" and .launches == 1 and .lastPlayed >= '"$launched" <<<"$entry" >/dev/null ||
+jq -e '.id == "sample:2" and .launches == 1 and .lastPlayed >= '"$before" <<<"$entry" >/dev/null ||
     die "the entry: $entry"
 # Not for a window which closes, nor for a new library, while it starts.
 start_probe
@@ -267,15 +268,18 @@ wait_for "the new library" view_is '.ids | length == 5'
 sleep 0.5
 order_is "still no jump" "$library_order"
 # Once that is over, the next window to close does it.
-sleep 5
+while ((EPOCHSECONDS <= launched + 11)); do
+    sleep 0.2
+done
 start_probe
 stop_probe
 order_is "after a window" '"sample:2", "sample:0", "sample:1", "sample:3", "sample:4"'
 view_is '.selectedId == "sample:2" and .selected == 0' || die "the selection did not go along"
 
 # Or the user choosing what to see, also at once.
+# Launched in the same second as the one before or later, this is the order: of
+# two equal times the title decides, and "Moss and Iron" is before "Vesper Orbit".
 debug select 3
-sleep 1.1
 launch_selected
 order_is "no jump" '"sample:2", "sample:0", "sample:1", "sample:3", "sample:4"'
 debug setCategory all
@@ -306,11 +310,14 @@ stamp=$(stat -c '%i %y' "$state")
 : >"$log"
 app_path=$work/fake:$PATH
 started
+expect_view "the order" '.ids == ["sample:3", "sample:2", "sample:0", "sample:1", "sample:4"]'
 debug select 1
+expect_view "selected" '.selectedId == "sample:2"'
 nav_on
 press Return
 wait_for "the warning" logged "cannot launch sample:2: niri msg failed"
 debug select 4
+expect_view "selected" '.selectedId == "sample:4"'
 nav_on
 press Return
 wait_for "the warning" logged "cannot launch sample:4: no command"
