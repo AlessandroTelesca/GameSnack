@@ -6,6 +6,9 @@ Item {
     id: hero
 
     property var game: null
+    // In a tall window the art is faded on both sides instead of running to the
+    // right edge.
+    property bool upright: false
     property HeroLayer front: first
     readonly property HeroLayer back: front === first ? second : first
     readonly property string kind: front.kind
@@ -50,8 +53,9 @@ Item {
         }
     }
 
-    // Solid in the upper middle only, fading to nothing towards all four sides
-    // and, more gently, in the corners.
+    // Runs to the top, and off the right edge of a wide window; fades to
+    // nothing towards the other sides. The ramps are linear: where the mask is
+    // applied they are smoothed (HeroLayer).
     Canvas {
         id: edges
         width: Math.max(1, Math.ceil(hero.width / 2))
@@ -60,28 +64,30 @@ Item {
         opacity: 0
         onPaint: {
             const context = getContext("2d");
-            const smooth = (from, to, x) => {
-                const t = Math.max(0, Math.min(1, (x - from) / (to - from)));
-                return t * t * (3 - 2 * t);
-            };
+            const ramp = (from, to, x) => Math.max(0, Math.min(1, (x - from) / (to - from)));
             // Many stops, so that no edge shows where one ramp meets the next.
             const fill = (gradient, alpha) => {
-                for (let i = 0; i <= 32; i++)
-                    gradient.addColorStop(i / 32, Qt.rgba(0, 0, 0, alpha(i / 32)));
+                for (let i = 0; i <= 50; i++)
+                    gradient.addColorStop(i / 50, Qt.rgba(0, 0, 0, alpha(i / 50)));
                 context.fillStyle = gradient;
             };
             context.reset();
-            fill(context.createLinearGradient(0, 0, width, 0), x => smooth(0, 0.56, x) * (1 - smooth(0.74, 1, x)));
+            fill(context.createLinearGradient(0, 0, width, 0), hero.upright
+                 ? x => ramp(0, 0.56, x) * (1 - ramp(0.74, 1, x))
+                 : x => ramp(0, 0.6, x));
             context.fillRect(0, 0, width, height);
             context.globalCompositeOperation = "destination-in";
-            fill(context.createLinearGradient(0, 0, 0, height), y => smooth(0, 0.24, y) * (1 - smooth(0.42, 1, y)));
+            // The first few pixels, soft where a floating bar leaves a gap above.
+            const top = context.createLinearGradient(0, 0, 0, 3);
+            top.addColorStop(0, "transparent");
+            top.addColorStop(1, "black");
+            context.fillStyle = top;
             context.fillRect(0, 0, width, height);
-            // An ellipse, to take the box out of the corners.
-            context.scale(width, height);
-            fill(context.createRadialGradient(0.62, 0.38, 0, 0.62, 0.38, 0.72), r => 1 - 0.85 * smooth(0.45, 1, r));
-            context.fillRect(0, 0, 1, 1);
+            fill(context.createLinearGradient(0, 0, 0, height), y => 1 - ramp(0.42, 1, y));
+            context.fillRect(0, 0, width, height);
         }
     }
+    onUprightChanged: edges.requestPaint()
 
     component Layer: HeroLayer {
         anchors.fill: parent

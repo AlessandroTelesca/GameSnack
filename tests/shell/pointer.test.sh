@@ -56,13 +56,24 @@ selected() {
     "$cli" status | jq .selected
 }
 
-# hover INDEX: onto its middle, which selects it.
+# hover INDEX: onto its middle, which selects it. The nested window also gets the
+# real mouse while that rests on it, and a motion of that one takes the pointer
+# off the card before it is selected: hence more than one try.
 hover() {
-    card "$1"
-    # A pointer that comes back to the very same point counts as resting.
-    pointer move $((x + w / 2 - 1)) $((y + h / 2)) move $((x + w / 2)) $((y + h / 2))
-    wait_for "hover to select card $1" status_is ".selected == $1"
-    card "$1"
+    local try deadline
+    for try in 1 2 3; do
+        card "$1"
+        # A pointer that comes back to the very same point counts as resting.
+        pointer move $((x + w / 2 - 1)) $((y + h / 2)) move $((x + w / 2)) $((y + h / 2))
+        deadline=$((SECONDS + 4))
+        until status_is ".selected == $1"; do
+            ((SECONDS < deadline)) || continue 2
+            sleep 0.02
+        done
+        card "$1"
+        return
+    done
+    die "timed out waiting for hover to select card $1 (tries: $try)"
 }
 
 activations() {
@@ -196,8 +207,11 @@ scrolls_through $((width - 500)) $((height - 300))
 hover 4
 niri msg action move-window-to-tiling
 niri msg action set-column-width 100%
-niri msg --json windows | jq -e --argjson width "$width" '.[0].layout.window_size[0] > $width * 0.9' >/dev/null ||
-    die "the probe does not cover the cards"
+# Not at once: the window takes a moment to get there.
+covered() {
+    niri msg --json windows | jq -e --argjson width "$width" '.[0].layout.window_size[0] > $width * 0.9' >/dev/null
+}
+wait_for "the probe to cover the cards" covered
 all=$(activations)
 for i in 0 2 4; do
     card "$i"
@@ -288,6 +302,14 @@ wait_for "the longer list" shows '.count == 12'
 # The pointer elsewhere, then resting on the fourth place of the row.
 passes $((width - 100)) $((height - 300))
 hover 0
+# The card peeking in after the row is only there to be seen.
+wait_for "the peek" shows '.peek.index == 5'
+read -r px py < <(report | jq -r '.peek.drawn | "\(.x + .w / 2 | floor) \(.y + .h / 2 | floor)"')
+passes "$px" "$py"
+scrolls_through "$px" "$py"
+sleep 0.3
+status_is '.selected == 0' || die "the pointer on the peek selected it"
+hover 0
 pointer scroll 7
 wait_for "seven steps" status_is '.selected == 7'
 wait_for "the row to scroll" shows '.first > 0'
@@ -317,6 +339,7 @@ wait_for "the last game" status_is '.selected == 11'
 wait_for "the cards to settle" settled
 sleep 0.4
 status_is '.selected == 11' || die "a resting pointer took the selection from the keys"
+shows '.peek == null' || die "a peek after the last game"
 expect 0 "" nav off
 nav_ended command
 

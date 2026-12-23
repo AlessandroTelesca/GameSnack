@@ -33,7 +33,7 @@ Item {
         // visible later is never drawn.
         Rectangle {
             anchors.fill: parent
-            opacity: layer.kind === "gradient" ? 0.7 : 0
+            opacity: layer.kind === "gradient" ? 0.45 : 0
             gradient: Gradient {
                 orientation: Gradient.Horizontal
                 GradientStop { position: 0.2; color: Qt.hsla(layer.hue, 0.45, 0.2, 1) }
@@ -71,7 +71,8 @@ Item {
         autoPaddingEnabled: false
         maskEnabled: true
         maskSource: layer.mask
-        // Follow the mask's alpha instead of cutting at a threshold.
+        // Follows the mask's alpha instead of cutting at a threshold, through a
+        // smoothstep: a linear ramp in the mask fades smoothly.
         maskThresholdMin: 0.5
         maskSpreadAtMin: 1
         blurEnabled: layer.useCover
