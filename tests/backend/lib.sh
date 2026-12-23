@@ -18,8 +18,14 @@ trap 'chmod -R u+rwx "${tmp:?}" && rm -rf -- "${tmp:?}"' EXIT
 export HOME="$tmp/a user"
 export XDG_CACHE_HOME=$tmp/cache
 export TMPDIR=$tmp/tmp
-unset XDG_DATA_HOME GAMESNACK_STEAM_ROOT GAMESNACK_ADAPTERS_DIR \
-    GAMESNACK_ADAPTER_TIMEOUT GAMESNACK_LOCK_WAIT
+# The places of system-wide desktop entries, which manual.sh searches.
+export XDG_DATA_DIRS=$tmp/share
+export GAMESNACK_FLATPAK_DIR=$tmp/flatpak
+# Whatever else could lead to real data, or reach the running session.
+unset XDG_DATA_HOME XDG_CONFIG_HOME XDG_STATE_HOME DBUS_SESSION_BUS_ADDRESS \
+    GAMESNACK_STEAM_ROOT GAMESNACK_SHORTCUTS2JSON GAMESNACK_LUTRIS_DATA \
+    GAMESNACK_HEROIC_CONFIG GAMESNACK_ADAPTERS_DIR GAMESNACK_ADAPTER_TIMEOUT \
+    GAMESNACK_LOCK_WAIT
 mkdir -p "$HOME" "$TMPDIR"
 steam=$HOME/.local/share/Steam
 library=$XDG_CACHE_HOME/gamesnack/library.json

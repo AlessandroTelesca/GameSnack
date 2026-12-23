@@ -50,7 +50,8 @@ vint() {
 }
 vend() { printf '\10'; }
 
-# shortcut APPID NAME EXE [LASTPLAYTIME] [ISHIDDEN]: one entry with the keys of a
+# shortcut APPID NAME EXE [LASTPLAYTIME] [ISHIDDEN] [OPTIONS]: one entry with the
+# keys of a
 # current Steam. An empty APPID leaves the key out.
 shortcut() {
     vmap 0
@@ -59,7 +60,7 @@ shortcut() {
     vstr Exe "$3"
     vstr StartDir '"./"'
     vstr icon ""
-    vstr LaunchOptions "-x"
+    vstr LaunchOptions "${6--x}"
     vint IsHidden "${5:-0}"
     vint LastPlayTime "${4:-0}"
     vmap tags

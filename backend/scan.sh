@@ -19,15 +19,28 @@
 #   playtimeMin  minutes, 0 if unknown
 #   cover, hero, logo  absolute path of an existing local file, or ""
 #   launch       the command that starts the game, as an argument array
+# and optionally, to join entries which are one game, both left out of the
+# library:
+#   aliases      other names of this game, as an array of strings
+#   starts       the id, or an alias, of the game of another source which this
+#                entry merely starts. If exactly one such game is listed, this
+#                entry is dropped; that one takes over its art where it has none,
+#                and the larger lastPlayed and playtimeMin.
 # It exits non-zero if it cannot tell what is installed: its entries of the
 # previous library are then kept. "[]" means that nothing is installed.
 #
+# After merging the adapters' entries: the art set by hand (games.json, see
+# manual.sh) replaces theirs, entries which are one game are joined, and what is
+# still missing comes from the store of artwork.sh. No network is used.
+#
 # Environment: GAMESNACK_ADAPTERS_DIR, GAMESNACK_ADAPTER_TIMEOUT (seconds, 30),
-# GAMESNACK_LOCK_WAIT (seconds, 10), and what the adapters read.
+# GAMESNACK_LOCK_WAIT (seconds, 10), and what the adapters and manual.sh read.
 set -euo pipefail
 shopt -s nullglob
 
 here=$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")
+# shellcheck source=lib/games.sh
+source "$here/lib/games.sh"
 
 warn() {
     printf 'gamesnack scan: %s\n' "$1" >&2
@@ -89,7 +102,9 @@ def count: type == "number" and . >= 0 and . == floor;
 def art: type == "string" and (. == "" or startswith("/"));
 def entry($source):
   type == "object"
-  and keys == ["cover", "hero", "id", "lastPlayed", "launch", "logo", "playtimeMin", "source", "title"]
+  and keys - ["aliases", "starts"] == ["cover", "hero", "id", "lastPlayed", "launch", "logo", "playtimeMin", "source", "title"]
+  and (.aliases | . == null or (type == "array" and all(.[]; type == "string")))
+  and (.starts | . == null or type == "string")
   and .source == $source
   and (.id | type == "string" and startswith($source + ":") and length > ($source | length) + 1)
   and (.title | type) == "string"
@@ -143,10 +158,57 @@ if ((failed && failed == ${#names[@]})) && [[ ! -f $library ]]; then
     exit 1
 fi
 
+# The art set by hand, for any game. A file that is gone does not count.
+printf '{"art": {}}\n' >"$work/store"
+: >"$work/present"
+if [[ -e $games_file || -L $games_file ]]; then
+    if [[ -f $games_file && -r $games_file ]] && games_read "$games_file" >"$work/games"; then
+        mv -- "$work/games" "$work/store"
+        games_art_present "$work/store" >"$work/present"
+    else
+        warn "$games_file cannot be read, the art set by hand is left out"
+    fi
+fi
+
+# shellcheck disable=SC2016  # jq variables
+join_entries='
+def kinds: "cover", "hero", "logo";
+(INDEX($present | split("\u0000")[]; .)) as $present
+| $store[0].art as $art
+| [inputs[]]
+| map(.id as $id
+      | reduce kinds as $kind (.;
+          ($art[$id][$kind] // "") as $file
+          | if $file != "" and $present[$file] then .[$kind] = $file else . end))
+# Every name of the games that stand for themselves, with the ids it can mean.
+| (reduce (.[] | select(.starts == null) | .id as $id | (.id, .aliases[]?) | [., $id]) as [$name, $id]
+     ({}; .[$name] += [$id])) as $names
+# Only an entry whose game is exactly one of another source is dropped.
+| [.[] | . as $entry
+   | select(.starts != null)
+   | ($names[.starts] // [] | unique) as $ids
+   | select(($ids | length) == 1 and ($ids[0] | startswith($entry.source + ":") | not))
+   | . + {into: $ids[0]}] as $copies
+| (INDEX($copies[]; .id)) as $dropped
+| (reduce $copies[] as $copy ({}; .[$copy.into] += [$copy])) as $joined
+| map(select($dropped[.id] == null)
+      | reduce ($joined[.id] // [])[] as $copy (.;
+          reduce kinds as $kind (.; if .[$kind] == "" then .[$kind] = $copy[$kind] else . end)
+          | .lastPlayed = ([.lastPlayed, $copy.lastPlayed] | max)
+          | .playtimeMin = ([.playtimeMin, $copy.playtimeMin] | max)))
+| sort_by(.id)
+| map({id, source, title, lastPlayed, playtimeMin, cover, hero, logo, launch})
+'
 results=("$work"/*.json)
-jq -n '[inputs[]] | sort_by(.id)
-    | map({id, source, title, lastPlayed, playtimeMin, cover, hero, logo, launch})' \
-    "${results[@]}" </dev/null >"$work/library"
+jq -n --rawfile present "$work/present" --slurpfile store "$work/store" \
+    "$join_entries" "${results[@]}" </dev/null >"$work/library"
+
+# The store of downloaded art, for what is still missing.
+if bash "$here/artwork.sh" apply <"$work/library" >"$work/applied" 9<&-; then
+    mv -f -- "$work/applied" "$work/library"
+else
+    warn "cannot add the downloaded art"
+fi
 count=$(jq length "$work/library")
 
 state=changed

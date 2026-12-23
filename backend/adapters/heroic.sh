@@ -159,7 +159,9 @@ def cache($raw; $key):
                hero: (if $wide == $square then "" else $wide end),
                logo: ($game.art_logo | string),
                launch: ($ARGS.positional
-                        + ["heroic://launch?appName=\($app | @uri)&runner=\(.runner)"])}]
+                        + ["heroic://launch?appName=\($app | @uri)&runner=\(.runner)"]),
+               # A launch URL need not name the runner.
+               aliases: ["heroic:\($app)"]}]
            | (map(.cover, .hero, .logo) | unique[] | select(. != "") | record("art")),
              (tojson | record("games")))))
   end

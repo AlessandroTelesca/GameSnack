@@ -8,6 +8,7 @@ compile "$root/tests/shortcuts/fuzz.c" "$tmp/fuzz"
 entries() {
     shortcut -1294967295 'Copper Kettle' '"/opt/kettle"' 1700000000
     shortcut 5 $'Ünï " \\ \n code' '"e"' 3 1
+    shortcut 6 'Runs' '"lutris"' 0 0 $'"heroic://launch?appName=A&runner=gog" \xff'
     vmap 2
     printf '\3float\0abcd\7uint64\0abcdefgh'
     vstr appname 'No id'

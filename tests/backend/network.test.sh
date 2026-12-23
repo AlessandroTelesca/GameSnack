@@ -16,7 +16,8 @@ eq "scan" 0 "$status"
 [[ ! -e $tmp/calls ]] || fail "network tools were called: $(<"$tmp/calls")"
 
 if grep -nE 'curl|wget|/dev/(tcp|udp)|https?://|/inet[46]?/' \
-    "$root/backend/scan.sh" "$root/backend/adapters/steam.sh" "$root/backend/lib/vdf2json.awk"; then
+    "$root/backend/scan.sh" "$root/backend/adapters/steam.sh" "$root/backend/adapters/manual.sh" \
+    "$root/backend/lib/vdf2json.awk" "$root/backend/lib/steam.sh" "$root/backend/lib/games.sh"; then
     fail "network use in the scanner"
 fi
 

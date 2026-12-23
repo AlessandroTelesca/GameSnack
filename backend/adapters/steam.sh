@@ -17,34 +17,15 @@ vdf() {
     LC_ALL=C awk -f "$here/../lib/vdf2json.awk" -- "$@"
 }
 
+# shellcheck source=../lib/steam.sh
+source "$here/../lib/steam.sh"
+
 # The real path of a directory.
 real() {
     (cd -P -- "$1" 2>/dev/null && pwd -P)
 }
 
-# Only one installation is read, the first one found. ~/.steam/steam is Steam's
-# own link to the one in use. The Flatpak one comes last, as the "steam" command
-# of the launch line starts the native one.
-find_root() {
-    local data candidates candidate flatpak=$HOME/.var/app/com.valvesoftware.Steam
-    data=${XDG_DATA_HOME-}
-    [[ $data == /* ]] || data=$HOME/.local/share
-    if [[ -n ${GAMESNACK_STEAM_ROOT-} ]]; then
-        candidates=("$GAMESNACK_STEAM_ROOT")
-    else
-        candidates=("$HOME/.steam/steam" "$data/Steam" "$HOME/.local/share/Steam"
-            "$flatpak/.local/share/Steam" "$flatpak/data/Steam")
-    fi
-    for candidate in "${candidates[@]}"; do
-        if [[ -d $candidate/steamapps ]]; then
-            real "$candidate"
-            return
-        fi
-    done
-    return 1
-}
-
-root=$(find_root) || {
+root=$(steam_root) || {
     echo '[]'
     exit 0
 }
@@ -61,8 +42,7 @@ done
 
 # NUL-separated pairs: a tag and a value.
 # shellcheck disable=SC2016  # jq variables
-meta_filter='
-def number: tostring | if test("\\A[0-9]{1,12}\\z") then tonumber else 0 end;
+meta_filter=$steam_users_jq'
 def record($tag): "\($tag)\u0000\(.)\u0000";
 inputs
 | .file as $file
@@ -75,10 +55,7 @@ inputs
     end
   elif .error then "\($file): \(.error)" | record("warn")
   else
-    [.data.users | objects | to_entries[]
-     | select((.key | test("\\A[0-9]{17}\\z")) and (.value | type) == "object")]
-    | sort_by([.value.mostrecent == "1", (.value.timestamp // "0" | number)])
-    | reverse[] | .key | record("user")
+    users_by_last_use | record("user")
   end
 '
 
@@ -115,22 +92,7 @@ done
 
 # Playtime and custom art are those of the account used last. Without a usable
 # loginusers.vdf: the one whose settings changed last.
-account=""
-for user in "${users[@]}"; do
-    # The directory is named after the low 32 bits of the SteamID64.
-    dir=$root/userdata/$((10#$user & 0xFFFFFFFF))
-    if [[ -r $dir/config/localconfig.vdf ]]; then
-        account=$dir
-        break
-    fi
-done
-if [[ -z $account ]]; then
-    for file in "$root"/userdata/[1-9]*/config/localconfig.vdf; do
-        if [[ -z $account || $file -nt $account/config/localconfig.vdf ]]; then
-            account=${file%/config/localconfig.vdf}
-        fi
-    done
-fi
+account=$(steam_account "$root" "${users[@]}")
 config=""
 [[ -z $account ]] || config=$account/config/localconfig.vdf
 

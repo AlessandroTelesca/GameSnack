@@ -136,7 +136,8 @@ def record($tag): "\($tag)\u0000\(.)\u0000";
                end),
        hero: "", logo: "",
        # By id: a slug can belong to several entries.
-       launch: ["lutris", "lutris:rungameid/\(.id)"]}]
+       launch: ["lutris", "lutris:rungameid/\(.id)"],
+       aliases: (if $slug == "" then [] else ["lutris:slug/\($slug)"] end)}]
    | tojson | record("games"))
 '
 

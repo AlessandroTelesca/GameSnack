@@ -170,7 +170,7 @@ eq "all shortcuts removed" "0 gamesnack scan: 0 games, changed" "$status $out"
 repo="$tmp/a checkout"
 mkdir -p "$repo/backend/adapters" "$repo/backend/lib" "$repo/build"
 cp "$adapter" "$repo/backend/adapters/"
-cp "$root/backend/lib/vdf2json.awk" "$repo/backend/lib/"
+cp "$root/backend/lib/vdf2json.awk" "$root/backend/lib/steam.sh" "$repo/backend/lib/"
 cp "$converter" "$repo/build/"
 vdf 1001 normal
 unset GAMESNACK_SHORTCUTS2JSON

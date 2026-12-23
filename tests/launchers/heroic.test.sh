@@ -77,7 +77,7 @@ state $times '{Kettle: {firstPlayed: "2025-01-01T00:00:00.000Z",
     lastPlayed: "2023-11-14T22:13:20.123Z", totalPlayed: 75}}'
 read_games heroic
 eq "Epic" "legendary:EaGame legendary:Kettle legendary:NotCached" "$(names)"
-eq "the entry" '{"id":"heroic:legendary:Kettle","source":"heroic","title":"Copper Kettle","lastPlayed":1700000000,"playtimeMin":75,"cover":"","hero":"","logo":"","launch":["heroic","heroic://launch?appName=Kettle&runner=legendary"]}' \
+eq "the entry" '{"id":"heroic:legendary:Kettle","source":"heroic","title":"Copper Kettle","lastPlayed":1700000000,"playtimeMin":75,"cover":"","hero":"","logo":"","launch":["heroic","heroic://launch?appName=Kettle&runner=legendary"],"aliases":["heroic:Kettle"]}' \
     "$(jq -c '.[] | select(.id == "heroic:legendary:Kettle")' <<<"$json")"
 eq "third party" "From Elsewhere" "$(get heroic:legendary:EaGame title)"
 eq "never played" "0 0" "$(get heroic:legendary:NotCached lastPlayed) $(get heroic:legendary:NotCached playtimeMin)"

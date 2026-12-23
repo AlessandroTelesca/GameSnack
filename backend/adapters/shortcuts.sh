@@ -19,28 +19,10 @@ vdf() {
     LC_ALL=C awk -f "$here/../lib/vdf2json.awk" -- "$@"
 }
 
-# The installation and the account are chosen by the rules of steam.sh, so that
-# both adapters read the same ones. A change there belongs here too.
-find_root() {
-    local data candidates candidate flatpak=$HOME/.var/app/com.valvesoftware.Steam
-    data=${XDG_DATA_HOME-}
-    [[ $data == /* ]] || data=$HOME/.local/share
-    if [[ -n ${GAMESNACK_STEAM_ROOT-} ]]; then
-        candidates=("$GAMESNACK_STEAM_ROOT")
-    else
-        candidates=("$HOME/.steam/steam" "$data/Steam" "$HOME/.local/share/Steam"
-            "$flatpak/.local/share/Steam" "$flatpak/data/Steam")
-    fi
-    for candidate in "${candidates[@]}"; do
-        if [[ -d $candidate/steamapps ]]; then
-            (cd -P -- "$candidate" && pwd -P)
-            return
-        fi
-    done
-    return 1
-}
+# shellcheck source=../lib/steam.sh
+source "$here/../lib/steam.sh"
 
-root=$(find_root) || {
+root=$(steam_root) || {
     echo '[]'
     exit 0
 }
@@ -51,15 +33,8 @@ trap 'rm -rf -- "${tmp:?}"' EXIT
 users=()
 if [[ -f $root/config/loginusers.vdf ]]; then
     # shellcheck disable=SC2016  # jq variables
-    vdf "$root/config/loginusers.vdf" | jq -r '
-        def number: tostring | if test("\\A[0-9]{1,12}\\z") then tonumber else 0 end;
-        if .error then "warn \(.file): \(.error)"
-        else
-          [.data.users | objects | to_entries[]
-           | select((.key | test("\\A[0-9]{17}\\z")) and (.value | type) == "object")]
-          | sort_by([.value.mostrecent == "1", (.value.timestamp // "0" | number)])
-          | reverse[] | "user \(.key)"
-        end' >"$tmp/users"
+    vdf "$root/config/loginusers.vdf" | jq -r "$steam_users_jq"'
+        if .error then "warn \(.file): \(.error)" else "user \(users_by_last_use)" end' >"$tmp/users"
     while read -r tag value; do
         case $tag in
             user) users+=("$value") ;;
@@ -68,22 +43,7 @@ if [[ -f $root/config/loginusers.vdf ]]; then
     done <"$tmp/users"
 fi
 
-account=""
-for user in "${users[@]}"; do
-    # The directory is named after the low 32 bits of the SteamID64.
-    dir=$root/userdata/$((10#$user & 0xFFFFFFFF))
-    if [[ -r $dir/config/localconfig.vdf ]]; then
-        account=$dir
-        break
-    fi
-done
-if [[ -z $account ]]; then
-    for file in "$root"/userdata/[1-9]*/config/localconfig.vdf; do
-        if [[ -z $account || $file -nt $account/config/localconfig.vdf ]]; then
-            account=${file%/config/localconfig.vdf}
-        fi
-    done
-fi
+account=$(steam_account "$root" "${users[@]}")
 
 if [[ -z $account || ! -e $account/config/shortcuts.vdf ]]; then
     echo '[]'
@@ -110,6 +70,23 @@ fi
 # shellcheck disable=SC2016  # jq variables
 filter='
 def number: if type == "string" and test("\\A[0-9]{1,18}\\z") then tonumber else 0 end;
+
+# A shortcut which only starts a game of Lutris or Heroic says which one, as
+# scan.sh reads it: a launch URL that is a word of its own in the program or the
+# launch options. Both are free text, so nothing else in them is looked at.
+def heroic:
+  (capture("\\Aheroic://launch/?\\?(?<query>.*)\\z").query
+   | split("&") | map(split("=") | {key: (.[0] // ""), value: (.[1] // "")}) | from_entries
+   | select((.appName // "") != "")
+   | if (.runner // "") != "" then "heroic:\(.runner):\(.appName)" else "heroic:\(.appName)" end),
+  (capture("\\Aheroic://launch/(?<first>[^/?]+)(/(?<second>[^/?]+))?/?\\z")
+   | if .second then "heroic:\(.first):\(.second)" else "heroic:\(.first)" end);
+def starts:
+  [(.exe, .launchOptions) | strings | scan("[^\\s\"\u0027]+")
+   | (capture("\\Alutris:(//)?rungameid/(?<id>[0-9]{1,18})\\z") | "lutris:\(.id)"),
+     (capture("\\Alutris:(//)?rungame/(?<slug>[^/]+)\\z") | "lutris:slug/\(.slug)"),
+     heroic]
+  | unique | if length == 1 then .[0] else null end;
 
 ($settings[0]) as $config
 | ((try ($config.data.userlocalconfigstore.software.valve.steam.apps | objects) catch null) // {}) as $apps
@@ -144,7 +121,8 @@ def number: if type == "string" and test("\\A[0-9]{1,18}\\z") then tonumber else
          cover: ($best["\($id)/cover"] // ""),
          hero: ($best["\($id)/hero"] // ""),
          logo: ($best["\($id)/logo"] // ""),
-         launch: ["steam", "steam://rungameid/\(.gameid)"]}]}
+         launch: ["steam", "steam://rungameid/\(.gameid)"]}
+      + (starts as $starts | if $starts then {starts: $starts} else {} end)]}
 '
 
 jq --rawfile art "$tmp/art" --slurpfile settings "$tmp/settings" "$filter" \

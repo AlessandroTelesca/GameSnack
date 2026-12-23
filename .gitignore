@@ -10,6 +10,6 @@ build/
 /settings.json
 /state.json
 /library.json
-artwork/
+/artwork/
 .env
 *.key
