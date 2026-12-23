@@ -78,7 +78,7 @@ Item {
             context.fillRect(0, 0, width, height);
             context.globalCompositeOperation = "destination-in";
             // The first few pixels, soft where a floating bar leaves a gap above.
-            const top = context.createLinearGradient(0, 0, 0, 8);
+            const top = context.createLinearGradient(0, 0, 0, 3);
             top.addColorStop(0, "transparent");
             top.addColorStop(1, "black");
             context.fillStyle = top;

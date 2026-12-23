@@ -339,6 +339,16 @@ Item {
             x: (parent.width - width) * shelf.first / Math.max(1, shelf.count - shelf.places)
             color: Theme.text
             Behavior on x { NumberAnimation { duration: Theme.move; easing.type: Easing.OutCubic } }
+
+            // Keeps it apart from a bright wallpaper.
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: -1
+                radius: height / 2
+                color: "transparent"
+                border.width: 1
+                border.color: "#60000000"
+            }
         }
     }
 }

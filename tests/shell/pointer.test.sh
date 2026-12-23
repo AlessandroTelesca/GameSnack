@@ -56,13 +56,24 @@ selected() {
     "$cli" status | jq .selected
 }
 
-# hover INDEX: onto its middle, which selects it.
+# hover INDEX: onto its middle, which selects it. The nested window also gets the
+# real mouse while that rests on it, and a motion of that one takes the pointer
+# off the card before it is selected: hence more than one try.
 hover() {
-    card "$1"
-    # A pointer that comes back to the very same point counts as resting.
-    pointer move $((x + w / 2 - 1)) $((y + h / 2)) move $((x + w / 2)) $((y + h / 2))
-    wait_for "hover to select card $1" status_is ".selected == $1"
-    card "$1"
+    local try deadline
+    for try in 1 2 3; do
+        card "$1"
+        # A pointer that comes back to the very same point counts as resting.
+        pointer move $((x + w / 2 - 1)) $((y + h / 2)) move $((x + w / 2)) $((y + h / 2))
+        deadline=$((SECONDS + 4))
+        until status_is ".selected == $1"; do
+            ((SECONDS < deadline)) || continue 2
+            sleep 0.02
+        done
+        card "$1"
+        return
+    done
+    die "timed out waiting for hover to select card $1 (tries: $try)"
 }
 
 activations() {
