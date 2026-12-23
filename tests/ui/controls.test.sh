@@ -22,7 +22,7 @@ gcc -Wall -Wextra -Werror -I"$work" -o "$work/vpointer" "$root/tests/nested/vpoi
 
 export GAMESNACK_DEBUG=1
 export QT_QPA_PLATFORM=wayland WAYLAND_DISPLAY=${WAYLAND_DISPLAY#"$XDG_RUNTIME_DIR/"}
-export GAMESNACK_LAUNCH_WAIT_MS=2500
+export GAMESNACK_LAUNCH_WAIT_MS=4000
 library=$XDG_CACHE_HOME/gamesnack/library.json
 
 # game NUMBER SOURCE [LAUNCH]
@@ -406,15 +406,18 @@ fits "starting"
 debug select 1 >/dev/null
 expect_shown "another one selected" '.playText == "Play" and ([.cards[] | select(.starting) | .id] == ["test:0"])'
 expect_shown "over after the wait" '.playText == "Play" and (.cards | all(.starting | not))'
+# A window ends it: now with a wait which would not.
+stop
+GAMESNACK_LAUNCH_WAIT_MS=600000 start
+wait_for "the surface" surface_up
+expect_shown "the games once more" '.count == 12'
 debug select 2 >/dev/null
 nav_on
 press Return
 nav_ended activated
 expect_shown "starting by Enter" '.playText == "Starting…"'
-since=${EPOCHREALTIME/[.,]/}
 start_probe
 expect_shown "gone with a window" '.playText == "Play" and (.cards | all(.starting | not))'
-(((${EPOCHREALTIME/[.,]/} - since) / 1000 < 2400)) || die "the window did not end the sign"
 stop_probe
 
 # Automatic mode keeps the keys whatever is clicked.

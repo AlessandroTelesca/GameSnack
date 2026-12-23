@@ -13,7 +13,6 @@ Rectangle {
     property bool marked: false
     property alias activateOnPress: pointer.activateOnPress
     readonly property color labelColor: marked ? Theme.accent : Theme.text
-    readonly property alias label: label
 
     signal touched
     signal activated
@@ -41,7 +40,6 @@ Rectangle {
         }
 
         Text {
-            id: label
             anchors.verticalCenter: parent.verticalCenter
             visible: text !== ""
             // Cut short in a chip narrower than its text.

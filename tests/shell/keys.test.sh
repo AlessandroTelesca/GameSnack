@@ -11,7 +11,8 @@ enter_nested "$@"
 
 export GAMESNACK_DEBUG=1
 export QT_QPA_PLATFORM=wayland WAYLAND_DISPLAY=${WAYLAND_DISPLAY#"$XDG_RUNTIME_DIR/"}
-export GAMESNACK_LAUNCH_WAIT_MS=1500 GAMESNACK_UNDO_MS=4000
+# Long enough to be seen on a busy machine.
+export GAMESNACK_LAUNCH_WAIT_MS=3000 GAMESNACK_UNDO_MS=6000
 library=$XDG_CACHE_HOME/gamesnack/library.json
 
 # game ID TITLE LASTPLAYED

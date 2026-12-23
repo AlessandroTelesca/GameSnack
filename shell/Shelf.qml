@@ -432,7 +432,8 @@ Item {
     Rectangle {
         visible: shelf.count > shelf.places
         x: shelf.margin
-        y: shelf.floorY + Math.round(shelf.height * 0.022)
+        // Above the hints also in a low window, and below the focus ring.
+        y: shelf.floorY + Math.max(2, Math.min(Math.round(shelf.height * 0.022), hints.y - shelf.floorY - height - 1))
         width: shelf.rowWidth
         height: Math.max(2, Math.round(shelf.unit * 0.003))
         radius: height / 2
