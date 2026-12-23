@@ -5,16 +5,24 @@ import Quickshell.Wayland
 // Holds the keyboard during navigation mode, and exists only then. niri gives
 // on-demand focus to a newly mapped surface, not to one that merely changes its
 // keyboard interactivity, and remapping the cards would make them blink.
+//
+// Automatic mode asks for exclusive focus instead. On the bottom layer niri
+// honours it only while no window has the focus, any other surface that wants
+// the keys comes first, and they come back here when it is gone.
 PanelWindow {
     id: window
 
     required property Session session
+    required property bool automatic
     // The navigation session this surface was made for.
     property int round: -1
     property bool hadFocus: false
 
-    function end(reason: string): void {
-        if (round === session.navRound) session.endNav(reason);
+    // The keys are lost or never came: not a way out that the user chose.
+    signal dropped(reason: string)
+
+    function drop(reason: string): void {
+        if (round === session.navRound) dropped(reason);
     }
 
     anchors {
@@ -30,7 +38,7 @@ PanelWindow {
 
     WlrLayershell.layer: WlrLayer.Bottom
     WlrLayershell.namespace: "gamesnack-keys"
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+    WlrLayershell.keyboardFocus: automatic ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
 
     Component.onCompleted: round = session.navRound
 
@@ -44,8 +52,8 @@ PanelWindow {
             if (focused) {
                 window.hadFocus = true;
                 console.info("gamesnack: nav has the keyboard");
-            } else if (window.hadFocus) {
-                window.end("focus lost");
+            } else if (window.hadFocus && !window.automatic) {
+                window.drop("focus lost");
             }
         }
 
@@ -62,7 +70,7 @@ PanelWindow {
                 window.session.activate(window.session.selected);
                 break;
             case Qt.Key_Escape:
-                window.end("escape");
+                if (window.round === window.session.navRound) window.session.endNav("escape");
                 break;
             default:
                 return;
@@ -74,10 +82,10 @@ PanelWindow {
     // Better no navigation mode than one with dead keys.
     Timer {
         interval: 1000
-        running: !window.hadFocus
+        running: !window.hadFocus && !window.automatic
         onTriggered: {
             console.warn("gamesnack: nav: no keyboard focus (fullscreen window or overview?), leaving navigation mode");
-            window.end("no focus");
+            window.drop("no focus");
         }
     }
 }

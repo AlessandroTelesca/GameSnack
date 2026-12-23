@@ -14,12 +14,16 @@ ShellRoot {
     readonly property Session sessionState: session
 
     onShownChanged: {
-        if (!shown) session.endNav("output gone");
+        if (!shown) autoNav.drop("output gone");
     }
 
     function setNav(active: bool): void {
-        if (!active) session.endNav("command");
-        else if (shown) session.startNav();
+        if (!active) {
+            autoNav.hold();
+            session.endNav("command");
+        } else if (shown) {
+            session.startNav();
+        }
     }
 
     function statusJson(): string {
@@ -34,21 +38,47 @@ ShellRoot {
     Settings {
         id: settings
         // The key surface and the way back belong to the old output.
-        onOutputChanged: session.endNav("output gone")
+        onOutputChanged: autoNav.drop("output gone")
     }
 
     // Lives outside the window so that it survives the output going away.
     Session {
         id: session
-        onNavStarted: outputFocus.acquire(settings.output)
+        // Automatic mode is only on where the focus already is, and must never
+        // move it, not even if the user leaves while niri is being asked.
+        onNavStarted: if (!autoNav.auto) outputFocus.acquire(settings.output)
         onNavEnded: goBack => outputFocus.release(goBack)
     }
 
     OutputFocus { id: outputFocus }
 
-    WindowWatch {
-        active: session.navActive && outputFocus.ready
-        onWindowActivated: session.endNav("focus lost")
+    Niri { id: niriState }
+
+    AutoNav {
+        id: autoNav
+        session: root.sessionState
+        niri: niriState
+        output: settings.output
+        enabled: settings.ready && settings.autoNavigation
+        shown: root.shown
+    }
+
+    // Some niri actions, "focus-window" among them, make another window active
+    // and leave the keyboard on a layer surface. Automatic mode needs no such
+    // help: it ends as soon as the desktop is not empty.
+    Connections {
+        target: niriState
+        enabled: session.navActive && !autoNav.auto && outputFocus.ready
+
+        function onWindowActivated(): void {
+            autoNav.drop("focus lost");
+        }
+
+        function onWorkspaceFocused(output: string, switched: bool): void {
+            // Moving to the configured output, which acquiring the keys does, is
+            // not leaving it.
+            if (output !== settings.output || switched) autoNav.drop("focus lost");
+        }
     }
 
     Variants {
@@ -63,12 +93,14 @@ ShellRoot {
     }
 
     Variants {
-        model: session.navActive && outputFocus.ready ? root.targetScreens : []
+        model: session.navActive && (autoNav.auto || outputFocus.ready) ? root.targetScreens : []
 
         KeyGrabber {
             required property var modelData
             screen: modelData
             session: root.sessionState
+            automatic: autoNav.auto
+            onDropped: reason => autoNav.drop(reason)
         }
     }
 

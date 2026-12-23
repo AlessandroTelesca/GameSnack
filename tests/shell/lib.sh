@@ -12,7 +12,7 @@ skip() {
 
 # enter_nested "$@": outside, restarts the test inside a nested niri, or skips it
 # if a tool is missing, those named in "needs" included. Inside, sets up a work
-# directory with settings for the nested output.
+# directory with settings for the nested output and a sample library.
 enter_nested() {
     local tool
     if [[ ${1-} != --* ]]; then
@@ -39,7 +39,15 @@ enter_nested() {
     export XDG_CONFIG_HOME=$work/config
     settings=$XDG_CONFIG_HOME/gamesnack/settings.json
     mkdir -p "${settings%/*}"
-    printf '{"output":"winit"}\n' >"$settings"
+    # Tests of automatic navigation mode switch it on themselves.
+    printf '{"output":"winit","autoNavigation":false}\n' >"$settings"
+
+    # Never the library of the user running the tests.
+    export XDG_CACHE_HOME=$work/cache
+    mkdir -p "$XDG_CACHE_HOME"
+    if [[ -x $root/tests/ui/sample-library.sh ]]; then
+        "$root/tests/ui/sample-library.sh" || die "no sample library"
+    fi
 }
 
 cleanup() {
@@ -162,10 +170,16 @@ nav_ended() {
     wait_for "the key surface to go away" no_key_surface
 }
 
+# The compositor does not send a keymap equal to the last one again, so a surface
+# that has just got the keyboard would read the key code of wtype with its own
+# keymap, where it is Escape. A spare key, which nothing listens to, keeps each
+# keymap unlike the one before.
+presses=0
 press() {
     local key
     for key in "$@"; do
-        wtype -k "$key"
+        presses=$((presses + 1))
+        wtype -k "F$((13 + presses % 2))" -k "$key"
     done
 }
 

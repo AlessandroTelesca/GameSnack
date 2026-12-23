@@ -1,0 +1,95 @@
+import QtQuick
+import Quickshell
+
+// Turns navigation mode on while the desktop of GameSnack's output is the
+// focused one and empty, and off when it no longer is. It only reads where the
+// focus is and never moves it.
+Scope {
+    id: root
+
+    required property Session session
+    required property Niri niri
+    required property string output
+    // The setting.
+    required property bool enabled
+    // Whether the output is there to show anything on.
+    required property bool shown
+
+    // The current navigation mode was turned on here, not asked for.
+    property bool auto: false
+    // The user left navigation mode on this empty desktop: stay off.
+    property bool held: false
+    property bool dropping: false
+
+    readonly property bool desktop: shown && niri.connected && niri.focusedOutput === output
+        && niri.focusedWindowId === null && niri.isEmpty(output)
+    readonly property bool wanted: enabled && desktop && !held
+
+    // Ends navigation mode for a cause the user did not choose as a way out, so
+    // that it may come back by itself.
+    function drop(reason: string): void {
+        dropping = true;
+        session.endNav(reason);
+        dropping = false;
+    }
+
+    // "nav off", which counts also while navigation mode is off already.
+    function hold(): void {
+        held = desktop;
+        launched.stop();
+    }
+
+    function forget(): void {
+        held = false;
+        launched.stop();
+    }
+
+    onDesktopChanged: if (!desktop) forget()
+    onEnabledChanged: forget()
+    onWantedChanged: {
+        if (wanted) {
+            settle.restart();
+            return;
+        }
+        settle.stop();
+        // Not for "held", which "nav off" sets just before it ends the mode itself.
+        if (auto && !(enabled && desktop)) drop(enabled ? "desktop left" : "setting");
+    }
+
+    Connections {
+        target: root.session
+
+        function onNavStarted(): void {
+            root.forget();
+        }
+
+        function onNavEnded(goBack: bool): void {
+            root.auto = false;
+            if (!root.dropping && root.desktop) {
+                root.held = true;
+                // Of the ways out only a launch keeps the focus here. Should no
+                // window come of it, the keys are wanted again.
+                if (!goBack) launched.restart();
+            }
+            if (root.wanted) settle.restart();
+        }
+    }
+
+    // Passing over an empty workspace, or one window replacing another, is not
+    // an empty desktop yet.
+    Timer {
+        id: settle
+        interval: 120
+        onTriggered: {
+            if (!root.wanted || root.session.navActive) return;
+            root.auto = true;
+            root.session.startNav();
+        }
+    }
+
+    Timer {
+        id: launched
+        interval: 10000
+        onTriggered: root.held = false
+    }
+}

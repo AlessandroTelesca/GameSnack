@@ -12,7 +12,7 @@ enter_nested "$@"
 mkdir "$work/fake"
 cat >"$work/fake/niri" <<'FAKE'
 #!/usr/bin/env bash
-# The window watch is real.
+# The event stream is real.
 [[ $* != "msg --json event-stream" ]] || exec "$REAL_NIRI" "$@"
 mode=$(<"$FAKE_DIR/mode")
 call=$(printf '%s|' "$@")
@@ -202,6 +202,8 @@ keys_work
 escape
 (($(complaints) == 1)) || die "no niri: expected one line in the log"
 stop
-if grep -E '^ *(WARN|ERROR|CRITICAL|FATAL)' "$log" | grep -vF "gamesnack: nav: niri msg could not"; then
+(($(lines "$log" "gamesnack: no event stream from niri") == 1)) || die "no niri: expected one line about the stream"
+if grep -E '^ *(WARN|ERROR|CRITICAL|FATAL)' "$log" |
+    grep -vF -e "gamesnack: nav: niri msg could not" -e "gamesnack: no event stream from niri"; then
     die "warnings or errors in the log"
 fi
