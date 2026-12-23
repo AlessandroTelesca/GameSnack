@@ -9,21 +9,20 @@ Scope {
     // Counts navigation sessions, so that a key surface on its way out cannot
     // end the next one.
     property int navRound: 0
+    // Index into "entries" of the selected game, and its id, which is what stays
+    // when the list changes.
     property int selected: 0
+    property string selectedId: ""
+    // The games on offer, in order. Filters over the library belong here.
+    property var entries: []
+    readonly property alias library: library
 
     signal navStarted
     // goBack: nothing was done with the output, so the previous one can have the
     // focus again.
     signal navEnded(goBack: bool)
-
-    // Placeholders until there is a library.
-    readonly property var entries: [
-        { title: "Sample Game 1", topColor: "#5566c8", bottomColor: "#171c48" },
-        { title: "Sample Game 2", topColor: "#2f9e8f", bottomColor: "#0b2f33" },
-        { title: "Sample Game 3", topColor: "#c2643f", bottomColor: "#3a1610" },
-        { title: "Sample Game 4", topColor: "#9a4fb5", bottomColor: "#2a1038" },
-        { title: "Sample Game 5", topColor: "#7f9440", bottomColor: "#232b10" }
-    ]
+    // "entries", "selected" or both changed; emitted once they agree.
+    signal changed
 
     function startNav(): void {
         if (navActive) return;
@@ -43,13 +42,37 @@ Scope {
     }
 
     function select(index: int): void {
-        selected = Math.max(0, Math.min(entries.length - 1, index));
+        const next = Math.max(0, Math.min(entries.length - 1, index));
+        if (next === selected) return;
+        selected = next;
+        selectedId = entries[next]?.id ?? "";
+        changed();
     }
 
     // Launching ends navigation mode. There is nothing to launch yet.
     function activate(index: int): void {
+        if (entries.length === 0) return;
         select(index);
         console.info("gamesnack: activate " + selected);
         endNav("activated");
+    }
+
+    // A new list: the selection stays on the same game, or goes to the closest
+    // one in the old order that is still there.
+    function show(list: var): void {
+        const places = new Map(list.map((game, index) => [game.id, index]));
+        let index = places.get(selectedId);
+        for (let step = 1; index === undefined && step < entries.length; step++)
+            index = places.get(entries[selected + step]?.id) ?? places.get(entries[selected - step]?.id);
+        if (index === undefined) index = Math.max(0, Math.min(list.length - 1, selected));
+        entries = list;
+        selected = index;
+        selectedId = list[index]?.id ?? "";
+        changed();
+    }
+
+    Library {
+        id: library
+        onGamesChanged: root.show(games)
     }
 }

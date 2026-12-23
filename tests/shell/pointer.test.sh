@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Hover, click and click-through, with a virtual pointer. Exit code 77: skipped.
+# Hover, click, scroll and click-through, with a virtual pointer. Exit code 77:
+# skipped.
 set -euo pipefail
 
 self=$(readlink -f -- "${BASH_SOURCE[0]}")
@@ -17,28 +18,38 @@ wayland-scanner private-code "$protocol" "$work/protocol.c"
 gcc -Wall -Wextra -Werror -I"$work" -o "$work/vpointer" "$root/tests/nested/vpointer.c" "$work/protocol.c" \
     $(pkg-config --cflags --libs wayland-client)
 
+# GameSnack tells where its cards and its button are.
+export GAMESNACK_DEBUG=1
+export QT_QPA_PLATFORM=wayland WAYLAND_DISPLAY=${WAYLAND_DISPLAY#"$XDG_RUNTIME_DIR/"}
+# The shared setup puts a library there; this test starts without one.
+rm -rf -- "$XDG_CACHE_HOME"
+
 read -r width height < <(niri msg --json outputs | jq -r '.winit.logical | "\(.width) \(.height)"')
 
 pointer() {
     "$work/vpointer" "$width" "$height" "$@"
 }
 
-# card INDEX SELECTED: sets x, y, w, h of a card and the gap between cards. The
-# arithmetic is that of shell/Shelf.qml.
+report() {
+    qs ipc --path "$root/shell" call gamesnack-debug report | grep -m1 '^{'
+}
+
+# shows JQ-FILTER
+shows() {
+    local reply
+    reply=$(report 2>/dev/null) && jq -e "$1" <<<"$reply" >/dev/null
+}
+
+# card INDEX: sets x, y, w, h of a card as it is now, and the gap between cards.
 card() {
-    read -r x y w h gap < <(jq -nr --argjson W "$width" --argjson H "$height" --argjson i "$1" --argjson s "$2" '
-        def r: . + 0.5 | floor;
-        ([$W * 0.12, $H * 0.22] | min | r) as $cw
-        | ($cw * 1.5 | r) as $ch
-        | ($cw * 1.2 | r) as $gw
-        | ($ch * 1.2 | r) as $gh
-        | ($cw * 0.12 | r) as $gap
-        | (($W - (5 * $cw + ($gw - $cw) + 4 * $gap)) / 2 | r) as $rx
-        | (if $i == $s then $gw else $cw end) as $w
-        | (if $i == $s then $gh else $ch end) as $h
-        | [$rx + $i * ($cw + $gap) + (if $i > $s then $gw - $cw else 0 end),
-           $H - ($H * 0.06 | r) - $h, $w, $h, $gap]
-        | map(tostring) | join(" ")')
+    read -r x y w h gap < <(report | jq -r --argjson i "$1" \
+        '.gap as $gap | .cards[] | select(.index == $i) | "\(.hit.x) \(.hit.y) \(.hit.w) \(.hit.h) \($gap)"')
+    [[ -n $x ]] || die "card $1 is not in the row: $(report)"
+}
+
+# play_button: sets x, y, w, h.
+play_button() {
+    read -r x y w h < <(report | jq -r '.play | "\(.x) \(.y) \(.w) \(.h)"')
 }
 
 selected() {
@@ -47,24 +58,25 @@ selected() {
 
 # hover INDEX: onto its middle, which selects it.
 hover() {
-    card "$1" "$(selected)"
-    pointer move $((x + w / 2)) $((y + h / 2))
+    card "$1"
+    # A pointer that comes back to the very same point counts as resting.
+    pointer move $((x + w / 2 - 1)) $((y + h / 2)) move $((x + w / 2)) $((y + h / 2))
     wait_for "hover to select card $1" status_is ".selected == $1"
-    card "$1" "$1"
+    card "$1"
 }
 
 activations() {
     lines "$log" "gamesnack: activate "
 }
 
-# hits INDEX X Y: a click there activates that card.
+# hits INDEX X Y: a click there activates that game.
 hits() {
     local all seen floor
     all=$(activations)
     seen=$(lines "$log" "gamesnack: activate $1")
     floor=$(lines "$floor_log" "floor: click")
     pointer move "$2" "$3" click
-    wait_for "a click at $2,$3 to activate card $1" more_than "$seen" "$log" "gamesnack: activate $1"
+    wait_for "a click at $2,$3 to activate game $1" more_than "$seen" "$log" "gamesnack: activate $1"
     (($(activations) == all + 1)) || die "click at $2,$3: activated more than once"
     (($(lines "$floor_log" "floor: click") == floor)) || die "click at $2,$3 also went through"
 }
@@ -81,6 +93,22 @@ passes() {
     status_is ".selected == $before" || die "pointer at $1,$2 changed the selection"
 }
 
+# scrolls_through X Y
+scrolls_through() {
+    local before seen
+    before=$(selected)
+    seen=$(lines "$floor_log" "floor: wheel $1 $2")
+    pointer move "$1" "$2" scroll 1
+    wait_for "scrolling at $1,$2 to go through" more_than "$seen" "$floor_log" "floor: wheel $1 $2"
+    status_is ".selected == $before" || die "scrolling at $1,$2 changed the selection"
+}
+
+# Settled: what is drawn is where the pointer finds it.
+settled() {
+    shows '.cards | all((.drawn.x - .hit.x | fabs) < 1 and (.drawn.y - .hit.y | fabs) < 1
+        and (.drawn.w - .hit.w | fabs) < 1 and (.drawn.h - .hit.h | fabs) < 1)'
+}
+
 qs --path "$root/tests/shell/floor" >>"$floor_log" 2>&1 </dev/null &
 pids+=("$!")
 floor_up() { [[ $(layers test-floor) != '[]' ]]; }
@@ -88,34 +116,91 @@ wait_for "the floor" floor_up
 start
 wait_for "the surface" surface_up
 
-# The mapping of the coordinates first: the nested output is flipped.
+# The mapping of the coordinates first: the nested output is flipped. Without a
+# library nothing takes the pointer.
 passes 100 200
 passes $((width - 100)) $((height - 300))
-pointer move 100 200 scroll 1
-wait_for "scrolling to go through" grep -q "floor: wheel 100 200" "$floor_log"
+scrolls_through 100 200
+wait_for "the empty library" shows '.empty'
+"$root/tests/ui/sample-library.sh" 5
+wait_for "the games" shows '.count == 5'
+wait_for "the cards to settle" settled
+
+# The row as described: five covers on the screen, the selected one larger.
+shows '.selected == 0 and (.cards | length) == 5 and .gap > 0
+    and .cards[0].hit.w > .cards[1].hit.w and .cards[0].hit.h > .cards[1].hit.h
+    and ([.cards[].hit | .x >= 0 and .y >= 0 and .x + .w <= '"$width"' and .y + .h <= '"$height"'] | all)
+    and ([.cards[].hit | .y + .h] | unique | length) == 1' || die "the row: $(report)"
 
 start_probe
-# A narrow column, so that the last card stays uncovered.
-niri msg action set-column-width 20%
+# Floating in a corner, so that it covers nothing of GameSnack.
+niri msg action move-window-to-floating
+niri msg action move-floating-window -x $((width - 340)) -y 0
 
 # Hover selects, and a click activates.
 for i in 1 0 4; do
     hover "$i"
     hits "$i" $((x + w / 2)) $((y + h / 2))
+    wait_for "the cards to settle" settled
 done
 
-# At rest, clicking a card leaves the keyboard where it was.
+# At rest, clicking a card or the button leaves the keyboard where it was.
 probe_focused || die "a click on a card took the focus from the window"
 types a
+hover 2
+play_button
+hits 2 $((x + w / 2)) $((y + h / 2))
+probe_focused || die "a click on the button took the focus from the window"
+types c
+
+# The button plays whatever is selected, and nothing around it is GameSnack's.
+for sel in 0 3; do
+    hover "$sel"
+    play_button
+    hits "$sel" $((x + 2)) $((y + h / 2))
+    hits "$sel" $((x + w - 3)) $((y + h / 2))
+    hits "$sel" $((x + w / 2)) $((y + 1))
+    hits "$sel" $((x + w / 2)) $((y + h - 2))
+    passes $((x - 2)) $((y + h / 2))
+    passes $((x + w + 1)) $((y + h / 2))
+    passes $((x + w / 2)) $((y - 2))
+    passes $((x + w / 2)) $((y + h + 1))
+done
+
+# A pointer merely crossing a card does not select it.
+hover 0
+card 3
+cross=("$((x + w / 2))" "$((y + h / 2))")
+pointer move "${cross[@]}" move $((width - 100)) $((height - 300))
+sleep 0.4
+status_is '.selected == 0' || die "crossing a card selected it"
+
+# The wheel over a card moves the selection, elsewhere it goes through.
+hover 2
+pointer scroll 1
+wait_for "the wheel to move on" status_is '.selected == 3'
+pointer scroll -1
+wait_for "the wheel to move back" status_is '.selected == 2'
+pointer scroll -2
+wait_for "two steps back" status_is '.selected == 0'
+pointer scroll -1
+sleep 0.3
+status_is '.selected == 0' || die "the wheel went round past the first game"
+card 0
+scrolls_through $((x + w + gap / 2)) $((y + h / 2))
+scrolls_through $((x + w / 2)) $((y - 2))
+# Beside the row, and clear of the floating window.
+scrolls_through $((width - 500)) $((height - 300))
 
 # A window over the cards gets the click.
 hover 4
+niri msg action move-window-to-tiling
 niri msg action set-column-width 100%
 niri msg --json windows | jq -e --argjson width "$width" '.[0].layout.window_size[0] > $width * 0.9' >/dev/null ||
     die "the probe does not cover the cards"
 all=$(activations)
 for i in 0 2 4; do
-    card "$i" 4
+    card "$i"
     seen=$(lines "$probe_log" "probe: click")
     pointer move $((x + w / 2)) $((y + h / 2)) click
     wait_for "the window to get the click" more_than "$seen" "$probe_log" "probe: click"
@@ -138,29 +223,30 @@ done
 for sel in 0 4 2; do
     hover "$sel"
     for i in 0 1 2 3 4; do
-        card "$i" "$sel"
+        card "$i"
         passes $((x + w / 2)) $((y - 2))
         passes $((x + w / 2)) $((y + h + 1))
         ((i == 4)) || passes $((x + w + gap / 2)) $((y + h / 2))
     done
-    card 0 "$sel"
+    card 0
     passes $((x - 2)) $((y + h / 2))
-    card 4 "$sel"
+    card 4
     passes $((x + w + 1)) $((y + h / 2))
 done
 
 # Where the grown card was, above a card of normal size, clicks go through, and
 # the other way round once that card has grown.
-hover 0
-card 4 4
+hover 4
 top=$((y + 2))
 middle=$((x + w / 2))
-card 4 0
+hover 0
 passes "$middle" "$top"
+# Card 0 as it was while normal: above it is free now that another is selected.
+top0=$((y + 2))
+middle0=$((x + w / 2))
 hover 4
 hits 4 "$middle" "$top"
-card 0 4
-passes $((x + w / 2)) "$top"
+passes "$middle0" "$top0"
 
 # Navigation mode ends with a click elsewhere, or with one on a window.
 nav_on
@@ -177,18 +263,64 @@ nav_ended activated
 pointer release
 passes 100 200
 (($(activations) == all + 1)) || die "activated more than once"
+nav_on
+play_button
+all=$(activations)
+pointer move $((x + w / 2)) $((y + h / 2)) press
+wait_for "the press on the button to activate" more_than "$all" "$log" "gamesnack: activate "
+nav_ended activated
+pointer release
+(($(activations) == all + 1)) || die "the button activated more than once"
 start_probe
 niri msg action set-column-width 100%
 nav_on
-card 2 2
+card 2
 pointer move $((x + w / 2)) $((y + h / 2)) click
 wait_for "the window to get the click" grep -q "probe: click" "$probe_log"
 nav_ended "focus lost"
 types b
 no_windows "at the end"
-
 stop_probe
+
+# A longer list: the row scrolls, and the input region with it.
+"$root/tests/ui/sample-library.sh" 12
+wait_for "the longer list" shows '.count == 12'
+# The pointer elsewhere, then resting on the fourth place of the row.
+passes $((width - 100)) $((height - 300))
+hover 0
+pointer scroll 7
+wait_for "seven steps" status_is '.selected == 7'
+wait_for "the row to scroll" shows '.first > 0'
+wait_for "the cards to settle" settled
+read -r first places < <(report | jq -r '"\(.first) \(.places)"')
+# The pointer still rests where it did, over whichever card is there now.
+sleep 0.4
+status_is '.selected == 7' || die "cards moving under a resting pointer changed the selection"
+# Hovering never scrolls the row.
+for ((i = first; i < first + places; i++)); do
+    hover "$i"
+    shows ".first == $first" || die "hovering scrolled the row"
+    hits "$i" $((x + w / 2)) $((y + h / 2))
+done
+card "$first"
+passes $((x - gap / 2 - 1)) $((y + h / 2))
+card $((first + places - 1))
+passes $((x + w + 1)) $((y + h / 2))
+
+# The keys move the row under a resting pointer without losing to it.
+hover $((first + 1))
+nav_on
+for _ in {1..12}; do
+    press Right
+done
+wait_for "the last game" status_is '.selected == 11'
+wait_for "the cards to settle" settled
+sleep 0.4
+status_is '.selected == 11' || die "a resting pointer took the selection from the keys"
+expect 0 "" nav off
+nav_ended command
+
 stop
-if grep -E '^ *(WARN|ERROR|CRITICAL|FATAL)' "$log"; then
+if grep -E '^ *(.\[[0-9;]*m)* *(WARN|ERROR|CRITICAL|FATAL)' "$log" | grep -vF "gamesnack: library: "; then
     die "warnings or errors in the log"
 fi

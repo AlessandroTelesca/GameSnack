@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 
 // The visible surface and its input region. What is drawn lives in Shelf, and
@@ -44,5 +45,19 @@ PanelWindow {
         // Must stay at the window origin, see the mask.
         anchors.fill: parent
         session: window.session
+    }
+
+    // For the tests, which learn from it where things are.
+    IpcHandler {
+        enabled: Quickshell.env("GAMESNACK_DEBUG") === "1"
+        target: "gamesnack-debug"
+
+        function report(): string {
+            return shelf.report();
+        }
+
+        function select(index: int): void {
+            window.session.select(index);
+        }
     }
 }

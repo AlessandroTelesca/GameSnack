@@ -1,40 +1,150 @@
 import QtQuick
+import QtQuick.Effects
+import "ui"
+import "ui/Format.js" as Format
 
-Rectangle {
+// One cover of the carousel. The item itself is where the pointer finds it and
+// jumps to its place at once; what is drawn follows with an animation.
+Item {
     id: card
 
-    required property string title
-    required property color topColor
-    required property color bottomColor
-    required property bool selected
-    // For while GameSnack holds the keyboard: a press takes it away, and Qt then
-    // cancels the click.
-    property bool activateOnPress: false
+    property var game: null
+    property bool selected: false
+    // Whether it is within the row and takes the pointer. The others only wait
+    // outside, out of sight.
+    property bool interactive: false
+    property bool navActive: false
+    property bool animate: false
+    property size grown
+    property Item mask
+    property size pixels: Qt.size(Math.ceil(grown.width * Screen.devicePixelRatio),
+                                  Math.ceil(grown.height * Screen.devicePixelRatio))
+
+    readonly property string coverUrl: Format.fileUrl(game?.cover)
+    readonly property bool generated: coverUrl === "" || cover.status === Image.Error
+    readonly property real hue: Format.hue(game?.id ?? "")
+    readonly property alias face: face
 
     // Pointer position in window coordinates.
     signal pointed(position: point)
+    signal unpointed
     signal activated
+    signal wheeled(delta: real)
 
-    radius: Math.round(width * 0.06)
-    border.width: selected ? 3 : 0
-    border.color: "white"
-    gradient: Gradient {
-        GradientStop { position: 0; color: card.topColor }
-        GradientStop { position: 1; color: card.bottomColor }
-    }
+    property real drawX: x
+    property real drawY: y
+    property real drawWidth: width
+    property real drawHeight: height
 
-    Text {
-        anchors {
-            left: parent.left
-            right: parent.right
-            bottom: parent.bottom
-            margins: Math.round(card.width * 0.08)
+    Behavior on drawX { enabled: card.animate; NumberAnimation { duration: Theme.move; easing.type: Easing.OutCubic } }
+    Behavior on drawY { enabled: card.animate; NumberAnimation { duration: Theme.move; easing.type: Easing.OutCubic } }
+    Behavior on drawWidth { enabled: card.animate; NumberAnimation { duration: Theme.move; easing.type: Easing.OutCubic } }
+    Behavior on drawHeight { enabled: card.animate; NumberAnimation { duration: Theme.move; easing.type: Easing.OutCubic } }
+
+    Item {
+        id: face
+        x: card.drawX - card.x
+        y: card.drawY - card.y
+        width: card.drawWidth
+        height: card.drawHeight
+        opacity: card.interactive ? 1 : 0
+        visible: opacity > 0
+
+        readonly property real radius: card.mask.radius * width / Math.max(1, card.grown.width)
+        readonly property int ring: Math.max(2, Math.round(card.grown.width * 0.016))
+
+        Behavior on opacity { NumberAnimation { duration: Theme.move } }
+
+        RectangularShadow {
+            anchors.fill: parent
+            radius: face.radius
+            blur: card.grown.width * (card.selected ? 0.16 : 0.09)
+            offset.y: card.grown.width * 0.045
+            color: card.selected ? "#a0000000" : "#70000000"
         }
-        text: card.title
-        color: "white"
-        wrapMode: Text.Wrap
-        font.pixelSize: Math.max(10, Math.round(card.width * 0.1))
-        font.bold: card.selected
+
+        // Focus ring of navigation mode.
+        Rectangle {
+            visible: card.selected && card.navActive
+            anchors.fill: parent
+            anchors.margins: -2 * face.ring
+            radius: face.radius + 2 * face.ring
+            color: "transparent"
+            border.width: face.ring
+            border.color: Theme.accent
+            antialiasing: true
+        }
+
+        // The covers, rounded by one mask that all cards share.
+        Item {
+            anchors.fill: parent
+            layer.enabled: face.visible
+            layer.effect: MultiEffect {
+                maskEnabled: true
+                maskSource: card.mask
+                maskThresholdMin: 0.5
+                maskSpreadAtMin: 1
+            }
+
+            // In place of a missing cover. Laid out at the grown size and
+            // scaled, so that the title does not reflow while the card grows.
+            Rectangle {
+                width: card.grown.width
+                height: card.grown.height
+                transformOrigin: Item.TopLeft
+                scale: face.width / Math.max(1, card.grown.width)
+                visible: cover.status !== Image.Ready
+                gradient: Gradient {
+                    GradientStop { position: 0; color: Qt.hsla(card.hue, 0.42, 0.4, 1) }
+                    GradientStop { position: 1; color: Qt.hsla((card.hue + 0.1) % 1, 0.5, 0.13, 1) }
+                }
+
+                Text {
+                    visible: card.generated
+                    anchors {
+                        fill: parent
+                        margins: Math.round(card.grown.width * 0.1)
+                    }
+                    text: card.game?.title ?? ""
+                    textFormat: Text.PlainText
+                    color: Theme.text
+                    font.family: Theme.font
+                    font.pixelSize: Math.max(9, Math.round(card.grown.width * 0.115))
+                    font.weight: Font.DemiBold
+                    verticalAlignment: Text.AlignBottom
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 6
+                    elide: Text.ElideRight
+                }
+            }
+
+            Image {
+                id: cover
+                anchors.fill: parent
+                source: card.coverUrl
+                sourceSize: card.pixels
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+            }
+
+            // Sets the unselected covers back a little.
+            Rectangle {
+                anchors.fill: parent
+                color: "black"
+                opacity: card.selected ? 0 : 0.18
+                Behavior on opacity { NumberAnimation { duration: Theme.move } }
+            }
+        }
+
+        // At rest, the selection is marked by size and a hairline only.
+        Rectangle {
+            visible: card.selected && !card.navActive
+            anchors.fill: parent
+            radius: face.radius
+            color: "transparent"
+            border.width: 1
+            border.color: "#80ffffff"
+        }
     }
 
     MouseArea {
@@ -42,13 +152,16 @@ Rectangle {
         // Whether this press has activated already.
         property bool spent: false
         anchors.fill: parent
+        enabled: card.interactive
         hoverEnabled: true
         onEntered: card.pointed(mapToItem(null, mouseX, mouseY))
         onPositionChanged: mouse => card.pointed(mapToItem(null, mouse.x, mouse.y))
+        onExited: card.unpointed()
         onPressed: {
-            spent = card.activateOnPress;
+            spent = card.navActive;
             if (spent) card.activated();
         }
         onClicked: if (!spent) card.activated()
+        onWheel: wheel => card.wheeled(wheel.angleDelta.y || wheel.angleDelta.x)
     }
 }
