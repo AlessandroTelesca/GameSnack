@@ -1,0 +1,15 @@
+.claude/teamlead/
+.claude/worktrees/
+.tl-scratch/
+
+# build output
+build/
+*.o
+
+# local data and secrets (sample fixtures under tests/ stay committable)
+/settings.json
+/state.json
+/library.json
+artwork/
+.env
+*.key

@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# GameSnack command line entry point.
+set -euo pipefail
+
+version=0.0.0-dev
+# Real location of this script, so that an installed symlink still finds the repo.
+root=$(dirname -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")")
+
+usage() {
+    cat <<USAGE
+usage: gamesnack [command]
+
+commands:
+  help      show this help (default)
+  version   print the version
+  run       start the desktop layer (not implemented yet)
+  nav       toggle navigation mode (not implemented yet)
+  refresh   rescan the library (not implemented yet)
+
+files: $root
+USAGE
+}
+
+case ${1-help} in
+    help | -h | --help) usage ;;
+    version) printf 'gamesnack %s\n' "$version" ;;
+    run | nav | refresh)
+        printf 'gamesnack %s: not implemented yet\n' "$1" >&2
+        exit 2
+        ;;
+    *)
+        printf 'gamesnack: unknown command: %s\n' "$1" >&2
+        usage >&2
+        exit 64
+        ;;
+esac

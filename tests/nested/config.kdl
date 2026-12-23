@@ -1,0 +1,31 @@
+// Minimal niri config for the nested test session (see nested.sh).
+// Nothing is started from here.
+
+hotkey-overlay {
+    skip-at-startup
+}
+
+animations {
+    off
+}
+
+// No X11 in the nested session: X clients would otherwise be a way out of it.
+xwayland-satellite {
+    off
+}
+
+gestures {
+    hot-corners {
+        off
+    }
+}
+
+screenshot-path null
+
+// In a nested niri, Mod is Alt.
+binds {
+    Mod+Shift+E { quit skip-confirmation=true; }
+    Mod+Q { close-window; }
+    Mod+Left { focus-column-left; }
+    Mod+Right { focus-column-right; }
+}
