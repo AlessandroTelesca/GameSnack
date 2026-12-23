@@ -80,6 +80,14 @@ no_surface() {
     [[ $(layers) == '[]' ]]
 }
 
+# GameSnack draws layer surfaces only. A normal window would show up in bars
+# and task switchers.
+no_windows() {
+    local windows
+    windows=$(niri msg --json windows)
+    [[ $windows == '[]' ]] || die "$1: GameSnack opened a window: $windows"
+}
+
 logged() {
     grep -qF -- "$1" "$log"
 }
@@ -131,15 +139,20 @@ start
 wait_for "the surface at rest" surface_is None
 status_is '. == {nav: false, selected: 0, output: "winit", visible: true}' || die "status at rest"
 printf 'at rest: %s\n' "$(layers)"
+no_windows "at rest"
+printf 'windows at rest: %s\n' "$(niri msg --json windows)"
 expect 1 "*already running in this session*" run
 
 expect 0 "" nav on
 status_is '.nav' || die "nav on: status"
 wait_for "OnDemand" surface_is OnDemand
 printf 'nav on: %s\n' "$(layers)"
+no_windows "nav on"
+printf 'windows with nav on: %s\n' "$(niri msg --json windows)"
 expect 0 "" nav off
 status_is '.nav | not' || die "nav off: status"
 wait_for "None" surface_is None
+no_windows "nav off"
 expect 0 "" nav
 status_is '.nav' || die "toggle on"
 expect 0 "" nav toggle
@@ -178,6 +191,7 @@ status_is '. == {nav: false, selected: 0, output: "no-such-output", visible: fal
 expect 1 "*nothing is shown*" nav on
 expect 1 "*nothing is shown*" nav
 expect 0 "" nav off
+no_windows "missing output"
 
 printf '{"output":"winit"}\n' >"$settings"
 wait_for "the surface to come back" surface_is None
