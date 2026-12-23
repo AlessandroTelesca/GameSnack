@@ -7,6 +7,9 @@ Rectangle {
     required property color topColor
     required property color bottomColor
     required property bool selected
+    // For while GameSnack holds the keyboard: a press takes it away, and Qt then
+    // cancels the click.
+    property bool activateOnPress: false
 
     // Pointer position in window coordinates.
     signal pointed(position: point)
@@ -36,10 +39,16 @@ Rectangle {
 
     MouseArea {
         id: pointer
+        // Whether this press has activated already.
+        property bool spent: false
         anchors.fill: parent
         hoverEnabled: true
         onEntered: card.pointed(mapToItem(null, mouseX, mouseY))
         onPositionChanged: mouse => card.pointed(mapToItem(null, mouse.x, mouse.y))
-        onClicked: card.activated()
+        onPressed: {
+            spent = card.activateOnPress;
+            if (spent) card.activated();
+        }
+        onClicked: if (!spent) card.activated()
     }
 }

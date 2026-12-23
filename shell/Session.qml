@@ -6,7 +6,15 @@ Scope {
     id: root
 
     property bool navActive: false
+    // Counts navigation sessions, so that a key surface on its way out cannot
+    // end the next one.
+    property int navRound: 0
     property int selected: 0
+
+    signal navStarted
+    // goBack: nothing was done with the output, so the previous one can have the
+    // focus again.
+    signal navEnded(goBack: bool)
 
     // Placeholders until there is a library.
     readonly property var entries: [
@@ -17,6 +25,23 @@ Scope {
         { title: "Sample Game 5", topColor: "#7f9440", bottomColor: "#232b10" }
     ]
 
+    function startNav(): void {
+        if (navActive) return;
+        navRound++;
+        navActive = true;
+        console.info("gamesnack: nav on");
+        navStarted();
+    }
+
+    // reason: "escape", "command", "no focus", "focus lost", "activated" or
+    // "output gone".
+    function endNav(reason: string): void {
+        if (!navActive) return;
+        navActive = false;
+        console.info("gamesnack: nav off: " + reason);
+        navEnded(reason === "escape" || reason === "command" || reason === "no focus");
+    }
+
     function select(index: int): void {
         selected = Math.max(0, Math.min(entries.length - 1, index));
     }
@@ -25,6 +50,6 @@ Scope {
     function activate(index: int): void {
         select(index);
         console.info("gamesnack: activate " + selected);
-        navActive = false;
+        endNav("activated");
     }
 }

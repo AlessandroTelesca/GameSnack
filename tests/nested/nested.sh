@@ -20,6 +20,10 @@ shift
 
 here=$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")
 timeout_s=${NESTED_TIMEOUT:-20}
+# A nested niri whose window is not on screen is offered about one frame a
+# second. With vsync, Mesa makes niri and its clients wait for each one, long
+# enough to delay input and break tests.
+export vblank_mode=0
 
 [[ -n ${XDG_RUNTIME_DIR-} ]] || die "XDG_RUNTIME_DIR is not set"
 [[ -n ${WAYLAND_DISPLAY-} ]] || die "not inside a Wayland session (WAYLAND_DISPLAY is not set)"

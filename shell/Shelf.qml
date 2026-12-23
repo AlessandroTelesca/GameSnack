@@ -54,6 +54,7 @@ Item {
             topColor: modelData.topColor
             bottomColor: modelData.bottomColor
             selected: index === shelf.session.selected
+            activateOnPress: shelf.session.navActive
 
             width: selected ? shelf.grownWidth : shelf.cardWidth
             height: selected ? shelf.grownHeight : shelf.cardHeight

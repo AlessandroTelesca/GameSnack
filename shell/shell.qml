@@ -10,15 +10,16 @@ ShellRoot {
         ? Quickshell.screens.filter(screen => screen.name === settings.output)
         : []
     readonly property bool shown: layers.instances.length > 0
-    // DesktopLayer has a property called "session", which hides the id there.
+    // The windows have a property called "session", which hides the id there.
     readonly property Session sessionState: session
 
     onShownChanged: {
-        if (!shown) session.navActive = false;
+        if (!shown) session.endNav("output gone");
     }
 
     function setNav(active: bool): void {
-        session.navActive = active && shown;
+        if (!active) session.endNav("command");
+        else if (shown) session.startNav();
     }
 
     function statusJson(): string {
@@ -30,16 +31,41 @@ ShellRoot {
         });
     }
 
-    Settings { id: settings }
+    Settings {
+        id: settings
+        // The key surface and the way back belong to the old output.
+        onOutputChanged: session.endNav("output gone")
+    }
 
     // Lives outside the window so that it survives the output going away.
-    Session { id: session }
+    Session {
+        id: session
+        onNavStarted: outputFocus.acquire(settings.output)
+        onNavEnded: goBack => outputFocus.release(goBack)
+    }
+
+    OutputFocus { id: outputFocus }
+
+    WindowWatch {
+        active: session.navActive && outputFocus.ready
+        onWindowActivated: session.endNav("focus lost")
+    }
 
     Variants {
         id: layers
         model: root.targetScreens
 
         DesktopLayer {
+            required property var modelData
+            screen: modelData
+            session: root.sessionState
+        }
+    }
+
+    Variants {
+        model: session.navActive && outputFocus.ready ? root.targetScreens : []
+
+        KeyGrabber {
             required property var modelData
             screen: modelData
             session: root.sessionState

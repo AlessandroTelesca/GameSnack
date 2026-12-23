@@ -12,7 +12,7 @@ is no autostart.
 - niri
 - Quickshell 0.2.1 (`qs`)
 - jq (for the tests and the nested session)
-- `flock` (util-linux)
+- `flock` and `setpriv` (util-linux)
 
 ## CLI
 
@@ -34,11 +34,23 @@ clear of the space bars reserve. Only the cards take pointer input; clicks
 anywhere else go through. Hovering a card selects it, and clicking it only
 writes `gamesnack: activate <index>` (counted from 0) to the log.
 
-Keyboard focus is off until navigation mode is on. In that mode, Left and Right
-move the selection, Enter activates and Escape leaves.
+Keyboard focus is off until navigation mode is on, so typing is never affected.
+In that mode, which needs no click, Left and Right move the selection, Enter
+activates and Escape leaves. It also ends when you focus or open a window, or
+click elsewhere. niri only gives the keyboard to the active output, so GameSnack
+focuses its own first, which moves the pointer there, and goes back on Escape or
+`nav off`.
 
-**Known limitation:** niri does not give the surface keyboard focus just because
-navigation mode was switched on, so those keys have no effect yet.
+For a key binding, add something like this to niri's config yourself
+(GameSnack never edits it), with the path of your checkout:
+
+```kdl
+binds {
+    Mod+G { spawn "/path/to/GameSnack/bin/gamesnack" "nav"; }
+}
+```
+
+Details of the surfaces and of focus handling: [docs/layer.md](docs/layer.md).
 
 ## Settings
 
@@ -61,8 +73,10 @@ tests/run.sh          # all tests
 tests/run.sh cli      # only test files whose path contains "cli"
 ```
 
-The layer test opens a nested niri window and is reported as `SKIP` when there
-is no Wayland session.
+The shell tests open nested niri windows and are reported as `SKIP` when there
+is no Wayland session. They also need `wtype`, `pgrep` and, for the pointer
+test, `gcc`, `wayland-scanner` and the wayland-client headers. Do not use the
+nested windows while they run.
 
 ## Nested test session
 

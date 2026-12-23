@@ -1,0 +1,210 @@
+# Shared by the tests of the shell, which run inside a nested niri. Sourced,
+# with "self" set to the path of the test.
+# shellcheck shell=bash disable=SC2154
+
+root=$(dirname -- "$(dirname -- "$(dirname -- "$self")")")
+cli=$root/bin/gamesnack
+
+skip() {
+    printf 'skipped: %s\n' "$1"
+    exit 77
+}
+
+# enter_nested "$@": outside, restarts the test inside a nested niri, or skips it
+# if a tool is missing, those named in "needs" included. Inside, sets up a work
+# directory with settings for the nested output.
+enter_nested() {
+    local tool
+    if [[ ${1-} != --* ]]; then
+        [[ -n ${XDG_RUNTIME_DIR-} && -n ${WAYLAND_DISPLAY-} ]] || skip "no Wayland session"
+        for tool in niri qs ccorral jq flock setpriv ${needs-}; do
+            command -v "$tool" >/dev/null || skip "$tool not found"
+        done
+        exec "$root/tests/nested/nested.sh" -- bash "$self" --inside
+    fi
+
+    export NO_COLOR=1
+    work=$(mktemp -d)
+    log=$work/log
+    probe_log=$work/probe.log
+    floor_log=$work/floor.log
+    pids=()
+    app=""
+    probe_pid=""
+    : >"$log"
+    : >"$probe_log"
+    : >"$floor_log"
+    trap cleanup EXIT
+
+    export XDG_CONFIG_HOME=$work/config
+    settings=$XDG_CONFIG_HOME/gamesnack/settings.json
+    mkdir -p "${settings%/*}"
+    printf '{"output":"winit"}\n' >"$settings"
+}
+
+cleanup() {
+    local pid
+    for pid in "${pids[@]}"; do
+        kill "$pid" 2>/dev/null || true
+    done
+    wait 2>/dev/null || true
+    rm -f -- "$XDG_RUNTIME_DIR/gamesnack.${WAYLAND_DISPLAY//\//_}.lock"
+    rm -rf -- "$work"
+}
+
+die() {
+    printf 'FAILED: %s\n--- layers: %s\n--- log:\n' "$1" "$(niri msg --json layers 2>&1)"
+    cat "$log"
+    printf -- '--- probe:\n'
+    cat "$probe_log"
+    printf -- '--- floor:\n'
+    cat "$floor_log"
+    exit 1
+}
+
+# wait_for DESCRIPTION COMMAND [ARGS...]
+wait_for() {
+    local what=$1 deadline=$((SECONDS + 10))
+    shift
+    until "$@"; do
+        ((SECONDS < deadline)) || die "timed out waiting for $what"
+        sleep 0.02
+    done
+}
+
+# expect STATUS PATTERN CLI-ARGS...: exit status and combined output of the CLI.
+expect() {
+    local want=$1 pattern=$2 got=0 output
+    shift 2
+    output=$("$cli" "$@" 2>&1) || got=$?
+    # shellcheck disable=SC2053  # the right-hand side is a pattern
+    [[ $got == "$want" && $output == $pattern ]] ||
+        die "gamesnack $*: status $got, output: $output"
+}
+
+# status_is JQ-FILTER
+status_is() {
+    local reply
+    reply=$("$cli" status 2>/dev/null) && jq -e "$1" <<<"$reply" >/dev/null
+}
+
+# layers NAMESPACE
+layers() {
+    niri msg --json layers | jq -c --arg ns "$1" '[.[] | select(.namespace == $ns)]'
+}
+
+# The visible surface: exactly one, on the bottom layer, never with the keyboard.
+surface_up() {
+    [[ $(layers gamesnack) == '[{"namespace":"gamesnack","output":"winit","layer":"Bottom","keyboard_interactivity":"None"}]' ]]
+}
+
+no_surface() {
+    [[ $(layers gamesnack) == '[]' ]]
+}
+
+# The surface that takes the keys during navigation mode.
+key_surface_up() {
+    [[ $(layers gamesnack-keys) == '[{"namespace":"gamesnack-keys","output":"winit","layer":"Bottom","keyboard_interactivity":"OnDemand"}]' ]]
+}
+
+no_key_surface() {
+    [[ $(layers gamesnack-keys) == '[]' ]]
+}
+
+# GameSnack draws layer surfaces only. A normal window would show up in bars
+# and task switchers.
+no_windows() {
+    niri msg --json windows |
+        jq -e --argjson app "${app:-0}" 'all(.title == "gamesnack-test-probe" and .pid != $app)' >/dev/null ||
+        die "$1: GameSnack opened a window: $(niri msg --json windows)"
+}
+
+# lines FILE TEXT: how many lines of FILE contain TEXT.
+lines() {
+    grep -cF -- "$2" "$1" || true
+}
+
+logged() {
+    grep -qF -- "$1" "$log"
+}
+
+# more_than COUNT FILE TEXT
+more_than() {
+    (($(lines "$2" "$3") > $1))
+}
+
+# app_path, if set, is the PATH of GameSnack alone.
+start() {
+    PATH=${app_path:-$PATH} "$cli" run >>"$log" 2>&1 </dev/null &
+    app=$!
+    pids+=("$app")
+    wait_for "GameSnack to answer" status_is true
+}
+
+stop() {
+    kill "$app"
+    wait "$app" || true
+}
+
+# Turns navigation mode on and waits until the keys arrive.
+nav_on() {
+    local seen
+    seen=$(lines "$log" "nav has the keyboard")
+    expect 0 "" nav on
+    wait_for "the keyboard" more_than "$seen" "$log" "nav has the keyboard"
+}
+
+# nav_ended REASON: waits for navigation mode to be over, for that reason.
+nav_ended() {
+    wait_for "navigation mode to end" status_is '.nav | not'
+    [[ $(grep -F 'gamesnack: nav o' "$log" | tail -n 1) == *"nav off: $1" ]] ||
+        die "navigation mode did not end with: $1"
+    wait_for "the key surface to go away" no_key_surface
+}
+
+press() {
+    local key
+    for key in "$@"; do
+        wtype -k "$key"
+    done
+}
+
+probe_window() {
+    niri msg --json windows | jq -e '.[] | select(.title == "gamesnack-test-probe") | .id'
+}
+
+probe_focused() {
+    niri msg --json focused-window | jq -e '.title == "gamesnack-test-probe"' >/dev/null
+}
+
+start_probe() {
+    typed=""
+    : >"$probe_log"
+    qs --path "$root/tests/shell/probe" >>"$probe_log" 2>&1 </dev/null &
+    probe_pid=$!
+    pids+=("$probe_pid")
+    wait_for "the probe window" probe_focused
+    probe_id=$(probe_window)
+}
+
+stop_probe() {
+    kill "$probe_pid"
+    wait "$probe_pid" || true
+    wait_for "the probe to close" probe_gone
+}
+
+probe_gone() {
+    ! probe_window >/dev/null
+}
+
+probe_has() {
+    grep -qF -- "probe: text $1 ." "$probe_log"
+}
+
+# types TEXT: types it and checks that the probe has now received exactly what
+# was typed for it, and none of the keys meant for GameSnack.
+types() {
+    wtype -- "$1"
+    typed+=$1
+    wait_for "the probe to read '$typed'" probe_has "$typed"
+}
