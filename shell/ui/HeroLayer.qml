@@ -33,7 +33,7 @@ Item {
         // visible later is never drawn.
         Rectangle {
             anchors.fill: parent
-            opacity: layer.kind === "gradient" ? 1 : 0
+            opacity: layer.kind === "gradient" ? 0.7 : 0
             gradient: Gradient {
                 orientation: Gradient.Horizontal
                 GradientStop { position: 0.2; color: Qt.hsla(layer.hue, 0.45, 0.2, 1) }
