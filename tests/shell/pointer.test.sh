@@ -196,8 +196,11 @@ scrolls_through $((width - 500)) $((height - 300))
 hover 4
 niri msg action move-window-to-tiling
 niri msg action set-column-width 100%
-niri msg --json windows | jq -e --argjson width "$width" '.[0].layout.window_size[0] > $width * 0.9' >/dev/null ||
-    die "the probe does not cover the cards"
+# Not at once: the window takes a moment to get there.
+covered() {
+    niri msg --json windows | jq -e --argjson width "$width" '.[0].layout.window_size[0] > $width * 0.9' >/dev/null
+}
+wait_for "the probe to cover the cards" covered
 all=$(activations)
 for i in 0 2 4; do
     card "$i"
