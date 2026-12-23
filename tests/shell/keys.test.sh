@@ -387,20 +387,20 @@ enter_state() {
 }
 states="plain details field empty results"
 
-for state in $states; do
-    enter_state "$state"
+for from in $states; do
+    enter_state "$from"
     expect 0 "" nav off
     closed command
-    types "off-$state"
+    types "off-$from"
 done
 
 # Escape, one thing at a time.
 declare -A escapes=([plain]=1 [details]=2 [field]=3 [empty]=2 [results]=2)
-for state in $states; do
-    enter_state "$state"
-    for ((i = 1; i < escapes[$state]; i++)); do
+for from in $states; do
+    enter_state "$from"
+    for ((i = 1; i < escapes[$from]; i++)); do
         press Escape
-        expect_ui "Escape $i from $state" '.nav'
+        expect_ui "Escape $i from $from" '.nav'
     done
     press Escape
     closed escape
@@ -409,17 +409,17 @@ types e
 
 # A launch: with Enter, or by the pointer's way.
 declare -A enters=([plain]=1 [details]=1 [field]=2 [empty]=2 [results]=1)
-for state in $states; do
+for from in $states; do
     seen=$(lines "$log" "gamesnack: activate ")
-    enter_state "$state"
-    for ((i = 0; i < enters[$state]; i++)); do
+    enter_state "$from"
+    for ((i = 0; i < enters[$from]; i++)); do
         press Return
     done
     nav_ended activated
-    (($(lines "$log" "gamesnack: activate ") == seen + 1)) || die "$state: not activated once"
-    expect_ui "after a launch from $state" '(.searching | not) and (.details | not)'
+    (($(lines "$log" "gamesnack: activate ") == seen + 1)) || die "$from: not activated once"
+    expect_ui "after a launch from $from" '(.searching | not) and (.details | not)'
     # The results stay as they are while the game is on its way.
-    case $state in
+    case $from in
         field | results) expect_ui "results kept" '.search == "i" and .launching != ""' ;;
     esac
     launch_over
@@ -428,18 +428,18 @@ types g
 
 # A window opens.
 stop_probe
-for state in $states; do
-    enter_state "$state"
+for from in $states; do
+    enter_state "$from"
     start_probe
     closed "focus lost"
-    types "window-$state"
+    types "window-$from"
     stop_probe
 done
 start_probe
 
 # Another workspace.
-for state in $states; do
-    enter_state "$state"
+for from in $states; do
+    enter_state "$from"
     niri msg action focus-workspace-down
     closed "focus lost"
     niri msg action focus-workspace-up
@@ -448,8 +448,8 @@ done
 types h
 
 # The configured output goes, or is changed in the settings.
-for state in $states; do
-    enter_state "$state"
+for from in $states; do
+    enter_state "$from"
     printf '{"output":"NOPE-1","autoNavigation":false}\n' >"$settings"
     nav_ended "output gone"
     # The debug interface goes with the surface.
@@ -518,8 +518,8 @@ printf '{"output":"winit","autoNavigation":false}\n' >"$settings"
 app_path=$work/fake:$PATH
 start
 wait_for "the surface" surface_up
-for state in $states; do
-    enter_state "$state"
+for from in $states; do
+    enter_state "$from"
     echo '{"WorkspaceActivated":{"id":2,"focused":true}}' >>"$events"
     closed "focus lost"
     echo '{"WorkspaceActivated":{"id":1,"focused":true}}' >>"$events"

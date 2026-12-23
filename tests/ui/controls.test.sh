@@ -48,13 +48,12 @@ write_library() {
 }
 write_library
 
-size() {
-    read -r width height < <(niri msg --json outputs | jq -r '.winit.logical | "\(.width) \(.height)"')
-}
-size
+# The output, and the surface of GameSnack, which bars can make smaller.
+read -r out_width out_height < <(niri msg --json outputs | jq -r '.winit.logical | "\(.width) \(.height)"')
+width=$out_width height=$out_height
 
 pointer() {
-    "$work/vpointer" "$width" "$height" "$@"
+    "$work/vpointer" "$out_width" "$out_height" "$@"
 }
 
 report() {
@@ -294,8 +293,12 @@ seen=$(keyboards)
 click .bar.field.clear
 expect_ui "cleared" '.nav and (.searching | not) and .search == ""'
 wait_for "the keyboard back" more_than "$seen" "$log" "nav has the keyboard"
-press Right
-expect_view "keys still work" '.selected == 1'
+selected_is() {
+    expect_view "$1" ".selectedId == \"$2\""
+}
+selected_is "the same game" test:10
+press Left
+selected_is "keys still work" test:9
 press Escape
 nav_ended escape
 types c
@@ -363,10 +366,10 @@ probe_focused || die "no focus back"
 types d
 
 # Clicking elsewhere ends it from every state, and closes what was open.
-for state in plain details field empty results; do
+for from in plain details field empty results; do
     debug select 0 >/dev/null
     nav_on
-    case $state in
+    case $from in
         details) press i ;;
         field)
             press i slash
@@ -379,16 +382,16 @@ for state in plain details field empty results; do
             press Return
             ;;
     esac
-    case $state in
-        details) expect_ui "$state" '.details' ;;
-        field) expect_ui "$state" '.details and .searching and .search == "game"' ;;
-        empty) expect_ui "$state" '.searching' ;;
-        results) expect_ui "$state" '(.searching | not) and .search == "game"' ;;
+    case $from in
+        details) expect_ui "$from" '.details' ;;
+        field) expect_ui "$from" '.details and .searching and .search == "game"' ;;
+        empty) expect_ui "$from" '.searching' ;;
+        results) expect_ui "$from" '(.searching | not) and .search == "game"' ;;
     esac
     pointer move 100 100 click
     nav_ended "focus lost"
-    expect_ui "clicked away from $state" '(.searching | not) and (.details | not) and .search == ""'
-    expect_shown "$state closed" '.bar.field == null and .details == null and .hints == null'
+    expect_ui "clicked away from $from" '(.searching | not) and (.details | not) and .search == ""'
+    expect_shown "$from closed" '.bar.field == null and .details == null and .hints == null'
 done
 wait_for "a window to have the focus" probe_focused
 types e
@@ -446,41 +449,86 @@ printf '{"output":"winit","autoNavigation":false}\n' >"$settings"
 nav_ended setting
 
 # One source which holds everything is no choice: no categories, the search stays.
+# (Without favorites or anything ever played, which would be categories.)
+stop
+rm -f -- "$state"
 jq -c 'map(.source = "solo" | .lastPlayed = 0)' "$library" >"$library.tmp"
 mv "$library.tmp" "$library"
+start
+wait_for "the surface" surface_up
 expect_shown "no categories to choose from" '.bar.chips == [] and .bar.search != null and .bar.later == null'
 around .bar.search "left right above below"
 write_library
 expect_shown "categories again" '.bar.chips != []'
 
-# Narrow and portrait windows, and a small one.
-for mode in "transform 90" "scale 2"; do
-    before="$width $height"
-    # shellcheck disable=SC2086  # two words
-    niri msg output winit $mode >/dev/null
-    resized() {
-        size
-        [[ "$width $height" != "$before" ]]
+# Narrow, portrait and small windows. The nested output cannot be resized, so a
+# bar of the test reserves what GameSnack shall not have.
+mkdir "$work/bar"
+cat >"$work/bar/shell.qml" <<'QML'
+import QtQuick
+import Quickshell
+import Quickshell.Wayland
+
+ShellRoot {
+    component Bar: PanelWindow {
+        required property int size
+        visible: size > 0
+        color: "#202020"
+        WlrLayershell.layer: WlrLayer.Top
+        WlrLayershell.namespace: "test-bar"
+        exclusiveZone: size
     }
-    wait_for "$mode" resized
-    expect_shown "$mode: laid out" ".bar.search != null and ([.cards[].hit | .x + .w] | max) <= $width
-        and .play.y < $height and .play.y > 0"
+
+    Bar {
+        size: Number(Quickshell.env("BAR_RIGHT"))
+        anchors { top: true; bottom: true; right: true }
+        implicitWidth: size
+    }
+
+    Bar {
+        size: Number(Quickshell.env("BAR_BOTTOM"))
+        anchors { left: true; right: true; bottom: true }
+        implicitHeight: size
+    }
+}
+QML
+
+bar_pid=""
+# window WIDTH HEIGHT: what is left for GameSnack.
+window() {
+    width=$(($1 < out_width ? $1 : out_width))
+    height=$(($2 < out_height ? $2 : out_height))
+    BAR_RIGHT=$((out_width - width)) BAR_BOTTOM=$((out_height - height)) \
+        qs --path "$work/bar" >>"$work/bar.log" 2>&1 </dev/null &
+    bar_pid=$!
+    pids+=("$bar_pid")
+    expect_shown "a window of $width x $height" ".window == {w: $width, h: $height}"
+}
+
+# Portrait, very narrow, and low.
+for shape in "portrait $((out_height * 9 / 16)) $out_height" "narrow 360 $out_height" "low 800 450"; do
+    read -r mode w h <<<"$shape"
+    window "$w" "$h"
     sleep 0.3
     debug setCategory all >/dev/null
     debug select 0 >/dev/null
+    expect_shown "$mode: laid out" "([.cards[].hit | .x + .w] | max) <= $width and .bar.search != null"
     fits "$mode"
     # What does not fit is reached by the arrows.
     if shows '.bar.later != null'; then
-        for _ in {1..9}; do
+        for _ in {1..5}; do
             click .bar.later
             sleep 0.05
         done
-        expect_view "$mode: nine steps on" '.category != "all"'
-        expect_shown "$mode: the current one in sight" '[.bar.chips[] | select(.marked)] | length == 1'
+        expect_view "$mode: five steps on" '.category == "source:shortcuts"'
+        expect_shown "$mode: the current one in sight" '[.bar.chips[] | select(.marked) | .key] == ["source:shortcuts"]'
         fits "$mode, scrolled"
+        around .bar.later "above below right"
         click .bar.earlier
+        expect_view "$mode: a step back" '.category == "source:lutris"'
         fits "$mode, a step back"
-        choose all
+    elif [[ $mode == narrow ]]; then
+        die "$mode: all categories fit"
     fi
     for key in source:steam source:manual all; do
         choose "$key"
@@ -497,6 +545,7 @@ for mode in "transform 90" "scale 2"; do
     click .details.hide
     expect_shown "$mode: the offer" '.toast != null'
     fits "$mode, with the offer"
+    around .toast.rect "below"
     click .toast.undo
     expect_shown "$mode: undone" '.toast == null'
     click .details.close
@@ -505,17 +554,17 @@ for mode in "transform 90" "scale 2"; do
     wait_for "$mode: navigation mode" status_is '.nav'
     expect_ui "$mode: the field" '.searching'
     enter "game"
+    expect_view "$mode: typed" '.search == "game"'
     fits "$mode, searching"
     expect_shown "$mode: hints" '.hints != null and (.hints.text | test("Esc"))'
     click .bar.field.clear
+    expect_ui "$mode: cleared" '(.searching | not) and .search == ""'
     press Escape
     nav_ended escape
-    case $mode in
-        transform*) niri msg output winit transform flipped-180 >/dev/null ;;
-        scale*) niri msg output winit scale 1 >/dev/null ;;
-    esac
-    before="$width $height"
-    wait_for "the old size" resized
+    kill "$bar_pid"
+    wait "$bar_pid" || true
+    expect_shown "the whole output again" ".window == {w: $out_width, h: $out_height}"
+    width=$out_width height=$out_height
 done
 
 stop

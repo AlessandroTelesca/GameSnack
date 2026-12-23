@@ -31,8 +31,11 @@ Item {
         Math.floor((width - 2 * margin - (grownWidth - cardWidth) + gap) / Math.max(1, cardWidth + gap))))
     readonly property int rowWidth: places * cardWidth + (grownWidth - cardWidth) + (places - 1) * gap
     readonly property int rowTop: floorY - grownHeight
-    // Kept free above the row for categories.
-    readonly property int shelfSpace: Math.round(height * 0.065)
+    readonly property int barText: Math.max(12, Math.round(unit * 0.0172))
+    // Kept free above the row for the categories, with room around them also in
+    // a low window.
+    readonly property int shelfSpace: Math.max(Math.round(height * 0.065),
+        Math.round(barText * 2.05) + 2 * Math.max(6, Math.round(unit * 0.012)))
 
     // Index of the first game within the row.
     property int first: 0
@@ -164,6 +167,7 @@ Item {
             });
         }
         return JSON.stringify({
+            window: { w: width, h: height },
             ready: session.library.ready, count: count, selected: session.selected,
             selectedId: session.selectedId, first: first, places: places, items: slots.count,
             gap: gap, cards: row, peek: peek, play: play.visible ? rect(play, play.x, play.y) : null,
@@ -353,7 +357,7 @@ Item {
         selectionStart: shelf.session.selectionStart
         selectionEnd: shelf.session.selectionEnd
         activateOnPress: shelf.session.navActive
-        textSize: Math.max(12, Math.round(shelf.unit * 0.0172))
+        textSize: shelf.barText
         start: shelf.margin
         end: shelf.width - shelf.margin
         middle: shelf.rowTop - Math.round(shelf.shelfSpace / 2)
