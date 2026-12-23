@@ -1,4 +1,4 @@
-# The desktop layer: surfaces, input, keyboard focus and the library
+# The desktop layer: surfaces, input, keyboard focus, the library and state
 
 Measured and tested with niri 26.04 and Quickshell 0.2.1.
 
@@ -19,6 +19,10 @@ Quickshell 0.2.1 a `Region { item }` follows only that item's own `x`, `y`,
 button are therefore direct children of an item at the window origin and are
 moved and resized, never transformed. The regions sit at the target geometry at
 once; only what is drawn follows with an animation.
+
+**Hover** selects only once the pointer has moved on a card. Where it enters one
+counts as where it rests, because the card may have come under a resting pointer:
+at start-up, or when the list changes.
 
 ## Keyboard focus
 
@@ -137,6 +141,106 @@ be told apart), the launch fails, or 15 s have passed. niri does not report
 whether the program could be run at all: a command that does not exist looks
 like a game without a window.
 
+## State: `state.json`
+
+`${XDG_DATA_HOME:-~/.local/share}/gamesnack/state.json` holds what the user has
+chosen and done. Only the shell writes it (`UserState.qml`). `games.json` beside
+it belongs to `backend/manual.sh`.
+
+```json
+{
+ "version": 1,
+ "favorites": ["steam:620"],
+ "hidden": ["lutris:some-launcher"],
+ "order": ["steam:620"],
+ "history": {"steam:620": {"last": 1790000000, "count": 3}}
+}
+```
+
+- `order` is the own order of Favorites. It is empty until a favorite is moved.
+- `history` counts the launches from GameSnack which niri accepted, `last` in
+  seconds since 1970. Only the 500 latest games are kept.
+- Ids which are not in the library stay: a drive may just be away.
+- Unknown keys are written back as they were, so that the data of a newer
+  version survives. So are parts of the wrong type, until GameSnack has to
+  change that very part; they are ignored, with one line in the log.
+
+The file is replaced atomically, mode 0600, in a directory made with 0700, and
+only after a change. The first change is written at once; further ones within
+200 ms go out together. SIGTERM ends Quickshell without warning, so that only
+such a follow-up change can be lost, and no more in a crash.
+
+| Situation | What happens |
+|---|---|
+| not JSON, or not an object | renamed to `state.json.corrupt-<time>` (the three latest are kept), one line; at start an empty state, while running what GameSnack knows is written again |
+| empty file | an empty state |
+| cannot be read | left alone, changes are kept in memory, one line |
+| cannot be written | changes are kept in memory, one line of GameSnack and one of Quickshell; the next change after it can be written saves everything |
+| changed from outside | read again after 300 ms, unless there are changes which are not saved; removing it empties the state |
+
+Two GameSnacks in two sessions with the same `XDG_DATA_HOME` share the file.
+Each reads what the other writes. Each writes the whole document, so a change
+made within those 300 ms of the other's is overwritten: the last writer wins.
+To edit the file by hand, stop GameSnack or save it in one step.
+
+## Filters: what `Session` offers
+
+`Session.qml` is what a UI talks to. All properties notify.
+
+| Member | |
+|---|---|
+| `entries` | the games on offer, in order: library entries plus `launches`, `favorite`, `hidden`; `lastPlayed` is the later of the launcher's and our own |
+| `selected`, `selectedId`, `select(i)`, `activate(i)`, `changed()` | the selection in `entries` |
+| `category`, `setCategory(key)`, `nextCategory(step)` | `all`, `favorites`, `recent`, `source:<name>`, `hidden`; stepping goes round and leaves `hidden` out |
+| `categories` | `[{key, name, count}]` of those with games, `all` always; without `hidden` |
+| `search`, `setSearch(text)` | see below |
+| `favorites`, `isFavorite(id)`, `toggleFavorite(id)`, `move(id, step)` | |
+| `hiddenGames`, `isHidden(id)`, `setHidden(id, bool)` | |
+
+- The default order is the latest played first, then the title as the locale
+  sorts it. Favorites follow `order`, those not in it after it in the default
+  order. Recent is the 20 latest played.
+- A **search** which is not empty shows every game that is not hidden and has
+  all typed words in its title, whatever the category. Case, accents and
+  apostrophes do not count. Choosing a category ends it.
+- Hidden games are in no list but `hidden` and `hiddenGames`.
+- A category which has no games left falls back to `all`. After a restart it is
+  `all` as well.
+- The selection stays on its game if that is in the new list. Otherwise it goes
+  to the closest one that is, when the list itself changed, and to the first one
+  when the user chose another list.
+- A **launch** is recorded at once, so `lastPlayed` of the entry is right, but
+  the game keeps its place: it moves when, 15 s or more after the launch, a
+  window closes (and no launch is on its way), navigation mode starts or the
+  library changes, or as soon as the user chooses a category or searches.
+  Nothing then jumps during the launch or under the pointer.
+
+The debug interface (`GAMESNACK_DEBUG=1`, target `gamesnack-debug`) has
+`setCategory`, `nextCategory`, `setSearch`, `toggleFavorite`, `setHidden`,
+`move`, `view` and `game` for tests and scripts. `gamesnack status` includes
+`category` and `search`; `games` there counts the games shown.
+
+## Art fetch
+
+`ArtFetch.qml` runs `backend/artwork.sh fetch` after a scan which succeeded, if
+settings.json has a `steamGridDbKey` and `onlineArtwork` is not false. The
+script reads the key itself; it is in no command line and no log of the shell.
+
+| When | Next fetch |
+|---|---|
+| nothing new | not within an hour of the last one |
+| the library has a game it did not have | after the next scan |
+| games are left and this run got somewhere | after 60 s |
+| the settings changed | after the next scan |
+| exit 69, cannot be reached or asked to wait | after 30 min or later |
+| exit 75, another fetch is running | as if this one had not been |
+| exit 77, key rejected | not until the settings change |
+| any other failure | as usual; said once |
+
+If something was downloaded, a scan follows and puts it into the library. The
+script runs under `setpriv --pdeathsig` and gets TERM when fetching is switched
+off, or after 15 minutes should it hang.
+
 ## niri's event stream
 
 `Niri.qml` runs `niri msg --json event-stream` for as long as GameSnack does and
@@ -211,7 +315,12 @@ everything is cleared, one line is logged and it is started again after 1, 2,
 `tests/run.sh` runs everything in a nested niri: `tests/shell/` has the layer,
 focus, pointer, output, automatic mode, scanner and launch tests. They run with
 `autoNavigation` off unless they switch it on, and with `GAMESNACK_NO_SCAN=1`
-and no adapters, so that no test reads what is installed. `scan.test.sh` uses an
+and no adapters, so that no test reads what is installed. `XDG_CACHE_HOME` and
+`XDG_DATA_HOME` are private, and `GAMESNACK_ARTWORK_SCRIPT` is an empty script, so
+that nothing reaches the network. `state.test.sh` and `filter.test.sh` cover the
+state file and the filters; `artfetch.test.sh` stands its own script in, with
+`GAMESNACK_ARTWORK_PERIOD_MS`, `GAMESNACK_ARTWORK_RETRY_MS` and
+`GAMESNACK_ARTWORK_PAUSE_MS`. `scan.test.sh` uses an
 adapter of its own and `GAMESNACK_SCAN_INTERVAL_MS` and
 `GAMESNACK_SCAN_LIMIT_MS`; `launch.test.sh` starts a script which opens a probe
 window, with `GAMESNACK_LAUNCH_WAIT_MS`. The pointer is `tests/nested/vpointer.c`

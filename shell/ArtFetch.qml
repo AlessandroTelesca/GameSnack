@@ -41,7 +41,8 @@ Scope {
 
     // A scan has succeeded. The library may not have been read yet.
     function scanned(): void {
-        decide.restart();
+        // Not restarted: scans in quick succession must not hold it off.
+        decide.start();
     }
 
     function due(): void {
@@ -159,8 +160,12 @@ Scope {
     Timer {
         id: watchdog
         onTriggered: {
-            if (root.stopped) process.signal(9);
-            else root.stop();
+            if (root.stopped) {
+                process.signal(9);
+                return;
+            }
+            console.warn("gamesnack: artwork: fetch did not finish in 15 minutes, stopped");
+            root.stop();
         }
     }
 }

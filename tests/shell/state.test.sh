@@ -100,8 +100,10 @@ cat >"$state" <<'JSON'
  "history": {"gone:2": {"last": 100, "count": 3, "extra": true}, "sample:3": {"last": "soon"}, "sample:2": 4},
  "future": {"list": [1, 2]}}
 JSON
+chmod 644 "$state"
 : >"$log"
 started
+wait_for "a file only for us" mode_is 600 "$state"
 expect_view "usable parts" '.favorites == ["gone:1", "sample:1"] and .hidden == []
     and .ids == ["sample:0", "sample:1", "sample:2", "sample:3", "sample:4"]'
 (($(lines "$log" "has unusable hidden, order, ignored") == 1)) || die "no line about the unusable parts"

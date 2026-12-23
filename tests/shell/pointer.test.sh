@@ -143,6 +143,31 @@ shows '.selected == 0 and (.cards | length) == 5 and .gap > 0
     and ([.cards[].hit | .x >= 0 and .y >= 0 and .x + .w <= '"$width"' and .y + .h <= '"$height"'] | all)
     and ([.cards[].hit | .y + .h] | unique | length) == 1' || die "the row: $(report)"
 
+# A card which appears under a resting pointer is not selected: when the list
+# changes, and at the start. The first move on it selects it.
+resting() {
+    sleep 0.6
+    status_is '.selected == 0' || die "$1: a resting pointer selected a card"
+}
+card 2
+cx=$((x + w / 2)) cy=$((y + h / 2))
+"$root/tests/ui/sample-library.sh" 2
+wait_for "two games" shows '.count == 2'
+passes "$cx" "$cy"
+"$root/tests/ui/sample-library.sh" 5
+wait_for "five games" shows '.count == 5'
+resting "a new card"
+pointer move $((cx + 1)) "$cy"
+wait_for "the first move" status_is '.selected == 2'
+stop
+start
+wait_for "the surface" surface_up
+wait_for "the games" shows '.count == 5'
+wait_for "the cards to settle" settled
+resting "at the start"
+pointer move "$cx" "$cy"
+wait_for "the first move" status_is '.selected == 2'
+
 start_probe
 # Floating in a corner, so that it covers nothing of GameSnack.
 niri msg action move-window-to-floating

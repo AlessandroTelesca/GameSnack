@@ -24,7 +24,6 @@ Scope {
 
     // The text of the file as last seen or written, null without a file.
     property var seen: null
-    property bool ready: false
     // There are changes which are not in the file.
     property bool unsaved: false
     // The file cannot be read or moved aside: it is not touched.
@@ -157,7 +156,6 @@ Scope {
         if (mover.running) return;
         const wasBlocked = blocked;
         blocked = false;
-        ready = true;
         if (text === seen && !wasBlocked) return;
         const data = text === null ? {} : parse(text);
         if (data === null) {
@@ -213,7 +211,6 @@ Scope {
                 return;
             }
             root.blocked = true;
-            root.ready = true;
             root.complain("cannot be read, changes are kept in memory only");
         }
         onSaved: {
