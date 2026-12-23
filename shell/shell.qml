@@ -33,7 +33,9 @@ ShellRoot {
             selectedId: session.selectedId,
             games: session.entries.length,
             output: settings.output,
-            visible: shown
+            visible: shown,
+            category: session.category,
+            search: session.search
         });
     }
 
@@ -57,12 +59,25 @@ ShellRoot {
     Niri {
         id: niriState
         onWindowOpened: session.windowOpened()
-        onWindowClosed: scanner.windowClosed()
+        onWindowClosed: {
+            scanner.windowClosed();
+            session.windowClosed();
+        }
     }
 
     Scanner {
         id: scanner
         onWritten: session.library.reload()
+        onScanned: artFetch.scanned()
+    }
+
+    ArtFetch {
+        id: artFetch
+        allowed: settings.artworkAllowed
+        revision: settings.revision
+        games: session.library.games
+        // The scan applies the new art to the library.
+        onDownloaded: scanner.scan()
     }
 
     AutoNav {

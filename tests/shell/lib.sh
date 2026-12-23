@@ -42,9 +42,15 @@ enter_nested() {
     # Tests of automatic navigation mode switch it on themselves.
     printf '{"output":"winit","autoNavigation":false}\n' >"$settings"
 
-    # Never the library of the user running the tests.
+    # Never the library of the user running the tests, nor their favorites and
+    # artwork.
     export XDG_CACHE_HOME=$work/cache
-    mkdir -p "$XDG_CACHE_HOME"
+    export XDG_DATA_HOME=$work/data
+    state=$XDG_DATA_HOME/gamesnack/state.json
+    mkdir -p "$XDG_CACHE_HOME" "$XDG_DATA_HOME"
+    # Never a real fetch: no test may reach the network.
+    export GAMESNACK_ARTWORK_SCRIPT=$work/artwork.sh
+    : >"$GAMESNACK_ARTWORK_SCRIPT"
     # No scans, which would replace the sample with what is installed. Tests of
     # the scanner use adapters of their own; should a scan run anyway, it finds
     # none, and no Steam.
@@ -244,4 +250,24 @@ types() {
     wtype -- "$1"
     typed+=$1
     wait_for "the probe to read '$typed'" probe_has "$typed"
+}
+
+# The debug interface, with GAMESNACK_DEBUG=1.
+debug() {
+    qs ipc --path "$root/shell" call gamesnack-debug "$@"
+}
+
+# view JQ-FILTER: of the category, the list, the selection and the marks.
+view_is() {
+    local reply
+    reply=$(debug view 2>/dev/null) && jq -e "$1" <<<"$(grep -m1 '^{' <<<"$reply")" >/dev/null
+}
+
+# expect_view DESCRIPTION JQ-FILTER
+expect_view() {
+    local deadline=$((SECONDS + 10))
+    until view_is "$2"; do
+        ((SECONDS < deadline)) || die "$1: $(debug view)"
+        sleep 0.02
+    done
 }

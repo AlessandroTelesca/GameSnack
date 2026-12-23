@@ -27,6 +27,8 @@ Scope {
 
     // The library file has been replaced.
     signal written
+    // A scan has succeeded, whether it changed anything or not.
+    signal scanned
 
     function scan(): void {
         if (!enabled) return;
@@ -78,6 +80,7 @@ Scope {
             console.info(summary);
             written();
         }
+        if (status === 0 && !hung) scanned();
     }
 
     Component.onCompleted: scan()

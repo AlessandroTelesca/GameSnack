@@ -7,8 +7,8 @@ import Quickshell.Io
 Scope {
     id: root
 
-    // Valid entries, most recently played first, then by title. Replaced as a
-    // whole, and only when something differs.
+    // Valid entries, by title. Replaced as a whole, and only when something
+    // differs. Session sorts them for showing.
     property var games: []
     // False until the first read finished.
     property bool ready: false
@@ -97,7 +97,7 @@ Scope {
         const skipped = data.length - list.length;
         if (skipped > 0) complain("has invalid or repeated entries, skipped: " + skipped, false);
         else complaint = "";
-        list.sort((a, b) => b.lastPlayed - a.lastPlayed || a.title.localeCompare(b.title) || a.id.localeCompare(b.id));
+        list.sort((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id));
         publish(list);
     }
 

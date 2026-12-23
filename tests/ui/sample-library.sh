@@ -49,10 +49,18 @@ else
     tool=none
 fi
 
+# The art is written beside its place and renamed into it: GameSnack may be
+# showing the same file, and must never read half a picture. The temporary name
+# keeps the extension, which tells the tools the format.
+beside() {
+    printf '%s.tmp.%s' "${1%.*}" "${1##*.}"
+}
+
 # picture FILE WIDTH HEIGHT NUMBER: a gradient with a few shapes, in a colour
 # that depends on the number.
 picture() {
-    local out=$1 w=$2 h=$3 n=$4 hue top bottom
+    local out w=$2 h=$3 n=$4 hue top bottom
+    out=$(beside "$1")
     hue=$(((n * 67 + 20) % 360))
     case $tool in
         magick)
@@ -84,13 +92,17 @@ picture() {
             } >"$out"
             ;;
     esac
+    mv -f -- "$out" "$1"
 }
 
 # logo FILE TITLE: the title on a transparent ground. Needs ImageMagick.
 logo() {
+    local out
+    out=$(beside "$1")
     magick -background none -fill white -font Noto-Sans-Bold -gravity west -size 700x300 "caption:${2^^}" \
-        -trim +repage "$1" 2>/dev/null ||
-        magick -size 800x240 xc:none -fill white -draw "roundrectangle 0,40 800,200 30,30" "$1"
+        -trim +repage "$out" 2>/dev/null ||
+        magick -size 800x240 xc:none -fill white -draw "roundrectangle 0,40 800,200 30,30" "$out"
+    mv -f -- "$out" "$1"
 }
 
 size_cover=600x900

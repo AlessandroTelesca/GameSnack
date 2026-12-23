@@ -11,6 +11,9 @@ Scope {
     // fails or "wait" has passed. "" if none.
     property string launchingId: ""
 
+    // niri has taken the command.
+    signal accepted(id: string)
+
     // How long a start counts as on its way. The variable is for the tests.
     readonly property int wait: Number(Quickshell.env("GAMESNACK_LAUNCH_WAIT_MS")) || 15000
     // id -> when it was started. These are not started a second time yet.
@@ -55,6 +58,7 @@ Scope {
     function finished(id: string, problem: string): void {
         if (problem === "") {
             console.info("gamesnack: launch " + printable(id));
+            accepted(id);
             return;
         }
         console.warn("gamesnack: cannot launch " + printable(id) + ": " + problem);

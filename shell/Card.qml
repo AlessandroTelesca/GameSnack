@@ -27,8 +27,8 @@ Item {
     readonly property real hue: Format.hue(game?.id ?? "")
     readonly property alias face: face
 
-    // Pointer position in window coordinates.
-    signal pointed(position: point)
+    // Pointer position in window coordinates; entered: it was not on this card.
+    signal pointed(position: point, entered: bool)
     signal unpointed
     signal activated
     signal wheeled(delta: real)
@@ -170,8 +170,8 @@ Item {
         anchors.fill: parent
         enabled: card.interactive
         hoverEnabled: true
-        onEntered: card.pointed(mapToItem(null, mouseX, mouseY))
-        onPositionChanged: mouse => card.pointed(mapToItem(null, mouse.x, mouse.y))
+        onEntered: card.pointed(mapToItem(null, mouseX, mouseY), true)
+        onPositionChanged: mouse => card.pointed(mapToItem(null, mouse.x, mouse.y), false)
         onExited: card.unpointed()
         onPressed: {
             spent = card.navActive;

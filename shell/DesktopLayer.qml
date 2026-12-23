@@ -59,5 +59,45 @@ PanelWindow {
         function select(index: int): void {
             window.session.select(index);
         }
+
+        function view(): string {
+            const session = window.session;
+            return JSON.stringify({
+                category: session.category, categories: session.categories, search: session.search,
+                ids: session.entries.map(game => game.id), selected: session.selected,
+                selectedId: session.selectedId, favorites: session.favorites,
+                hidden: session.hiddenGames.map(game => game.id)
+            });
+        }
+
+        // The entry of the selected game.
+        function game(): string {
+            const entry = window.session.entries[window.session.selected];
+            return JSON.stringify(entry ? Object.assign({}, entry, { base: undefined }) : null);
+        }
+
+        function setCategory(key: string): void {
+            window.session.setCategory(key);
+        }
+
+        function nextCategory(step: int): void {
+            window.session.nextCategory(step);
+        }
+
+        function setSearch(text: string): void {
+            window.session.setSearch(text);
+        }
+
+        function toggleFavorite(id: string): void {
+            window.session.toggleFavorite(id);
+        }
+
+        function setHidden(id: string, hidden: bool): void {
+            window.session.setHidden(id, hidden);
+        }
+
+        function move(id: string, step: int): void {
+            window.session.move(id, step);
+        }
     }
 }

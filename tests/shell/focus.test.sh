@@ -44,7 +44,8 @@ types hello
 press Right
 typed+="<Right>"
 wait_for "Right to reach the probe" probe_has "$typed"
-status_is '. == {nav: false, selected: 0, selectedId: "sample:0", games: 5, output: "winit", visible: true}' ||
+status_is '. == {nav: false, selected: 0, selectedId: "sample:0", games: 5, output: "winit", visible: true,
+    category: "all", search: ""}' ||
     die "GameSnack reacted to typing"
 no_key_surface || die "a key surface at rest"
 (($(lines "$log" "gamesnack: activate ") == 0)) || die "activated at rest"

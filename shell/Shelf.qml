@@ -39,6 +39,7 @@ Item {
     property var shown: null
     // Set while the pointer itself changes the selection: the row then stays put.
     property bool pointing: false
+    // Where the pointer was last seen.
     property point lastPointer: Qt.point(-1, -1)
     property string hoverId: ""
     // The selected game at the last update.
@@ -137,11 +138,14 @@ Item {
         });
     }
 
-    // Cards moving under a resting pointer must not take the selection away
-    // from the keyboard, and a pointer crossing the row must not flip through it.
-    function pointAt(index: int, position: point): void {
-        if (position.x === lastPointer.x && position.y === lastPointer.y) return;
+    // Cards appearing or moving under a resting pointer must not take the
+    // selection, and a pointer crossing the row must not flip through it.
+    // entered: the pointer is new on the card. That alone is no movement, as the
+    // card may have come to it: it counts as where it rests.
+    function pointAt(index: int, position: point, entered: bool): void {
+        const moved = position.x !== lastPointer.x || position.y !== lastPointer.y;
         lastPointer = position;
+        if (entered || !moved) return;
         const id = entries[index]?.id ?? "";
         if (index === session.selected) hover.stop();
         else if (!hover.running || hoverId !== id) {
@@ -241,7 +245,7 @@ Item {
         x: shelf.margin
         y: play.y + play.height - height
         width: shelf.width - 2 * shelf.margin
-        text: "No games found yet"
+        text: shelf.session.search !== "" ? "No matches" : "No games found yet"
         textFormat: Text.PlainText
         color: Theme.text
         font.family: Theme.font
@@ -315,7 +319,7 @@ Item {
                + (gameIndex > selectedIndex ? shelf.grownWidth - shelf.cardWidth : 0)
             y: shelf.floorY - height
 
-            onPointed: position => shelf.pointAt(gameIndex, position)
+            onPointed: (position, entered) => shelf.pointAt(gameIndex, position, entered)
             onUnpointed: shelf.unpoint(gameId)
             onActivated: shelf.activate(gameIndex)
             onWheeled: delta => shelf.turnWheel(delta)
