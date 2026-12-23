@@ -19,11 +19,13 @@ Scope {
     property bool auto: false
     // The user left navigation mode on this empty desktop: stay off.
     property bool held: false
+    // A game was started and no window of it is there yet: stay off.
+    property bool launched: false
     property bool dropping: false
 
     readonly property bool desktop: shown && niri.connected && niri.focusedOutput === output
         && niri.focusedWindowId === null && niri.isEmpty(output)
-    readonly property bool wanted: enabled && desktop && !held
+    readonly property bool wanted: enabled && desktop && !held && !launched
 
     // Ends navigation mode for a cause the user did not choose as a way out, so
     // that it may come back by itself.
@@ -36,12 +38,12 @@ Scope {
     // "nav off", which counts also while navigation mode is off already.
     function hold(): void {
         held = desktop;
-        launched.stop();
+        launched = false;
     }
 
     function forget(): void {
         held = false;
-        launched.stop();
+        launched = false;
     }
 
     onDesktopChanged: if (!desktop) forget()
@@ -52,7 +54,8 @@ Scope {
             return;
         }
         settle.stop();
-        // Not for "held", which "nav off" sets just before it ends the mode itself.
+        // Not for "held" or "launched", which are set just before the mode is
+        // ended anyway.
         if (auto && !(enabled && desktop)) drop(enabled ? "desktop left" : "setting");
     }
 
@@ -63,13 +66,18 @@ Scope {
             root.forget();
         }
 
+        // Also without navigation mode: a click at rest may come first.
+        function onLaunchingIdChanged(): void {
+            root.launched = root.session.launchingId !== "";
+        }
+
         function onNavEnded(goBack: bool): void {
             root.auto = false;
-            if (!root.dropping && root.desktop) {
-                root.held = true;
+            if (!root.dropping) {
                 // Of the ways out only a launch keeps the focus here. Should no
                 // window come of it, the keys are wanted again.
-                if (!goBack) launched.restart();
+                if (!goBack) root.launched = root.session.launchingId !== "";
+                else if (root.desktop) root.held = true;
             }
             if (root.wanted) settle.restart();
         }
@@ -85,11 +93,5 @@ Scope {
             root.auto = true;
             root.session.startNav();
         }
-    }
-
-    Timer {
-        id: launched
-        interval: 10000
-        onTriggered: root.held = false
     }
 }

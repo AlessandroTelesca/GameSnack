@@ -45,6 +45,12 @@ enter_nested() {
     # Never the library of the user running the tests.
     export XDG_CACHE_HOME=$work/cache
     mkdir -p "$XDG_CACHE_HOME"
+    # No scans, which would replace the sample with what is installed. Tests of
+    # the scanner use adapters of their own; should a scan run anyway, it finds
+    # none, and no Steam.
+    export GAMESNACK_NO_SCAN=1
+    export GAMESNACK_ADAPTERS_DIR=$work/adapters GAMESNACK_STEAM_ROOT=$work/no-steam
+    mkdir -p "$GAMESNACK_ADAPTERS_DIR"
     if [[ -x $root/tests/ui/sample-library.sh ]]; then
         "$root/tests/ui/sample-library.sh" || die "no sample library"
     fi
@@ -125,6 +131,23 @@ no_windows() {
     niri msg --json windows |
         jq -e --argjson app "${app:-0}" 'all(.title == "gamesnack-test-probe" and .pid != $app)' >/dev/null ||
         die "$1: GameSnack opened a window: $(niri msg --json windows)"
+}
+
+# log_clean [TEXT...]: no warnings or errors in the log, other than lines
+# containing one of the texts.
+log_clean() {
+    local text allowed=()
+    for text in "$@"; do
+        allowed+=(-e "$text")
+    done
+    ((${#allowed[@]})) || allowed=(-e "gamesnack: nothing is allowed")
+    # The first grep -v: two Quickshells started from one directory at the same
+    # moment fight over a symlink, which is harmless.
+    if grep -E '^ *(.\[[0-9;]*m)* *(WARN|ERROR|CRITICAL|FATAL)' "$log" |
+        grep -vE 'ERROR quickshell\.paths: Could not create path symlink .* File exists' |
+        grep -vF "${allowed[@]}"; then
+        die "warnings or errors in the log"
+    fi
 }
 
 # lines FILE TEXT: how many lines of FILE contain TEXT.

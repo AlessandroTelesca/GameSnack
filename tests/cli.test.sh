@@ -28,13 +28,37 @@ for cli in "$root/bin/gamesnack" "$tmp/gamesnack"; do
         check 0 "usage: gamesnack*files: $root" "" "$cli" $args
     done
     check 0 "gamesnack [0-9]*" "" "$cli" version
-    check 2 "" "*refresh: not implemented yet" "$cli" refresh
     for cmd in run nav status; do
         check 1 "" "*$cmd: no Wayland session*" env -u WAYLAND_DISPLAY "$cli" "$cmd"
     done
     check 64 "" "*expected on, off or toggle*" "$cli" nav sideways
     check 64 "" "*unknown command: bogus*usage:*" "$cli" bogus
     check 64 "" "*unknown command: *usage:*" "$cli" ""
+    check 64 "" "*refresh: takes no arguments" "$cli" refresh now
 done
+
+# refresh, without any session, with an adapter made here: never the real
+# library, cache or Steam.
+if command -v jq >/dev/null && command -v flock >/dev/null && command -v timeout >/dev/null; then
+    mkdir -p "$tmp/home" "$tmp/adapters"
+    export HOME=$tmp/home XDG_CACHE_HOME=$tmp/cache
+    export GAMESNACK_ADAPTERS_DIR=$tmp/adapters GAMESNACK_STEAM_ROOT=$tmp/no-steam
+    cat >"$tmp/adapters/sample.sh" <<EOF
+[[ ! -e "$tmp/broken" ]] || exit 3
+echo '[{"id":"sample:1","source":"sample","title":"One","lastPlayed":0,"playtimeMin":0,"cover":"","hero":"","logo":"","launch":["true"]}]'
+EOF
+    offline=(env -u WAYLAND_DISPLAY -u XDG_RUNTIME_DIR "$tmp/gamesnack" refresh)
+    check 0 "gamesnack scan: 1 games, changed" "" "${offline[@]}"
+    check 0 "gamesnack scan: 1 games, unchanged" "" "${offline[@]}"
+    : >"$tmp/broken"
+    check 0 "gamesnack scan: 1 games, unchanged" "*sample adapter failed*keeping its previous entries" "${offline[@]}"
+    rm "$XDG_CACHE_HOME/gamesnack/library.json"
+    check 1 "" "*every adapter failed*" "${offline[@]}"
+    rm "$tmp/broken"
+    exec {held}<"$XDG_CACHE_HOME/gamesnack"
+    flock "$held"
+    check 75 "" "*another scan is still running" env GAMESNACK_LOCK_WAIT=0 "${offline[@]}"
+    exec {held}<&-
+fi
 
 exit "$fails"

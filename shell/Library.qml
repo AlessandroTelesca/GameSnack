@@ -23,6 +23,12 @@ Scope {
     // Last complaint logged: one change on disk can be reported several times.
     property string complaint: ""
 
+    // For after the file has been replaced: the watch misses it if the directory
+    // was not there when it started.
+    function reload(): void {
+        settle.restart();
+    }
+
     function complain(reason: string, isError: bool): void {
         if (reason === complaint) return;
         complaint = reason;
