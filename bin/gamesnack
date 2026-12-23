@@ -5,31 +5,97 @@ set -euo pipefail
 version=0.0.0-dev
 # Real location of this script, so that an installed symlink still finds the repo.
 root=$(dirname -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")")
+shell_dir=$root/shell
 
 usage() {
     cat <<USAGE
 usage: gamesnack [command]
 
 commands:
-  help      show this help (default)
-  version   print the version
-  run       start the desktop layer (not implemented yet)
-  nav       toggle navigation mode (not implemented yet)
-  refresh   rescan the library (not implemented yet)
+  help                 show this help (default)
+  version              print the version
+  run                  run the desktop layer in the foreground
+  nav [on|off|toggle]  switch navigation mode (default: toggle)
+  status               print the state of the running layer as JSON
+  refresh              rescan the library (not implemented yet)
 
 files: $root
 USAGE
 }
 
-case ${1-help} in
+fail() {
+    printf 'gamesnack %s: %s\n' "$command" "$1" >&2
+    exit "${2:-1}"
+}
+
+# One GameSnack belongs to one Wayland session. Quickshell records the display
+# connection of every instance and its "ipc" only picks instances whose record
+# equals the caller's, so both sides must spell it the same way.
+need_session() {
+    [[ -n ${WAYLAND_DISPLAY-} && -n ${XDG_RUNTIME_DIR-} ]] ||
+        fail "no Wayland session (WAYLAND_DISPLAY or XDG_RUNTIME_DIR is not set)"
+    command -v qs >/dev/null || fail "Quickshell (qs) not found"
+    export WAYLAND_DISPLAY=${WAYLAND_DISPLAY#"$XDG_RUNTIME_DIR/"}
+    # Anything else, such as "wayland;xcb", would be recorded differently.
+    export QT_QPA_PLATFORM=wayland
+}
+
+# Calls a function of the instance started from this directory in this session
+# and prints its JSON reply.
+ipc() {
+    local out reply
+    if ! out=$(qs ipc --path "$shell_dir" call gamesnack "$1" 2>&1); then
+        [[ $out != *"No running instances"* ]] || fail "GameSnack is not running in this session"
+        fail "could not talk to GameSnack: $out"
+    fi
+    reply=$(grep -m1 '^{' <<<"$out") || fail "unexpected reply: $out"
+    printf '%s\n' "$reply"
+}
+
+run() {
+    need_session
+    local lock config
+    # Held by the shell process for as long as it lives.
+    lock=$XDG_RUNTIME_DIR/gamesnack.${WAYLAND_DISPLAY//\//_}.lock
+    exec {lock_fd}>>"$lock"
+    flock -n "$lock_fd" || fail "already running in this session ($WAYLAND_DISPLAY)"
+    # Changes to settings.json are only noticed if its directory already exists.
+    config=${XDG_CONFIG_HOME-}
+    [[ $config == /* ]] || config=$HOME/.config
+    mkdir -p -- "$config/gamesnack" || true
+    exec qs --path "$shell_dir"
+}
+
+nav() {
+    local action=${1-toggle} function reply
+    case $action in
+        on) function=navOn ;;
+        off) function=navOff ;;
+        toggle) function=navToggle ;;
+        *) fail "expected on, off or toggle, not '$action'" 64 ;;
+    esac
+    need_session
+    reply=$(ipc "$function")
+    if [[ $action != off && $reply == *'"visible":false'* ]]; then
+        fail "nothing is shown (is the configured output connected?), navigation mode stays off"
+    fi
+}
+
+command=${1-help}
+case $command in
     help | -h | --help) usage ;;
     version) printf 'gamesnack %s\n' "$version" ;;
-    run | nav | refresh)
-        printf 'gamesnack %s: not implemented yet\n' "$1" >&2
-        exit 2
+    run) run ;;
+    nav) nav "${@:2}" ;;
+    status)
+        need_session
+        ipc status
+        ;;
+    refresh)
+        fail "not implemented yet" 2
         ;;
     *)
-        printf 'gamesnack: unknown command: %s\n' "$1" >&2
+        printf 'gamesnack: unknown command: %s\n' "$command" >&2
         usage >&2
         exit 64
         ;;

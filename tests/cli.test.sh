@@ -28,9 +28,11 @@ for cli in "$root/bin/gamesnack" "$tmp/gamesnack"; do
         check 0 "usage: gamesnack*files: $root" "" "$cli" $args
     done
     check 0 "gamesnack [0-9]*" "" "$cli" version
-    for cmd in run nav refresh; do
-        check 2 "" "*$cmd: not implemented yet" "$cli" "$cmd"
+    check 2 "" "*refresh: not implemented yet" "$cli" refresh
+    for cmd in run nav status; do
+        check 1 "" "*$cmd: no Wayland session*" env -u WAYLAND_DISPLAY "$cli" "$cmd"
     done
+    check 64 "" "*expected on, off or toggle*" "$cli" nav sideways
     check 64 "" "*unknown command: bogus*usage:*" "$cli" bogus
     check 64 "" "*unknown command: *usage:*" "$cli" ""
 done
