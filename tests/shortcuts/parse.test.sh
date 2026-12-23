@@ -39,7 +39,7 @@ one() {
 }
 document one >"$input"
 good "one entry"
-eq "one entry" '{"appid":3000000001,"gameid":"12884901892328521728","name":"Copper Kettle","exe":"\"/opt/copper kettle/run\"","lastPlayTime":1700000000,"hidden":false}' \
+eq "one entry" '{"appid":3000000001,"gameid":"12884901892328521728","name":"Copper Kettle","exe":"\"/opt/copper kettle/run\"","launchOptions":"-x","lastPlayTime":1700000000,"hidden":false}' \
     "$(jq -c '.[0]' "$tmp/out")"
 
 several() {
@@ -140,6 +140,42 @@ big_name() {
 document big_name >"$input"
 good "long string"
 eq "long string: length" 1000000 "$(get '.[0].name | length')"
+
+# Launch options: present, empty, absent, a key in another case, a value of
+# another type, and text that is not clean.
+options() {
+    shortcut 1 'Plain' e 0 0 'lutris:rungameid/3'
+    shortcut 2 'Empty' e 0 0 ''
+    vmap 2
+    vint appid 3
+    vstr AppName 'Absent'
+    vend
+    vmap 3
+    vint appid 4
+    vstr LAUNCHOPTIONS 'upper'
+    vmap tags
+    vstr LaunchOptions 'of a tag'
+    vend
+    vend
+    vmap 4
+    vint appid 5
+    vint LaunchOptions 7
+    vend
+    vmap 5
+    vint appid 6
+    vstr launchoptions 'lower'
+    vend
+    shortcut 7 'Quotes' e 0 0 $'"heroic://launch?appName=A&runner=gog" \\ $(x) `y`;\nz'
+    shortcut 8 'Bytes' e 0 0 $'a\x80b\xffc\xe2\x82'
+}
+document options >"$input"
+good "launch options"
+eq "launch options" '["lutris:rungameid/3","","","upper","","lower"]' \
+    "$(jq -c '[.[0:6][].launchOptions]' "$tmp/out")"
+eq "quotes in the options" $'"heroic://launch?appName=A&runner=gog" \\ $(x) `y`;\nz' \
+    "$(get '.[6].launchOptions')"
+r=$'\xef\xbf\xbd'
+eq "invalid UTF-8 in the options" "a${r}b${r}c$r" "$(get '.[7].launchOptions')"
 
 # Types Steam's format knows but this file does not use are passed over.
 typed() {

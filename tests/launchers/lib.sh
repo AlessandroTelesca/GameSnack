@@ -3,7 +3,6 @@
 # shellcheck shell=bash
 
 source "${BASH_SOURCE[0]%/*}/../backend/lib.sh"
-unset XDG_CONFIG_HOME GAMESNACK_LUTRIS_DATA GAMESNACK_HEROIC_CONFIG
 
 for tool in sqlite3 sha256sum; do
     command -v "$tool" >/dev/null || {
