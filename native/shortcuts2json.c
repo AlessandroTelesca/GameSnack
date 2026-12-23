@@ -5,7 +5,7 @@
 //
 // One array of objects, in the order of the file:
 //   {"appid": N or null, "gameid": "N" or null, "name": "", "exe": "",
-//    "lastPlayTime": N, "hidden": false}
+//    "launchOptions": "", "lastPlayTime": N, "hidden": false}
 // "gameid" is the 64-bit id of steam://rungameid/, as a string since JSON
 // readers may round such a number. Entries without a stored appid have null:
 // older Steam derived one from exe and name, but it is not known that the current
@@ -43,6 +43,7 @@ enum {
 struct entry {
     const char *name;
     const char *exe;
+    const char *launch_options;
     uint32_t appid;
     uint32_t last_play_time;
     bool hidden;
@@ -106,7 +107,7 @@ static struct entry *add_entry(struct entries *entries)
 
     struct entry *entry = &entries->items[entries->count++];
 
-    *entry = (struct entry){.name = "", .exe = ""};
+    *entry = (struct entry){.name = "", .exe = "", .launch_options = ""};
     return entry;
 }
 
@@ -169,6 +170,8 @@ static const char *parse(struct reader *reader, struct entries *entries)
                 entry->name = string;
             else if (strcasecmp(key, "exe") == 0)
                 entry->exe = string;
+            else if (strcasecmp(key, "launchoptions") == 0)
+                entry->launch_options = string;
             break;
         case TYPE_INT32:
             if (!read_u32(reader, &number))
@@ -286,6 +289,8 @@ static void print_entries(const struct entries *entries)
         print_string(entry->name);
         fputs(",\"exe\":", stdout);
         print_string(entry->exe);
+        fputs(",\"launchOptions\":", stdout);
+        print_string(entry->launch_options);
         printf(",\"lastPlayTime\":%" PRIu32 ",\"hidden\":%s}",
                entry->last_play_time, entry->hidden ? "true" : "false");
     }
