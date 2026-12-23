@@ -45,7 +45,6 @@ run=""
 launcher=""
 command_pid=""
 niri_pid=""
-nested_display=""
 nested_niri=""
 
 # PIDs of processes whose given /proc file (cmdline or environ) has an entry
@@ -92,11 +91,11 @@ cleanup() {
         [[ -z $pids ]] || kill -KILL $pids 2>/dev/null
     fi
     [[ -z $launcher ]] || wait "$launcher" 2>/dev/null
-    # niri leaves socket files behind when it is killed. These names were
-    # verified to belong to our instance.
-    if [[ -n $nested_niri ]]; then
-        rm -f -- "$nested_niri" "$nested_display" "$nested_display.lock"
-    fi
+    # niri removes its sockets and lock file when it ends. Its display name
+    # (wayland-N) is then free and another session may have taken it, so it is
+    # never removed here: what a killed niri leaves, the next one takes over.
+    # Only the IPC socket, named after niri's PID, is certainly still ours.
+    [[ -z $nested_niri ]] || rm -f -- "${nested_niri:?}"
     [[ -z $run ]] || rm -rf -- "$run"
     exit "$status"
 }
@@ -153,9 +152,8 @@ niri_pid=${BASH_REMATCH[2]}
 { tr '\0' '\n' <"/proc/$niri_pid/cmdline" | grep -qxF -- "$run/config.kdl"; } 2>/dev/null ||
     fail_start "socket does not belong to the niri started here: $socket"
 
-# Only now are these safe to use and, in cleanup, to remove.
+# Only now is this safe to use and, in cleanup, to remove.
 nested_niri=$socket
-nested_display=$display_path
 
 until [[ $(NIRI_SOCKET=$nested_niri niri msg --json outputs 2>/dev/null | jq 'length' 2>/dev/null) -ge 1 ]]; do
     kill -0 "$niri_pid" 2>/dev/null || fail_start "nested niri exited during startup"
