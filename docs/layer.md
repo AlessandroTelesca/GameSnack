@@ -6,28 +6,113 @@ Measured and tested with niri 26.04 and Quickshell 0.2.1.
 
 | Namespace | Exists | Size | Input | Keyboard interactivity |
 |---|---|---|---|---|
-| `gamesnack` | while the configured output is connected | the output, minus what bars reserve | the visible covers and the play button | always `none` |
+| `gamesnack` | while the configured output is connected | the output, minus what bars reserve | the visible covers and controls | always `none` |
 | `gamesnack-keys` | only during navigation mode | 1 x 1, top left | none | `on-demand` when asked for, `exclusive` in automatic mode |
 
 Both are layer-shell surfaces on the bottom layer with exclusive zone 0. There
 is never an xdg toplevel: GameSnack must not show up as a window in bars.
 
-**Input mask** (`DesktopLayer.qml`): one `Region` for every visible cover and
-one for the play button (`Shelf.hitItems`), everything else clicks through. In
-Quickshell 0.2.1 a `Region { item }` follows only that item's own `x`, `y`,
-`width` and `height`, not those of its parents, and not `scale`. Covers and
-button are therefore direct children of an item at the window origin and are
-moved and resized, never transformed. The regions sit at the target geometry at
-once; only what is drawn follows with an animation.
+**Input mask** (`DesktopLayer.qml`): one `Region` for each item of
+`Shelf.hitItems`, everything else clicks through: every visible cover, the play
+button, the button for the facts, the search button or the search field, each
+category and the two arrows, the panel with the facts and the message about a
+hidden game. In Quickshell 0.2.1 a `Region { item }` follows only that item's
+own `x`, `y`, `width` and `height`, not those of its parents, and not `scale`.
+All of these are therefore direct children of an item at the window origin (the
+`Shelf`, or the `CategoryBar` which fills it) and are moved and resized, never
+transformed. The regions sit at the target geometry at once; only what is drawn
+follows with an animation.
 
 **Hover** selects only once the pointer has moved on a card. Where it enters one
 counts as where it rests, because the card may have come under a resting pointer:
 at start-up, or when the list changes.
 
+## What is on screen
+
+From the bottom: the row of covers, above it the category bar, then the play
+button with the button for the facts, then logo or title and one line of facts.
+Sizes follow the window.
+
+| Control | |
+|---|---|
+| Category bar | the search button, then one chip for each entry of `Session.categories` with its count, the current one marked. A click selects, the wheel over it steps. If not all fit, two arrows step round and the bar scrolls so that the current one is in sight. Without a real choice (`All` alone, or `All` and one source with the same games) only the search button is shown |
+| Search field | takes the place of the bar while the field is open or a search is on; `×` clears and closes. Its text comes from the key surface |
+| Facts (`i`, or `I`) | title, source, last played (date), playtime, starts from GameSnack if any, and buttons for favorite and hide (D16). It follows the selection. Right of the facts line; in a narrow or portrait window in its place |
+| Favorite mark | a star on the cover and before the facts line |
+| Hidden | a message with `Undo` and `×`, in the row of the bar if there is room, else at the top, for 20 s after the last change to it. Several hidden games come back one by one. Afterwards only the settings page brings a game back |
+| Starting | while `launchingId` is set, its cover is dimmed and says `Starting…`, and so does the play button while that game is selected. Nothing moves |
+| Hints | one line under the row with the main keys of the state, only in navigation mode. What does not fit is left out. It takes no pointer |
+
+## Keys
+
+What a key does is one function of `Session.qml`; `KeyGrabber.qml` only maps.
+
+| Key | Covers | With the facts open | In the search field |
+|---|---|---|---|
+| Left, Right | previous, next game | same | move the cursor |
+| Shift+Left, Right | in Favorites: move the game | same | select text |
+| Up, Down | previous, next category, round both ends | same | previous, next result |
+| Home, End | first, last game | same | cursor to the start, end |
+| Page Up, Page Down | a row back, on | same | same |
+| Enter | play | play | leave the field, keep the results |
+| Escape | clear a search, else leave the mode | close the panel | clear and close the field |
+| `F` | favorite on, off | same | text |
+| `I` | open the facts | close them | text |
+| `H` | nothing | hide the game | text |
+| `U`, Ctrl+Z | bring back the last hidden game | same | `U` is text, Ctrl+Z undoes typing |
+| `/` | open the search field | same | text |
+
+- After Enter in the field, the results behave as a list of their own: the keys
+  of "Covers" apply, `/` opens the field again with the text, and Up or Down
+  end the search by choosing a category. Enter on an empty field just closes it.
+- Escape closes one thing at a time: the field, then the panel, then results,
+  and only then the mode.
+- Enter, Escape, `F`, `I`, `H`, `U` and `/` ignore auto-repeat: a held key does
+  not go on to the next thing.
+- Any search text, Backspace, Delete, Ctrl+A, Ctrl+Backspace, the clipboard,
+  Shift, dead keys, compose and input methods are those of a Qt `TextInput`,
+  which lives in the key surface and is never seen. The shelf shows its text,
+  cursor, selection and what an input method is composing. Its cursor is kept
+  invisible, so that nothing blinks there, and the shown one does not blink.
+
+For a controller, call these; they work at rest too:
+
+| Function of `Session` | As the key |
+|---|---|
+| `left()`, `right()`, `up()`, `down()` | arrows (in the field `up`/`down` choose among results) |
+| `first()`, `last()`, `page(step)` | Home, End, Page |
+| `nextCategory(step)` | shoulder buttons |
+| `accept()` | Enter |
+| `back()` | Escape; at rest it closes what a click has opened |
+| `favorite()`, `toggleDetails()`, `hide()`, `undoHide()` | `F`, `I`, `H`, `U` |
+| `reorder(step)` | Shift+Left, Right |
+| `openSearch()`, `closeSearch()` | `/` (turns navigation mode on; there is no on-screen keyboard) |
+
+`searching`, `detailsOpen`, `navActive` and `undoable` tell the state. `hide()`
+itself does not ask for the facts to be open; the `H` key does.
+
 ## Keyboard focus
 
-At rest GameSnack has no keyboard focus, and clicking a cover or the play button
-takes none.
+At rest GameSnack has no keyboard focus, and clicking a cover or a control takes
+none. The search button and the field are the exception by design: typing needs
+the keyboard, so they turn navigation mode on, as `gamesnack nav on` does.
+
+### A click on a control during navigation mode
+
+The visible surface takes no keyboard, so a click on it makes niri take the
+keyboard away from an on-demand key surface, and Qt cancels the click. Hence
+
+- every control acts on the **press** while navigation mode is on, and on the
+  release at rest;
+- a control which does not end the mode emits `Session.keysTaken()`, on which
+  `KeyGrabber` unmaps and maps its surface again. niri gives on-demand focus to
+  a newly mapped surface, so the keys are back and the mode goes on. Should they
+  not come, the usual 1 s timeout ends the mode. A cover or the play button does
+  this only if nothing was started.
+
+A click beside the controls goes to what is below and ends a session asked for,
+as before. In automatic mode the exclusive surface keeps the keyboard anyway,
+and nothing is remapped.
 
 Navigation mode is either asked for (`gamesnack nav`) or turns itself on, see
 [Automatic mode](#automatic-mode). Asked for, in order:
@@ -47,12 +132,19 @@ It ends on:
 
 | Cause | How it is noticed | Previous output |
 |---|---|---|
-| Escape, `nav off` | key, IPC | focused again |
+| Escape (after closing what is open), `nav off` | key, IPC | focused again |
 | no focus within 1 s (fullscreen window, overview) | timer, one log line | focused again |
 | a launch: Enter, pressing a cover or the play button | key, pointer | stay |
 | click elsewhere, new window, most focus key bindings, output or workspace change | the key surface loses the keyboard | stay |
 | window focused by an action that leaves the keyboard where it is | event stream | stay |
 | configured output gone or changed in the settings | settings, screens | stay |
+
+Whenever the mode ends, for whatever cause, the search field and the facts
+close and the **search is cleared**: without the keyboard nothing can edit it,
+and a shelf which shows only results looks as if games were gone. After a launch
+the results stay until the game's window is there (or the launch has failed or
+15 s have passed), so that nothing moves meanwhile; `nav` in that time keeps
+them.
 
 ## Automatic mode
 
@@ -192,6 +284,7 @@ To edit the file by hand, stop GameSnack or save it in one step.
 | `entries` | the games on offer, in order: library entries plus `launches`, `favorite`, `hidden`; `lastPlayed` is the later of the launcher's and our own |
 | `selected`, `selectedId`, `select(i)`, `activate(i)`, `changed()` | the selection in `entries` |
 | `category`, `setCategory(key)`, `nextCategory(step)` | `all`, `favorites`, `recent`, `source:<name>`, `hidden`; stepping goes round and leaves `hidden` out |
+| `searching`, `detailsOpen`, `undoable`, `undoTitle` | what is open, see [Keys](#keys) |
 | `categories` | `[{key, name, count}]` of those with games, `all` always; without `hidden` |
 | `search`, `setSearch(text)` | see below |
 | `favorites`, `isFavorite(id)`, `toggleFavorite(id)`, `move(id, step)` | |
@@ -217,7 +310,8 @@ To edit the file by hand, stop GameSnack or save it in one step.
 
 The debug interface (`GAMESNACK_DEBUG=1`, target `gamesnack-debug`) has
 `setCategory`, `nextCategory`, `setSearch`, `toggleFavorite`, `setHidden`,
-`move`, `view` and `game` for tests and scripts. `gamesnack status` includes
+`move`, `view`, `ui`, `game` and `report` (where everything is) for tests and
+scripts. It exists only while the output does. `gamesnack status` includes
 `category` and `search`; `games` there counts the games shown.
 
 ## Art fetch
@@ -276,6 +370,10 @@ everything is cleared, one line is logged and it is started again after 1, 2,
   after `focus-monitor` must not count.
 - Automatic mode must not start through `OutputFocus.qml`: the user may be gone
   to the other output by the time niri answers, and would be pulled back.
+- Do not let a control take the pointer without acting on the press and without
+  `keysTaken()`, or one click on it ends navigation mode.
+- `lib.sh` types with a spare key before each call, which must not be F14: a
+  text field takes that for Undo.
 - Automatic mode tells a launch by how the mode ends: `navEnded` with `goBack`
   false and not caused by `AutoNav.drop()`. Ends which the user did not choose
   must go through `drop()`.
@@ -301,7 +399,8 @@ everything is cleared, one line is logged and it is started again after 1, 2,
   it.
 - At rest nothing is drawn: over 10 s no frames, no Wayland messages and less
   than 10 ms of CPU time, the event stream included. The same with navigation
-  mode on, asked for or automatic. A scan which changes nothing draws nothing.
+  mode on, asked for or automatic, with the search field or the facts open. A
+  scan which changes nothing draws nothing.
 - In automatic mode navigation mode is on whenever the desktop is empty, so a
   card activates on the press there.
 - A click which gives an on-demand surface the keyboard, a bar for instance,
@@ -313,7 +412,9 @@ everything is cleared, one line is logged and it is started again after 1, 2,
 ## Testing
 
 `tests/run.sh` runs everything in a nested niri: `tests/shell/` has the layer,
-focus, pointer, output, automatic mode, scanner and launch tests. They run with
+focus, keys, pointer, output, automatic mode, scanner and launch tests
+(`tests/ui/controls.test.sh` has the pointer on the controls, narrow and
+portrait windows and the starting sign). They run with
 `autoNavigation` off unless they switch it on, and with `GAMESNACK_NO_SCAN=1`
 and no adapters, so that no test reads what is installed. `XDG_CACHE_HOME` and
 `XDG_DATA_HOME` are private, and `GAMESNACK_ARTWORK_SCRIPT` is an empty script, so
@@ -338,6 +439,9 @@ Only a session with two monitors can confirm:
 
 - a game started by a click on a cover, while the other monitor is the focused
   one, opens on the monitor of GameSnack and gets the keyboard;
+- dead keys, compose and the input method in use write into the search field,
+  and a click on a category or a button keeps navigation mode, also with
+  `focus-follows-mouse`;
 
 - `nav` from the other monitor really moves niri's focus, takes the keys, and
   Escape brings focus and pointer back;
