@@ -9,10 +9,9 @@ list.
 
 Early development.
 
-- Works: Steam, Lutris, Heroic and non-Steam games, launching, keyboard
-  navigation, starting at login.
-- In progress: categories, search, favorites, manually added games, controller,
-  settings page.
+- Works: Steam, Lutris, Heroic and non-Steam games, games and pictures you add
+  yourself, launching, keyboard navigation, starting at login.
+- In progress: categories, search, favorites, controller, settings page.
 
 ## Requirements
 
@@ -27,6 +26,7 @@ Optional:
 | a C compiler, meson and ninja | no non-Steam games, no controller |
 | `curl` | no online artwork |
 | `qt6-qtimageformats` | WebP artwork is not shown |
+| `gio` (glib2) | games added with `--desktop` do not start |
 
 The controller helper, not used yet, is also built only if `sdl3-devel` is
 there.
@@ -92,6 +92,9 @@ desktop.
 | `gamesnack nav [on\|off\|toggle]` | switches navigation mode (default: toggle) |
 | `gamesnack status` | prints the state of the running GameSnack as JSON |
 | `gamesnack refresh` | scans the library now |
+| `gamesnack add`, `edit`, `remove` | [your own games](#your-own-games) |
+| `gamesnack art` | sets or clears a picture of any game |
+| `gamesnack list` | lists added games and pictures set by hand |
 | `gamesnack help`, `version` | |
 
 `nav` and `status` reach the GameSnack started from the same checkout in the
@@ -131,6 +134,47 @@ result is `~/.cache/gamesnack/library.json`, which is safe to delete.
   left out, always started through Steam, with art from the account's
   `config/grid`. They need the native build.
 
+## Your own games
+
+```sh
+gamesnack add --title "My Game" --cover ~/Pictures/cover.png -- /path/to/game --fullscreen
+```
+
+This adds any program; emulated games are added this way, with the emulator and
+ROM as the command. The command is run as given, without a shell. A relative path
+of the program is saved as a full one, but other arguments are not changed, so
+give file names there in full. A program named without a path is looked up in
+niri's `PATH`.
+
+An installed application is added by its desktop id or `.desktop` file. Its name
+and, if it is a large enough image file, its icon become title and cover unless
+you give your own:
+
+```sh
+gamesnack add --desktop org.example.Game
+```
+
+- `gamesnack list` shows the ids of your own games, which `edit ID` and
+  `remove ID` take.
+- `gamesnack art steam:730 cover FILE` replaces a picture (`cover`, `hero` or
+  `logo`) of any game; `--clear` instead of `FILE` undoes it. The ids of all
+  games:
+
+  ```sh
+  jq -r '.[] | "\(.id)\t\(.title)"' ~/.cache/gamesnack/library.json
+  ```
+
+- Pictures (PNG, JPEG or WebP, up to 30 MiB) are copied, so the original can be
+  moved.
+- A Steam "non-Steam game" that only starts a Lutris or Heroic game is shown
+  once, as the launcher's entry, with the Steam artwork filling what the
+  launcher lacks.
+
+These commands scan the library again after a change. Everything is kept in
+`~/.local/share/gamesnack/games.json`. If it is damaged, GameSnack leaves it
+untouched; the commands above then keep a copy beside it and ask you to repair
+or delete it. With `--json`, each of these commands prints one line of JSON.
+
 ## Online artwork
 
 Games without a cover, hero or logo can get one from
@@ -142,7 +186,8 @@ key (from your SteamGridDB preferences page) to
 { "steamGridDbKey": "..." }
 ```
 
-Set `"onlineArtwork": false` to switch it off.
+Set `"onlineArtwork": false` to switch it off. Art already downloaded stays in
+use. Pictures from your launchers, or set with `gamesnack art`, come first.
 
 For now you run the download by hand, from the checkout:
 
@@ -150,8 +195,9 @@ For now you run the download by hand, from the checkout:
 backend/artwork.sh fetch
 ```
 
-The art is stored in `~/.local/share/gamesnack/artwork/steamgriddb/`. Automatic
-use, both downloading and showing it in the library, is still being built.
+The art is stored in `~/.local/share/gamesnack/artwork/steamgriddb/`. Every scan
+adds it to the library, so `gamesnack refresh` shows it at once. Downloading
+automatically after scans is still being built.
 
 **Privacy:** without a key, or switched off, nothing is sent. Otherwise
 SteamGridDB receives your key and, for each game lacking art, its Steam appid,

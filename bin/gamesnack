@@ -18,6 +18,17 @@ commands:
   nav [on|off|toggle]  switch navigation mode (default: toggle)
   status               print the state of the running layer as JSON
   refresh              rescan the library, also while nothing runs
+  add --title T [--cover F] [--hero F] [--logo F] -- COMMAND [ARGS...]
+                       add a game
+  add --desktop FILE_OR_ID [--title T] [--cover F] ...
+                       add an installed application
+  edit ID [--title T] [--cover F] ... [-- COMMAND...]
+                       change a game you added
+  remove ID            remove a game you added
+  list                 list added games and pictures set by hand
+  art ID cover|hero|logo FILE|--clear
+                       set or clear a picture of any game
+                       (add --json to any of these for machine-readable output)
 
 files: $root
 USAGE
@@ -81,6 +92,39 @@ nav() {
     fi
 }
 
+# Adding and changing games and pictures is the work of manual.sh. It gets all
+# arguments; after a change the library is scanned again, so that it shows.
+manage() {
+    local arg value=0 sub="" status=0 reason="the scan failed"
+    # Read as manual.sh does, as far as needed here.
+    for arg; do
+        if ((value)); then
+            value=0
+            continue
+        fi
+        case $arg in
+            --) break ;;
+            -h | --help)
+                usage
+                return
+                ;;
+            --title | --cover | --hero | --logo | --desktop) value=1 ;;
+            -*) ;;
+            *) sub=${sub:-$arg} ;;
+        esac
+    done
+
+    bash "$root/backend/manual.sh" "$@" || exit "$?"
+    [[ $sub == @(add|edit|remove|art) ]] || return 0
+    # Quiet, as warnings about launchers would seem to be about the change, and
+    # stdout may be the line of --json.
+    bash "$root/backend/scan.sh" >/dev/null 2>&1 || status=$?
+    ((status)) || return 0
+    ((status != 75)) || reason="another scan is still running"
+    printf 'gamesnack %s: saved, but the library was not rescanned (%s); run "gamesnack refresh"\n' \
+        "$sub" "$reason" >&2
+}
+
 command=${1-help}
 case $command in
     help | -h | --help) usage ;;
@@ -97,6 +141,7 @@ case $command in
         # exit status (1: no library, 75: another scan is running) are passed on.
         exec bash "$root/backend/scan.sh"
         ;;
+    add | edit | remove | list | art | --json) manage "$@" ;;
     *)
         printf 'gamesnack: unknown command: %s\n' "$command" >&2
         usage >&2
