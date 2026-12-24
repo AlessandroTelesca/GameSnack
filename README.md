@@ -11,9 +11,9 @@ Early development.
 
 - Works: Steam, Lutris, Heroic and non-Steam games, games and pictures you add
   yourself, launching, keyboard navigation, starting at login, categories,
-  search, favorites, game details and hiding games, automatic artwork.
+  search, favorites, game details and hiding games, automatic artwork, the
+  settings page.
 - Works, but tested with simulated input only: gamepads.
-- In progress: settings page.
 
 ## Requirements
 
@@ -48,7 +48,8 @@ of niri or DMS, and does not overwrite files it did not create. Without `--now`
 GameSnack starts at your next niri login. `--dry-run` shows what would be done.
 
 GameSnack is shown on one output only, `DP-2` by default. If your monitor has
-another name, set `output` in the [settings](#settings).
+another name, set `output` in the [settings file](#the-settings-file): until
+then nothing is shown, so the settings page cannot be opened.
 
 The unit starts with the graphical session under niri only. After a crash it is
 restarted, at most 5 times a minute. While a `gamesnack run` of your own is open
@@ -78,15 +79,17 @@ started by niri, so they keep running when GameSnack is restarted. A second
 click within 15 s does not start the same game again.
 
 The categories above the covers are All, Favorites, Recent (the 20 played last)
-and one for each source. Search shows the games, of any category, whose title
-has all the words you type; case, accents and apostrophes do not count. The
-details of a game show its source, when it was last played, the playtime and how
-often GameSnack started it, with buttons for favorite and hide.
+and one for each source; your own games are under "Your games". Search shows the
+games, of any category, whose title has all the words you type; case, accents
+and apostrophes do not count. The details of a game show its source, when it was
+last played, the playtime and how often GameSnack started it, with buttons for
+favorite and hide.
 
 **Mouse:** hovering a cover or turning the wheel over the row browses. Click a
 category, or turn the wheel over the categories. The magnifier opens the search,
-"i" opens the details, and after hiding a game a message offers Undo. Clicks
-beside the covers and controls go through to the desktop.
+"i" opens the details, the gear opens the [settings](#settings), and after hiding
+a game a message offers Undo. Clicks beside the covers and controls go through to
+the desktop.
 
 **Navigation mode** gives GameSnack the keyboard. `gamesnack nav` switches it,
 and if the focus is on another monitor, moves it to GameSnack's first (the
@@ -105,16 +108,14 @@ pointer goes along).
 | `H` | hide the game, only while the details are open |
 | `U`, Ctrl+Z | bring back the game hidden last, for 20 s |
 | `/` | search |
+| `S`, Ctrl+, | open the [settings](#settings); in the search field only Ctrl+, |
 | Shift+Left, Right | in Favorites: move the game |
 
 In the search field, letters and `/` are typed as text, and Ctrl+Z undoes
 typing. Leaving navigation mode clears the search.
 
-A hidden game can for now be brought back only within those 20 seconds, and not
-after you close the message or GameSnack is restarted. After that, stop
-GameSnack (`systemctl --user stop gamesnack`), remove the game's id from the
-`hidden` list in [`state.json`](#files) and start it again
-(`systemctl --user start gamesnack`).
+Hidden games are listed under "Hidden games" in the [settings](#settings), where
+they can be shown again.
 
 Navigation mode also turns on by itself (setting `autoNavigation`, on by
 default) when GameSnack's monitor is the focused one and shows no window. It
@@ -126,6 +127,7 @@ empty desktop, or ask for it again.
 |---|---|
 | `gamesnack run` | runs GameSnack in the foreground; one per Wayland session |
 | `gamesnack nav [on\|off\|toggle]` | switches navigation mode (default: toggle) |
+| `gamesnack settings` | opens the [settings page](#settings) |
 | `gamesnack status` | prints the state of the running GameSnack as JSON, with its `category` and `search` |
 | `gamesnack refresh` | scans the library now |
 | `gamesnack add`, `edit`, `remove` | [your own games](#your-own-games) |
@@ -133,8 +135,8 @@ empty desktop, or ask for it again.
 | `gamesnack list` | lists added games and pictures set by hand |
 | `gamesnack help`, `version` | |
 
-`nav` and `status` reach the GameSnack started from the same checkout in the
-current Wayland session.
+`nav`, `settings` and `status` reach the GameSnack started from the same
+checkout in the current Wayland session.
 
 ## Controller
 
@@ -150,16 +152,25 @@ navigation mode, while the desktop has the focus.
 | B | close what is open, like Escape |
 | X | open, close the details |
 | Y | favorite on, off |
-| Guide, Start | turn navigation mode on |
+| Start | open, close the [settings](#settings) |
+| Guide | turn navigation mode on |
 
 While the search field is open, the directions choose among the results, and X,
 Y, LB and RB do nothing. The pad cannot open the search or hide a game. If
 navigation mode turned on by itself, B with nothing open does nothing.
 
 Guide or Start brings navigation mode back after Escape or `nav off`, also from
-another monitor which shows no window; the focus then moves to GameSnack. While
-a game or any window has the focus, or the screen is locked, GameSnack ignores
-the pad.
+another monitor which shows no window; the focus then moves to GameSnack. Start
+opens the settings as well. While a game or any window has the focus, or the
+screen is locked, GameSnack ignores the pad.
+
+On the settings page the d-pad and left stick move and change values, A chooses,
+B goes back, X resets the focused setting and LB, RB change the section.
+
+These are the defaults. In the settings, under Controller, choose what you want
+to change, such as Favorite, then press the button that should do it. If that
+button already did something else, the two swap. The d-pad and left stick can't
+be changed. "Reset all buttons" restores the defaults.
 
 - A, B, X and Y are the buttons with these labels. On a pad with other labels
   (PlayStation) they are the bottom, right, left and top one.
@@ -175,31 +186,72 @@ the pad.
 
 ## Settings
 
+Open the settings page with the gear beside the categories, `S` or Ctrl+, in
+navigation mode, Start on a gamepad, or `gamesnack settings`. It is drawn on the
+desktop, never as a window. There you
+
+- choose the monitor (GameSnack asks to keep it, and goes back after 15 s if you
+  don't),
+- choose the cover size, how much of your wallpaper shows, and animations,
+- choose whether controls work on an empty desktop, and which launchers are
+  listed,
+- bring back hidden games, set up [online pictures](#online-artwork), add
+  [your own games](#your-own-games) and change the gamepad's buttons.
+
+The arrows move and change values, Enter chooses, Delete resets the focused
+setting. Escape or B goes back and closes the page. Typing needs a keyboard
+(Ctrl+V pastes).
+
+### The settings file
+
 `~/.config/gamesnack/settings.json`, or under `$XDG_CONFIG_HOME`. The file is
-optional and never written by GameSnack.
+optional. The settings page writes it through `backend/settings.sh`, which keeps
+keys it does not know and leaves the file readable by you alone (0600).
 
 ```json
-{ "output": "DP-2", "autoNavigation": true }
+{ "output": "DP-2", "cardSize": 1.1, "sources": { "heroic": false } }
 ```
 
 | Key | Default | Meaning |
 |---|---|---|
 | `output` | `"DP-2"` | the output to show on (see `niri msg outputs`); while it is not connected, nothing is shown |
 | `autoNavigation` | `true` | navigation mode turns on by itself on the empty desktop |
+| `cardSize` | `1` | size of the covers, from `0.8` to `1.3` |
+| `backdrop` | `1` | how much the pictures cover the wallpaper, from `0` to `1`; the page shows the reverse, the share of wallpaper |
+| `animations` | `true` | `false`: nothing moves or fades |
+| `sources` | all on | launchers to leave out: `{"heroic": false}`; the names are `steam`, `heroic`, `lutris`, `shortcuts` (non-Steam games) and `manual` (your games) |
+| `buttons` | see [Controller](#controller) | what the gamepad's buttons do: `{"x": "favorite"}` |
 | `steamGridDbKey` | none | your API key for [online artwork](#online-artwork) |
 | `onlineArtwork` | `true` | `false` switches online artwork off |
 
-Changes apply without a restart. If the file cannot be parsed, or `output` or
-`autoNavigation` has a wrong type, this is logged, both use their defaults and
-no artwork is downloaded automatically.
+In `buttons`, the buttons are `a`, `b`, `x`, `y`, `lb`, `rb`, `start`, `guide`
+and `back` (Select), and the actions `accept`, `back`, `details`, `favorite`,
+`previousCategory`, `nextCategory`, `settings`, `nav` and `""` (nothing). The
+d-pad is fixed, and `accept`, `back` and `settings` must each keep a button.
+
+Changes apply without a restart. A value that is not valid is ignored, with a
+line in the log; the others still apply. A bad entry makes the whole of `sources`
+or `buttons` ignored, and a wrong `onlineArtwork` counts as `false`. If the file
+cannot be parsed, everything uses its default, no artwork is downloaded
+automatically and the page saves nothing.
+
+From a script, the safe way to change the file is, from the checkout:
+
+```sh
+echo '{"cardSize": 1.1}' | backend/settings.sh set
+```
+
+It refuses bad values and never overwrites a file it cannot parse. `null` as a
+value removes a key.
 
 ## Library
 
 GameSnack scans your installed games when it starts, about 2 s after a window
-closes (for this reason at most every 10 s), and every 5 minutes. To scan at
-once, run `gamesnack refresh` (works whether or not GameSnack is running; exit
-status 0 ok, 1 no library could be produced, 75 another scan is running). The
-result is `~/.cache/gamesnack/library.json`, which is safe to delete.
+closes (for this reason at most every 10 s), every 5 minutes, and after you
+change your games or launchers on the settings page. To scan at once, run
+`gamesnack refresh` (works whether or not GameSnack is running; exit status 0
+ok, 1 no library could be produced, 75 another scan is running). The result is
+`~/.cache/gamesnack/library.json`, which is safe to delete.
 
 - **Steam:** libraries on drives that are not mounted are skipped with a
   warning. One installation is read; games are started with the `steam` command.
@@ -209,6 +261,17 @@ result is `~/.cache/gamesnack/library.json`, which is safe to delete.
   `config/grid`. They need the native build.
 
 ## Your own games
+
+Add, edit and remove them on the [settings page](#settings), under "Your games":
+pick an installed app, or type a name and the command that starts it. Put quotes
+around words that contain spaces; pipes and variables don't work. Removing only
+takes the entry out of GameSnack; the game stays installed.
+
+To change the pictures of a game from Steam or another launcher, select it on the
+shelf, open the settings, "Your games", "Pictures for …". Removing yours brings
+the original back.
+
+The same works on the command line:
 
 ```sh
 gamesnack add --title "My Game" --cover ~/Pictures/cover.png -- /path/to/game --fullscreen
@@ -253,15 +316,15 @@ or delete it. With `--json`, each of these commands prints one line of JSON.
 
 Games without a cover, hero or logo can get one from
 [SteamGridDB](https://www.steamgriddb.com/). This is off until you add your API
-key (from your SteamGridDB preferences page) to
-`~/.config/gamesnack/settings.json`:
+key (from your SteamGridDB preferences page), on the [settings page](#settings)
+under "Online pictures", or in the [settings file](#the-settings-file):
 
 ```json
 { "steamGridDbKey": "..." }
 ```
 
-Set `"onlineArtwork": false` to switch it off. Art already downloaded stays in
-use. Pictures from your launchers, or set with `gamesnack art`, come first.
+Switch it off there, or with `"onlineArtwork": false`. Art already downloaded
+stays in use. Pictures from your launchers, or set by you, come first.
 
 While GameSnack runs, it downloads what is missing after a library scan: at
 most once an hour, sooner when there are new games, the settings have changed or
@@ -277,20 +340,28 @@ The art is stored in `~/.local/share/gamesnack/artwork/steamgriddb/` (see
 [Files](#files)).
 
 **Privacy:** without a key, or switched off, nothing is sent. Otherwise
-SteamGridDB receives your key and, for each game lacking art (hidden games too),
-its Steam appid, or for other games its title, followed by SteamGridDB's own id
-for the match. Images are downloaded from SteamGridDB's image servers without
-the key. As with any web request, they see your IP address; the User-Agent is
-just `gamesnack`. Keep the settings file readable by you alone (`chmod 600`).
+SteamGridDB receives your key and, for each game lacking art that you have not
+hidden, its Steam appid, or for other games its title, followed by SteamGridDB's
+own id for the match. Images are downloaded from SteamGridDB's image servers
+without the key. As with any web request, they see your IP address; the
+User-Agent is just `gamesnack`.
+
+Nothing is sent about hidden games. Art downloaded before you hid a game stays in
+use. If `~/.local/share/gamesnack/state.json`, which lists them, cannot be read,
+nothing is sent at all. Showing a hidden game again makes its missing art due at
+once.
+
+The settings page keeps the settings file readable by you alone; if you write it
+yourself, run `chmod 600` on it.
 
 ## Files
 
 | File | What it holds | Written by |
 |---|---|---|
-| `~/.config/gamesnack/settings.json` | [settings](#settings) | you |
+| `~/.config/gamesnack/settings.json` | [settings](#the-settings-file) | you, and the settings page |
 | `~/.local/share/gamesnack/state.json` | favorites, hidden games, order of the favorites, launches from GameSnack | the running GameSnack |
-| `~/.local/share/gamesnack/games.json` | [your own games](#your-own-games) and pictures set by hand | `gamesnack add`, `edit`, `remove`, `art` |
-| `~/.local/share/gamesnack/artwork/` | copies of your pictures, downloaded art | those commands, the artwork download |
+| `~/.local/share/gamesnack/games.json` | [your own games](#your-own-games) and pictures set by hand | `gamesnack add`, `edit`, `remove`, `art`, and the settings page |
+| `~/.local/share/gamesnack/artwork/` | copies of your pictures, downloaded art | those commands, the settings page, the artwork download |
 | `~/.cache/gamesnack/library.json` | the scanned library; safe to delete | the scan |
 
 `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_CACHE_HOME` move these, if set.
