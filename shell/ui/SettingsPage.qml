@@ -90,7 +90,8 @@ Item {
                 Pads.button(prefs.buttons, "nextCategory")].filter(name => name !== "").join("/");
             if (tabbed && sectionKeys !== "") found.push(hint(sectionKeys, "Section", 6));
             add("back", leave, 10);
-            if (tabbed) add("settings", "Close", 4);
+            // Start closes as well; on a sub-page it is the only way to do so at once.
+            if (!tabbed && !trial.active) add("settings", "Close", 4);
         } else {
             found.push(hint("↑↓", "Move", 6));
             if (changes) found.push(hint("←→", "Change", 7));
@@ -399,7 +400,7 @@ Item {
         y: sheet.upright ? Math.max(sheet.margin, Math.round(sheet.rowTop) - sheet.margin - height) : sheet.margin
         radius: Math.round(sheet.textSize * 0.9)
         // Nearly opaque: covers showing through a panel this large distract.
-        color: "#f8121216"
+        color: "#121216"
         border.width: 1
         border.color: Theme.edge
 

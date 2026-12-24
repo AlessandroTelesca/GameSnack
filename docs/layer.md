@@ -6,7 +6,7 @@ Measured and tested with niri 26.04 and Quickshell 0.2.1.
 
 | Namespace | Exists | Size | Input | Keyboard interactivity |
 |---|---|---|---|---|
-| `gamesnack` | while the configured output is connected | the output, minus what bars reserve | the visible covers and controls | always `none` |
+| `gamesnack` | while the configured output is connected | the output, minus what bars reserve | the visible covers and controls, or the [settings page](#the-settings-page) alone | always `none` |
 | `gamesnack-keys` | only during navigation mode | 1 x 1, top left | none | `on-demand` when asked for, `exclusive` in automatic mode |
 
 Both are layer-shell surfaces on the bottom layer with exclusive zone 0. There
@@ -15,8 +15,9 @@ is never an xdg toplevel: GameSnack must not show up as a window in bars.
 **Input mask** (`DesktopLayer.qml`): one `Region` for each item of
 `Shelf.hitItems`, everything else clicks through: every visible cover, the play
 button, the button for the facts, the search button or the search field, each
-category and the two arrows, the panel with the facts and the message about a
-hidden game. In Quickshell 0.2.1 a `Region { item }` follows only that item's
+category and the two arrows, the gear, the panel with the facts and the message
+about a hidden game. While the settings page is open the mask is its panel and
+nothing else. In Quickshell 0.2.1 a `Region { item }` follows only that item's
 own `x`, `y`, `width` and `height`, not those of its parents, and not `scale`.
 All of these are therefore direct children of an item at the window origin (the
 `Shelf`, or the `CategoryBar` which fills it) and are moved and resized, never
@@ -39,9 +40,10 @@ Sizes follow the window, those of the covers also `cardSize`.
 | Search field | takes the place of the bar while the field is open or a search is on; `×` clears and closes. Its text comes from the key surface |
 | Facts (`i`, or `I`) | title, source, last played (date), playtime, starts from GameSnack if any, and buttons for favorite and hide (D16). It follows the selection. Right of the facts line; in a narrow or portrait window in its place |
 | Favorite mark | a star on the cover and before the facts line |
-| Hidden | a message with `Undo` and `×`, in the row of the bar if there is room, else at the top, for 20 s after the last change to it. Several hidden games come back one by one. Afterwards only the settings page brings a game back |
+| Hidden | a message with `Undo`, `All hidden` (if there is room) and `×`, in the row of the bar if there is room, else at the top, for 20 s after the last change to it. Several hidden games come back one by one. `All hidden` opens the list in the [settings page](#the-settings-page), which afterwards is the only way to bring a game back |
+| Settings | the gear at the right end of the row of the bar, also with no games |
 | Starting | while `launchingId` is set, its cover is dimmed and says `Starting…`, and so does the play button while that game is selected. Nothing moves |
-| Hints | one line under the row with the main keys of the state, only in navigation mode. What does not fit is left out. It takes no pointer |
+| Hints | one line under the row with the main keys of the state, only in navigation mode; with the buttons of a pad instead while the last input came from one (`Session.padActive`), named by the map in effect. What does not fit is left out. It takes no pointer |
 
 ## Keys
 
@@ -61,13 +63,15 @@ What a key does is one function of `Session.qml`; `KeyGrabber.qml` only maps.
 | `H` | nothing | hide the game | text |
 | `U`, Ctrl+Z | bring back the last hidden game | same | `U` is text, Ctrl+Z undoes typing |
 | `/` | open the search field | same | text |
+| `S` | open the [settings page](#the-settings-page) | same | text |
+| Ctrl+, | open the settings page | same | same |
 
 - After Enter in the field, the results behave as a list of their own: the keys
   of "Covers" apply, `/` opens the field again with the text, and Up or Down
   end the search by choosing a category. Enter on an empty field just closes it.
 - Escape closes one thing at a time: the field, then the panel, then results,
   and only then the mode.
-- Enter, Escape, `F`, `I`, `H`, `U` and `/` ignore auto-repeat: a held key does
+- Enter, Escape, `F`, `I`, `H`, `U`, `S` and `/` ignore auto-repeat: a held key does
   not go on to the next thing.
 - Any search text, Backspace, Delete, Ctrl+A, Ctrl+Backspace, the clipboard,
   Shift, dead keys, compose and input methods are those of a Qt `TextInput`,
@@ -87,6 +91,7 @@ A controller calls these (see [Gamepads](#gamepads)); they work at rest too:
 | `favorite()`, `toggleDetails()`, `hide()`, `undoHide()` | `F`, `I`, `H`, `U` |
 | `reorder(step)` | Shift+Left, Right |
 | `openSearch()`, `closeSearch()` | `/` (turns navigation mode on; there is no on-screen keyboard) |
+| `openSettings(section)`, `closeSettings()` | `S`, Ctrl+, (turns navigation mode on) |
 
 `searching`, `detailsOpen`, `navActive` and `undoable` tell the state. `hide()`
 itself does not ask for the facts to be open; the `H` key does.
@@ -173,7 +178,7 @@ condition of the mode, and it does the rest by itself:
 | last window closed or moved away | switch to a workspace with windows | the desktop is empty again |
 | switch to an empty workspace | focus moves to another output | you come back |
 | coming back to the output | output gone or changed in the settings | it is there and empty |
-| setting switched on, event stream back | setting switched off, event stream lost | the reverse |
+| setting switched on, event stream back | setting switched off (on the settings page: once it is closed), event stream lost | the reverse |
 | | Escape, `nav off` | the desktop has been left and is empty again, `gamesnack nav`, or guide or start of a [gamepad](#gamepads) |
 | | a launch (Enter, pressing a cover or the play button) | the desktop has been left, the launch has failed, or 15 s without a new window |
 
@@ -224,7 +229,8 @@ navigation mode is on, **and** GameSnack's key surface has the keyboard
 (`Window.active` in `KeyGrabber.qml`), **and** no window has the focus.
 
 Outside navigation mode `guide` and `start` alone ask for it, as
-`gamesnack nav on` does, and the press is used up. That also needs the focused
+`gamesnack nav on` does, and the press is used up; `start` has the settings page
+opened as well. That also needs the focused
 output to show no window: with a window there, no focused window means that
 another surface has the keyboard. From the empty desktop of another output the
 focus moves over, as `nav` moves it; no other button ever does that. Asking
@@ -256,7 +262,7 @@ left, or the mapping undone, with the pad. `""` makes a button do nothing.
 | B | `back` | see below | close the panel | clear and close | clear the search |
 | X | `details` | open the facts | close them | nothing | open the facts |
 | Y | `favorite` | favorite on, off | same | nothing | favorite on, off |
-| Start | `settings` | nothing yet; asks for navigation mode | | | |
+| Start | `settings` | open the [settings page](#the-settings-page) | same | same | same |
 | Guide | `nav` | asks for navigation mode | | | |
 | Back (Select) | none | nothing | | | |
 
@@ -267,9 +273,11 @@ asked for, by the pad or otherwise. In automatic mode it does nothing: the
 desktop is empty, there is nothing to go back to, and leaving would only make
 the pad dead until guide or start.
 
-Keys and hints are the keyboard's. `Session.padActive` (the last input came from
-a pad; a key or a moving pointer ends that) and `Session.padCount` (as last
-heard; the helper does not run during games) are there for hints for pads.
+`Session.padActive` (the last input came from a pad; a key or a moving pointer
+ends that) switches the hints to the pad's buttons. `Session.padCount` is the
+number of pads as last heard; the helper does not run during games.
+
+The [settings page](#the-settings-page) takes the buttons while it is open.
 
 ### When the helper fails
 
@@ -292,6 +300,89 @@ It runs under `setpriv --pdeathsig`, as it inherits the lock of
   empty desktop) also moves GameSnack, and A there starts a game.
 - GameSnack only reads the pad; whatever else listens to it, such as Steam on
   its guide button, reacts too.
+
+## The settings page
+
+A panel on the `gamesnack` surface (`ui/SettingsPage.qml`, loaded only while it
+is open), never a window. At the right of a wide window; in a tall one it stands
+on the covers. The shelf stays in sight around it, so that cover size and
+wallpaper show as they change. While it is open the shelf takes no key, button
+or click, and shows no facts, message or hints of its own.
+
+**Ways in:** the gear, `S` or Ctrl+, in navigation mode, Start on a pad,
+`All hidden` in the message about a hidden game, and `gamesnack settings` (IPC
+`openSettings`). All of them turn navigation mode on where needed.
+
+**Ways out:** Escape and B close one thing at a time (the sub-page, then the
+page); `×`, Start and Ctrl+, close the page. The shelf is then as it was, with
+the facts, the search and the selection. Navigation mode stays on. Whatever ends
+navigation mode (a window, a click elsewhere, `nav off`, the output gone) closes
+the page.
+
+Sections: **Display** (monitor, cover size, how much of the wallpaper shows,
+animations), **Behaviour** (`autoNavigation`), **Launchers** (on or off, with
+the number of games), **Hidden games** (`Show again`), **Online art** (on or
+off, and the key for SteamGridDB).
+
+| Key | Pad | On the page |
+|---|---|---|
+| Up, Down, Tab, Shift+Tab | d-pad, left stick | the row or the tabs above, below |
+| Left, Right | left, right | a step of a slider, a switch off or on, on the tabs another section |
+| Enter | A | toggle, choose, open; save in the key's field |
+| Delete, Backspace | X | the row's setting back to its default, as its `Default` button does |
+| | LB, RB | section before, after |
+| Home, End, Page Up, Page Down | | ends and pages of a long list |
+| Escape | B | one step back |
+| Ctrl+, | Start | close the page |
+
+Y does nothing. Buttons follow the map in `settings.json`; the hints name them.
+By pointer: click the tabs and rows, click or drag a slider, turn the wheel over
+the tabs (sections) or the list (scrolls). The pointer takes the focus only once
+it moves.
+
+Changes go through `Settings.change()` at once and are in effect when written;
+the line at the foot says `Saved` or why not. With a file which cannot be
+written, or is not valid, a line says so and the controls are greyed out.
+
+**Automatic mode** switched off on the page: the session stays until the page is
+closed, then ends.
+
+**Another monitor** is on trial (`MonitorTrial.qml`): the page moves with
+GameSnack, keys and pointer are brought along, and it asks whether to keep it,
+with `Go back` in focus, so that pressing twice on the old monitor keeps
+nothing. Without an answer it goes back after 15 s, counted from the new monitor
+being in effect; also if GameSnack shows nothing there, or if the question is
+left in any way. If the page was open then (or the new monitor showed nothing)
+and no window has the focus, it opens again on the old one. A GameSnack which
+is restarted during the trial stays on the new monitor.
+
+**The key** is typed or pasted into a hidden `TextInput` of the key surface
+(password mode), of which the page draws dots; `Show what is typed` draws the
+characters. The stored key is never read by the page, which knows only
+`hasArtworkKey`. What is typed goes to `settings.sh` on stdin and nowhere else,
+is not in `status`, the debug interface or a log, and is forgotten when the
+field is left. A pad cannot enter text.
+
+### Adding to the page
+
+A section or sub-page is a `ui/Pane.qml`: a `key`, a `title`, `ids` (the rows in
+order) and `row(id)`, which describes each. The kinds of row are listed at the
+top of `Pane.qml`; `SettingsRow.qml` draws them, and keys, pad, pointer,
+scrolling and hints follow from the kind.
+
+- **A section:** add the Pane to `sections` in `SettingsPage.qml`; its tab is
+  made from `title` and `note`.
+- **A sub-page:** make the Pane with `page`, and call `page.open(it)` from the
+  `activate()` of a button row. `opened()` and `closed()` are called, Escape,
+  B and `‹ Back` close it.
+- **A list:** make `ids` from the data, with ids which stay what they are while
+  a row lasts (`game:<id>`). If the focused row goes, the one in its place gets
+  the focus. Give an empty list a `note` row.
+- **A text field:** a `{kind: "field", activate}` row, `session.beginEntry()` in
+  `opened()` and `session.endEntry()` in `closed()`; the text is in
+  `session.entry.text`. There is one such field at a time, and it hides what is
+  typed, as `PaneKey.qml` needs: a field for anything else needs `echoMode` in
+  `KeyGrabber.qml` and the dots in `SettingsRow.qml` made to depend on the row.
 
 ## The library: scanning and launching
 
@@ -413,7 +504,7 @@ another change is still running, 78 the file is not valid. Success:
 | `buttons` | every button with its action |
 | `hasArtworkKey`, `artworkAllowed` | the key itself is not there |
 | `defaults`, `ranges`, `buttonDefaults`, `actionNames`, `fixedButtons`, `requiredActions` | the rules |
-| `outputs` | `[{name, model}]` of the connected outputs |
+| `outputs`, `screenOf(name)` | `[{name, model}]` of the connected outputs, and the screen of one |
 | `ignored`, `fileError` | keys whose values are not used; why the file as a whole is not |
 | `writable`, `writeProblem`, `check()` | whether a change could be saved; call `check()` when opening the page |
 | `change(patch)` | as `set` above. `false`, and `failed`, for a value which is bad by itself |
@@ -504,8 +595,9 @@ To edit the file by hand, stop GameSnack or save it in one step.
 The debug interface (`GAMESNACK_DEBUG=1`, target `gamesnack-debug`) has
 `setCategory`, `nextCategory`, `setSearch`, `toggleFavorite`, `setHidden`,
 `move`, `view`, `ui`, `game` and `report` (where everything is) for tests and
-scripts. It exists only while the output does. `gamesnack status` includes
-`category` and `search`; `games` there counts the games shown.
+scripts. It exists only while the output does; `page` there is what is where on
+the settings page. `gamesnack status` includes `category`, `search` and
+`settings` (the page is open); `games` there counts the games shown.
 
 ## Art fetch
 
@@ -513,12 +605,18 @@ scripts. It exists only while the output does. `gamesnack status` includes
 settings.json has a `steamGridDbKey` and `onlineArtwork` is not false. The
 script reads the key itself; it is in no command line and no log of the shell.
 
+The script also reads `hidden` from `state.json`, again before every request,
+and sends nothing about those games. If the file is there but cannot be read or
+parsed it sends nothing and exits with 65. `ArtFetch.qml` needs to know nothing
+of this; a game brought back gets its art at the next fetch.
+
 | When | Next fetch |
 |---|---|
 | nothing new | not within an hour of the last one |
 | the library has a game it did not have | after the next scan |
 | games are left and this run got somewhere | after 60 s |
 | the settings changed | after the next scan |
+| a game which lacks art is shown again | at once |
 | exit 69, cannot be reached or asked to wait | after 30 min or later |
 | exit 75, another fetch is running | as if this one had not been |
 | exit 77, key rejected | not until the settings change |
@@ -592,8 +690,9 @@ everything is cleared, one line is logged and it is started again after 1, 2,
   it.
 - At rest nothing is drawn: over 10 s no frames, no Wayland messages and less
   than 10 ms of CPU time, the event stream included. The same with navigation
-  mode on, asked for or automatic, with the search field or the facts open. A
-  scan which changes nothing draws nothing.
+  mode on, asked for or automatic, with the search field, the facts or the
+  settings page open. A scan which changes nothing draws nothing. (Qt draws once
+  more some 4 s after a key surface was first mapped.)
 - In automatic mode navigation mode is on whenever the desktop is empty, so a
   card activates on the press there.
 - A click which gives an on-demand surface the keyboard, a bar for instance,
@@ -631,7 +730,13 @@ while running; `GAMESNACK_SETTINGS_SCRIPT` stands in another writer, and the
 debug target `gamesnack-settings` has `get`, `rules` and `change`) and
 `tests/ui/settings.test.sh` (what is drawn). `tests/ui/cards-small.test.sh` and
 `cards-large.test.sh` run the layout checks of `controls.test.sh` at both ends
-of `cardSize`, through `GAMESNACK_TEST_SETTINGS`.
+of `cardSize`, through `GAMESNACK_TEST_SETTINGS`. The settings page is covered
+by `tests/shell/page.test.sh` (keys, pointer, pad, the monitor on trial, the
+key) and `tests/ui/page.test.sh` (where everything is, in every shape of
+window); the pad's side of it also in `controller.test.sh`.
+`GAMESNACK_TEST_OUTPUTS` (`NAME=SCREEN,NAME2=`) adds monitors to choose from,
+drawn on the screen named or nowhere, and `GAMESNACK_MONITOR_TRIAL_MS` is the
+time a new one is on trial.
 The nested niri has one output, so `output.test.sh` and `auto.test.sh` stand a
 fake `niri` in GameSnack's `PATH`.
 
@@ -642,6 +747,9 @@ that with a spare key.
 
 Only a session with two monitors can confirm:
 
+- the settings page: moving to another monitor and keeping it or going back,
+  with the keys and the pointer coming along; typing and pasting the key with the
+  user's keyboard layout and clipboard manager;
 - a game started by a click on a cover, while the other monitor is the focused
   one, opens on the monitor of GameSnack and gets the keyboard;
 - dead keys, compose and the input method in use write into the search field,
