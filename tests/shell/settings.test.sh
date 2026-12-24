@@ -366,6 +366,8 @@ change '{"sources": null}' '{"sources": {"alpha": false}}'
 in_file '.sources == {alpha: false}'
 (($(writes) - before == 2)) || die "null and entries: $(($(writes) - before)) writes"
 # One call after another, while writes are on their way.
+# The file is written before the write counts as saved.
+expect_got "at rest" '.busy | not'
 writer slow
 before=$(writes)
 saved=$(stat_of .saved)
