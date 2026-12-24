@@ -562,7 +562,7 @@ out. The shell reads it (`Settings.qml`), as do `scan.sh` (`sources`) and
 | `steamGridDbKey` | letters, digits, `._~+/=-`, up to 200 | none | see [Art fetch](#art-fetch) |
 | `onlineArtwork` | `true`, `false` | `true` | the same |
 | `cardSize` | 0.8 to 1.3 | `1` | factor for the covers, see below |
-| `backdrop` | 0 to 1 | `1` | how strongly art and shade cover the wallpaper |
+| `backdrop` | 0 to 1 | `0.5` | how much the pictures cover the wallpaper |
 | `animations` | `true`, `false` | `true` | `false`: nothing moves or fades |
 | `sources` | `{"<adapter>": false}` | all on | a launcher which is off is not scanned and its games are not listed; a change starts a scan |
 | `buttons` | `{"<button>": "<action>"}`, only what differs | see [Buttons](#buttons) | what the gamepad's buttons do |
@@ -577,12 +577,33 @@ read, gives all defaults and one line; for the scan it means every launcher.
   the row. Above 1 the covers grow only as far as the facts panel still fits
   above the row, so in a low window a large value does little: at 800 x 450 the
   widest cover is 89 instead of 84 pixels, not 109.
-- **`backdrop`** is the opacity of the hero art and, with it, the strength of
-  the shade. At 0 there is no art and none is read. Behind the facts, title and
-  empty-library line a shade of black at 0.6 stays whatever the value, which
-  leaves about 5.3:1 over a white wallpaper (4.5:1 is needed); it fades out to
-  the right over as much room as the text takes. At 1 it is exactly the shade
-  without this setting; from 0.9 to 1 the least shade fades into it.
+- **`backdrop`** has two halves (`Theme.qml`); the settings page shows
+  `1 - backdrop` as the share of wallpaper.
+
+  | `backdrop` | page | the sharp art and the shade | the ground behind them |
+  |---|---|---|---|
+  | 0 | 100% | none, and no art is read | none |
+  | 0 to 0.5 | 100% to 50% | opacity `2 * backdrop` | none |
+  | 0.5, the default | 50% | full: the art fades into the bare wallpaper | none |
+  | 0.5 to 1 | 50% to 0% | full | opacity `2 * backdrop - 1` |
+  | 1 | 0% | full | opaque: no pixel of the surface depends on the wallpaper |
+
+  The sharp art is where it is at every value, and fades out to the left and
+  downwards. The **ground** (`ui/Ground.qml`) is what it fades into, over the
+  whole surface: the same picture (hero, else cover), read at an eighth of the
+  window's size, blurred and darkened; for a game without either its gradient;
+  without a game (empty library, a search without a match, the first start) a
+  plain `#101014`. It is one layer of that small size, so that its opacity is
+  that of the whole, and in a crossfade the new picture comes in over the old
+  one, which stays opaque. It exists only above 0.5, so the default costs
+  nothing more. The surface ends where bars reserve room: behind a translucent
+  bar the wallpaper stays.
+
+  Behind the facts, title and empty-library line a shade of black at 0.6 stays
+  whatever the value, which leaves about 5.3:1 over a white wallpaper (4.5:1 is
+  needed); it fades out to the right over as much room as the text takes. From
+  0.5 up it is the shade of the default, which fades out sooner; from 0.45 to
+  0.5 the least shade fades into it.
 - **`sources`**. The adapters are `steam`, `heroic`, `lutris`, `shortcuts` and
   `manual`. An entry of one which is off is dropped, unlike that of a failing
   one, so that a game of another launcher which was joined with it shows again,
@@ -943,7 +964,10 @@ The settings are covered by `tests/backend/settings.test.sh` (the script) and
 `sources.test.sh` (the scan), `tests/shell/settings.test.sh` (every one changed
 while running; `GAMESNACK_SETTINGS_SCRIPT` stands in another writer, and the
 debug target `gamesnack-settings` has `get`, `rules` and `change`) and
-`tests/ui/settings.test.sh` (what is drawn). `tests/ui/cards-small.test.sh` and
+`tests/ui/settings.test.sh` (what is drawn). `tests/ui/ground.test.sh` takes
+screenshots on two wallpapers: at `backdrop` 1 no pixel may differ, at rest, in
+every shape of window and state; `GAMESNACK_FADE_MS` stretches the fade, so that
+it can take pictures in the middle of one. `tests/ui/cards-small.test.sh` and
 `cards-large.test.sh` run the layout checks of `controls.test.sh` at both ends
 of `cardSize`, through `GAMESNACK_TEST_SETTINGS`. The settings page is covered
 by `tests/shell/page.test.sh` (keys, pointer, pad, the monitor on trial, the

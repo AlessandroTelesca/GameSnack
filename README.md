@@ -217,7 +217,7 @@ keys it does not know and leaves the file readable by you alone (0600).
 | `output` | `"DP-2"` | the output to show on (see `niri msg outputs`); while it is not connected, nothing is shown |
 | `autoNavigation` | `true` | navigation mode turns on by itself on the empty desktop |
 | `cardSize` | `1` | size of the covers, from `0.8` to `1.3` |
-| `backdrop` | `1` | how much the pictures cover the wallpaper, from `0` to `1`; the page shows the reverse, the share of wallpaper |
+| `backdrop` | `0.5` | how much the pictures cover the wallpaper, from `0` (only the wallpaper) over `0.5` (the large picture fades into the wallpaper) to `1` (only the game's picture); the page shows the reverse, the share of wallpaper |
 | `animations` | `true` | `false`: nothing moves or fades |
 | `sources` | all on | launchers to leave out: `{"heroic": false}`; the names are `steam`, `heroic`, `lutris`, `shortcuts` (non-Steam games) and `manual` (your games) |
 | `buttons` | see [Controller](#controller) | what the gamepad's buttons do: `{"x": "favorite"}` |
