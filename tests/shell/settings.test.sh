@@ -28,8 +28,12 @@ mode=$(<"$FAKE_DIR/mode")
 [[ ${@: -1} == set ]] || mode=real
 case $mode in
     real) exec bash "$REAL_SETTINGS" "$@" ;;
-    slow)
-        sleep 1
+    held)
+        # Until the test lets it go, and not for ever.
+        for _ in {1..500}; do
+            [[ ! -e $FAKE_DIR/go ]] || break
+            sleep 0.02
+        done
         exec bash "$REAL_SETTINGS" "$@"
         ;;
     refuse)
@@ -368,16 +372,18 @@ in_file '.sources == {alpha: false}'
 # One call after another, while writes are on their way.
 # The file is written before the write counts as saved.
 expect_got "at rest" '.busy | not'
-writer slow
+writer held
 before=$(writes)
 saved=$(stat_of .saved)
 s change '{"cardSize": 0.9}' >/dev/null
-wait_for "the write" grep -qx set <(tail -n +1 "$calls")
+written_since() { (($(writes) > before)); }
+wait_for "the write" written_since
 expect_got "busy" '.busy'
 for value in 1 1.05 1.15 1.25; do
     s change "{\"cardSize\": $value}" >/dev/null
 done
 s change '{"sources": null}' >/dev/null
+: >"$FAKE_DIR/go"
 expect_got "written after it" "(.busy | not) and .saved == $saved + 2 and .cardSize == 1.25 and .sources == {}"
 (($(writes) - before == 2)) || die "while one was running: $(($(writes) - before)) writes"
 writer real
