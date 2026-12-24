@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "ui"
 
 ShellRoot {
     id: root
@@ -10,6 +11,9 @@ ShellRoot {
         ? Quickshell.screens.filter(screen => screen.name === settings.output)
         : []
     readonly property bool shown: layers.instances.length > 0
+    // How many changes of the settings have worked and failed, for the tests.
+    property int savedCount: 0
+    property int failedCount: 0
     // The windows have a property called "session", which hides the id there.
     readonly property Session sessionState: session
 
@@ -43,6 +47,24 @@ ShellRoot {
         id: settings
         // The key surface and the way back belong to the old output.
         onOutputChanged: autoNav.drop("output gone")
+        onSourcesEdited: scanner.scan()
+    }
+
+    // What is drawn reads these from the theme.
+    Binding {
+        target: Theme
+        property: "animations"
+        value: settings.animations
+    }
+    Binding {
+        target: Theme
+        property: "cardSize"
+        value: settings.cardSize
+    }
+    Binding {
+        target: Theme
+        property: "backdrop"
+        value: settings.backdrop
     }
 
     // Lives outside the window so that it survives the output going away.
@@ -111,6 +133,7 @@ ShellRoot {
         id: padController
         session: root.sessionState
         niri: niriState
+        buttons: settings.buttons
         shown: root.shown
         keyboard: grabbers.instances.some(window => window.focused && window.round === session.navRound)
         onKeyboardChanged: if (keyboard) autoNav.holdIfUnheard = false
@@ -145,6 +168,57 @@ ShellRoot {
             session: root.sessionState
             automatic: autoNav.auto
             onDropped: reason => autoNav.drop(reason)
+        }
+    }
+
+    // The settings, for the tests; the page talks to "settings" itself. Never
+    // the key for SteamGridDB.
+    IpcHandler {
+        enabled: Quickshell.env("GAMESNACK_DEBUG") === "1"
+        target: "gamesnack-settings"
+
+        function get(): string {
+            return JSON.stringify({
+                output: settings.output, autoNavigation: settings.autoNavigation,
+                onlineArtwork: settings.onlineArtwork, cardSize: settings.cardSize, backdrop: settings.backdrop,
+                animations: settings.animations, sources: settings.sources, buttons: settings.buttons,
+                hasArtworkKey: settings.hasArtworkKey, ignored: settings.ignored, fileError: settings.fileError,
+                writable: settings.writable, writeProblem: settings.writeProblem, busy: settings.busy,
+                error: settings.error, saved: root.savedCount, failed: root.failedCount, revision: settings.revision,
+                outputs: settings.outputs,
+                // As drawn and as the pad is read.
+                theme: { animations: Theme.animations, move: Theme.move, cardSize: Theme.cardSize,
+                    backdrop: Theme.backdrop },
+                pad: padController.buttons
+            });
+        }
+
+        // The rules, to compare with those of settings.sh.
+        function rules(): string {
+            return JSON.stringify({
+                defaults: settings.defaults, ranges: settings.ranges, actions: settings.actionNames,
+                fixed: settings.fixedButtons, required: settings.requiredActions
+            });
+        }
+
+        // One change, or several at once as a slider makes them:
+        // {"patches": [...]}. Answers what change() returned for each. Not a bare
+        // array, which "qs ipc call" would take apart.
+        function change(text: string): string {
+            const data = JSON.parse(text);
+            return JSON.stringify((data.patches ?? [data]).map(patch => settings.change(patch)));
+        }
+    }
+
+    Connections {
+        target: settings
+
+        function onSaved(keys: var): void {
+            root.savedCount++;
+        }
+
+        function onFailed(keys: var, message: string): void {
+            root.failedCount++;
         }
     }
 

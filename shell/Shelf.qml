@@ -23,7 +23,15 @@ Item {
     // Below it: the scroll line and the hints, which need their room also in a
     // low window.
     readonly property int floorY: height - Math.max(38, Math.round(height * 0.075))
-    readonly property int cardWidth: Math.round(Math.min(Math.max(width * 0.105, unit * 0.15), height * 0.20))
+    // Of the covers: at size 1, and as set. Larger ones only as far as the facts
+    // keep their room above the row, which in a low window is not much.
+    readonly property int plainCardWidth: Math.round(Math.min(Math.max(width * 0.105, unit * 0.15), height * 0.20))
+    readonly property int detailsText: Math.max(12, Math.round(unit * 0.0165))
+    readonly property int largestCardWidth: Math.floor(
+        (floorY - plainShelfSpace - 16 * detailsText - Math.round(margin * 0.3)) / (1.5 * 1.22))
+    readonly property int cardWidth: Theme.cardSize <= 1
+        ? Math.round(plainCardWidth * Theme.cardSize)
+        : Math.max(plainCardWidth, Math.min(Math.round(plainCardWidth * Theme.cardSize), largestCardWidth))
     readonly property int cardHeight: Math.round(cardWidth * 1.5)
     readonly property int grownWidth: Math.round(cardWidth * 1.22)
     readonly property int grownHeight: Math.round(cardHeight * 1.22)
@@ -36,8 +44,11 @@ Item {
     readonly property int barText: Math.max(12, Math.round(unit * 0.0172))
     // Kept free above the row for the categories, with room around them also in
     // a low window. A tall window has its room from its height.
-    readonly property int shelfSpace: Math.max(Math.round(unit * 0.085), Math.round(height * 0.065),
+    readonly property int plainShelfSpace: Math.max(Math.round(unit * 0.085), Math.round(height * 0.065),
         Math.round(barText * 2.05) + 2 * Math.max(6, Math.round(unit * 0.02)))
+    // The focus ring grows with the covers, and reaches up into that room.
+    readonly property int shelfSpace: plainShelfSpace
+        + 2 * Math.max(0, ringReach(cardWidth) - ringReach(plainCardWidth))
     // The size of the sign which closes the facts, the message and the field.
     readonly property int closeSize: Math.round(barText * 0.65)
 
@@ -91,6 +102,11 @@ Item {
         }
         if (session.undoTitle !== "" && !session.searching) found.unshift(hint("U", "Undo", 9));
         return found;
+    }
+
+    // How far the focus ring of a card of this width reaches, see Card.
+    function ringReach(cardWidth: int): int {
+        return 2 * Math.max(2, Math.round(Math.round(cardWidth * 1.22) * 0.022));
     }
 
     function clamp(value: int, low: int, high: int): int {
@@ -281,14 +297,18 @@ Item {
         width: shelf.width - x
         height: Math.round(portrait ? Math.min(shelf.height * 0.5, shelf.width * 0.8) : shelf.height * 0.74)
         upright: portrait
-        game: shelf.shown
+        // Without a backdrop the art is not even read.
+        game: Theme.backdrop > 0 ? shelf.shown : null
+        opacity: Theme.backdrop
     }
 
     Shade {
         visible: shelf.count > 0 || shelf.empty
-        width: shelf.height > shelf.width ? shelf.width : Math.round(shelf.width * 0.62)
+        plainWidth: shelf.height > shelf.width ? shelf.width : Math.round(shelf.width * 0.62)
+        mostWidth: shelf.width
         height: shelf.height
         solidFrom: play.y - shelf.unit * 0.18
+        textRight: info.x + info.width
     }
 
     InfoPanel {
@@ -482,7 +502,7 @@ Item {
         visible: shelf.session.detailsOpen && shelf.selectedGame !== null
         game: shelf.selectedGame
         source: shelf.selectedGame ? shelf.session.sourceName(shelf.selectedGame.source) : ""
-        textSize: Math.max(12, Math.round(shelf.unit * 0.0165))
+        textSize: shelf.detailsText
         closeSize: shelf.closeSize
         activateOnPress: shelf.session.navActive
         // Right of the facts, level with the button; or in the place of the facts.

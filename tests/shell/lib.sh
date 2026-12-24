@@ -40,7 +40,9 @@ enter_nested() {
     settings=$XDG_CONFIG_HOME/gamesnack/settings.json
     mkdir -p "${settings%/*}"
     # Tests of automatic navigation mode switch it on themselves.
-    printf '{"output":"winit","autoNavigation":false}\n' >"$settings"
+    # GAMESNACK_TEST_SETTINGS: more members, to run a test with other settings.
+    printf '{"output":"winit","autoNavigation":false%s}\n' "${GAMESNACK_TEST_SETTINGS:+,$GAMESNACK_TEST_SETTINGS}" \
+        >"$settings"
 
     # Never the library of the user running the tests, nor their favorites and
     # artwork.

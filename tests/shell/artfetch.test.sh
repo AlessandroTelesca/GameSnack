@@ -131,13 +131,19 @@ end() {
 
 games 2
 
-# No key, or switched off: no call.
+# No key, or switched off: no call. A value which is neither counts as off, and
+# is said.
 for members in "" '"steamGridDbKey":""' "$with_key,\"onlineArtwork\":false" "$with_key,\"onlineArtwork\":\"no\""; do
     configure "$members"
     begin nothing
     scans 3
     calls_are 0 "settings {$members}"
-    end
+    if [[ $members == *'"no"' ]]; then
+        logged 'has an invalid "onlineArtwork", taken as false' || die "no line about the bad value"
+        end 'has an invalid "onlineArtwork"'
+    else
+        end
+    fi
 done
 
 # With a key: after the first scan, and then not for an hour unless there are new

@@ -33,6 +33,10 @@
 # manual.sh) replaces theirs, entries which are one game are joined, and what is
 # still missing comes from the store of artwork.sh. No network is used.
 #
+# An adapter switched off in settings.json, {"sources": {"NAME": false}}, is not
+# run and its entries are left out, also those of the previous library. Should
+# the file not be readable as such, every adapter runs.
+#
 # Environment: GAMESNACK_ADAPTERS_DIR, GAMESNACK_ADAPTER_TIMEOUT (seconds, 30),
 # GAMESNACK_LOCK_WAIT (seconds, 10), and what the adapters and manual.sh read.
 set -euo pipefail
@@ -113,10 +117,42 @@ def entry($source):
   and (.launch | type == "array" and length > 0 and all(.[]; type == "string") and .[0] != "");
 '
 
+# The adapters switched off. Read under the lock, so that a scan which waited
+# knows of the latest change.
+declare -A off=()
+config=${XDG_CONFIG_HOME-}
+[[ $config == /* ]] || config=${HOME-}/.config
+settings=$config/gamesnack/settings.json
+if [[ -e $settings ]]; then
+    # jq's messages could quote the file, and with it the key for SteamGridDB.
+    # shellcheck disable=SC2016  # jq variables
+    if [[ -f $settings && -r $settings ]] && list=$(jq -rn '
+        [inputs]
+        | if length != 1 or (.[0] | type) != "object" then halt_error(1) else .[0] end
+        | if has("sources") | not then empty
+          else .sources
+            | if type == "object" and all(to_entries[];
+                  (.key | test("\\A[a-z0-9][a-z0-9_-]*\\z")) and (.value | type == "boolean"))
+              then to_entries[] | select(.value == false) | .key
+              else "?" end
+          end' "$settings" 2>/dev/null); then
+        if [[ $list == "?" ]]; then
+            warn "settings.json has an invalid \"sources\", every launcher is scanned"
+        else
+            while IFS= read -r name; do
+                [[ -z $name ]] || off[$name]=1
+            done <<<"$list"
+        fi
+    else
+        warn "settings.json cannot be read, every launcher is scanned"
+    fi
+fi
+
 names=()
 for adapter in "$adapters"/*.sh; do
     name=${adapter##*/}
     name=${name%.sh}
+    [[ -z ${off[$name]-} ]] || continue
     names+=("$name")
     timeout -k 2 "${GAMESNACK_ADAPTER_TIMEOUT:-30}" bash "$adapter" \
         >"$work/$name.out" </dev/null 9<&- &

@@ -20,6 +20,11 @@ Singleton {
         return ["Inter", "Cantarell", "Noto Sans"].find(name => installed.includes(name)) ?? "sans-serif";
     }
 
+    // What settings.json says (see Settings.qml): the factor for the size of the
+    // covers, and how strongly art and shade cover the wallpaper.
+    property real cardSize: 1
+    property real backdrop: 1
+
     // The one switch for animations, and their durations in milliseconds.
     property bool animations: true
     readonly property int move: animations ? 170 : 0
