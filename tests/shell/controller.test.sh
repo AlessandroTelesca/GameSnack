@@ -279,7 +279,7 @@ tap y
 expect_view "y" '.favorites == ["steam:two"]'
 tap y
 expect_view "y again" '.favorites == []'
-untouched "nothing is assigned to these" "press start" "release start" "press back" "release back" \
+untouched "nothing is assigned to these" "press back" "release back" \
     "press guide" "release guide" "press b" "release b"
 expect_ui "b leaves automatic mode on" '.nav'
 
@@ -330,8 +330,7 @@ tap up rb
 expect_view "rb with the facts" '.category == "recent"'
 tap lb
 expect_ui "still open" '.details'
-untouched "nothing with the facts" "press start" "release start" "press back" "release back" \
-    "press guide" "release guide"
+untouched "nothing with the facts" "press back" "release back" "press guide" "release guide"
 pick steam:one
 tap y
 expect_view "y with the facts" '.favorites == ["steam:one"]'
@@ -371,6 +370,56 @@ nav_ended activated
 stopped
 launch_over
 
+# Start opens the settings page, over whatever is there, and while it is open no
+# button does anything to the shelf.
+page_is() {
+    pad_is true && status_is ".settings == $1"
+}
+# What a button could change on the shelf.
+shelf() {
+    printf '%s %s %s\n' \
+        "$(debug ui | grep -m1 '^{' | jq -c '{searching, search, details, undoable, launching}')" \
+        "$(debug view | grep -m1 '^{' | jq -c '{category, selectedId, favorites, hidden}')" \
+        "$(activations)"
+}
+# behind DESCRIPTION: Start, every button but those which leave the page or
+# change what it stands on, and Start again.
+behind() {
+    local what=$1 before
+    before=$(shelf)
+    tap start
+    wait_for "the page ($what)" page_is true
+    acting
+    # On the tabs: left and right, LB and RB step through the sections.
+    tap up left right lb rb rb lb
+    deliver "press right" "repeat right" "release right" "press left" "repeat left" "release left"
+    # On a row, where X has nothing to undo and Y nothing to do.
+    tap down x y back guide
+    deliver "repeat a" "repeat x" "repeat y" "repeat start" "repeat b"
+    # A list of its own, and B out of it again.
+    tap a x y down up b
+    sleep 0.4
+    status_is '.nav and .settings' || die "$what: the page did not stay: $("$cli" status)"
+    [[ $(shelf) == "$before" ]] || die "$what: something happened behind the page: $(shelf), was $before"
+    tap start
+    wait_for "the page to close ($what)" page_is false
+    [[ $(shelf) == "$before" ]] || die "$what: not as before: $(shelf), was $before"
+    status_is '.nav' || die "$what: closing the page ended navigation mode"
+}
+pick steam:two
+behind "the covers"
+tap x
+expect_ui "the facts" '.details'
+behind "the facts"
+# B closes the page, not the facts below it.
+tap start
+wait_for "the page" page_is true
+tap b
+wait_for "B closes the page" page_is false
+expect_ui "the facts are still there" '.details'
+tap b
+expect_ui "closed" '(.details | not) and .nav'
+
 # The search field: directions choose among the results, A keeps them, B closes,
 # the others do nothing.
 field() {
@@ -391,12 +440,14 @@ expect_view "down in the field" '.selectedId == "manual:six"'
 tap up
 expect_view "up in the field" '.selectedId == "lutris:four"'
 untouched "not in the field" "press lb" "release lb" "press rb" "release rb" "press x" "release x" \
-    "press y" "release y" "press start" "release start" "press guide" "release guide" \
-    "press back" "release back"
+    "press y" "release y" "press guide" "release guide" "press back" "release back"
+behind "the field"
+expect_ui "the field is as it was" '.searching and .search == "rd"'
 tap a
 expect_ui "a keeps the results" '(.searching | not) and .search == "rd" and .nav'
 sleep 0.3
 (($(activations) == 2)) || die "A in the field started a game"
+behind "the results"
 
 # The results.
 tap right
@@ -406,8 +457,7 @@ expect_view "left in the results" '.selectedId == "lutris:four"'
 tap y
 expect_view "y in the results" '.favorites == ["lutris:four"]'
 tap y
-untouched "nothing in the results" "press start" "release start" "press back" "release back" \
-    "press guide" "release guide"
+untouched "nothing in the results" "press back" "release back" "press guide" "release guide"
 tap right
 tap x
 expect_ui "details in the results" '.details'
@@ -454,6 +504,14 @@ for key in guide start; do
     status_is ".nav and .selected == $selected" || die "$key did more than ask: $("$cli" status)"
     key_surface_up || die "$key: not a session asked for"
     acting
+    # Start asks for the page as well.
+    if [[ $key == start ]]; then
+        status_is '.settings' || die "start: no page"
+        tap b
+        wait_for "B closes the page" status_is '.nav and (.settings | not)'
+    else
+        status_is '.settings | not' || die "guide: the page opened"
+    fi
     tap right
     wait_for "the pad in it" status_is ".selected == $((selected + 1))"
     # Such a session B ends, after the panel.
