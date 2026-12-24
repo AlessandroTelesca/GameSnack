@@ -9,6 +9,7 @@ PanelWindow {
     id: window
 
     required property Session session
+    required property Controller controller
 
     anchors {
         top: true
@@ -45,6 +46,18 @@ PanelWindow {
         // Must stay at the window origin, see the mask.
         anchors.fill: parent
         session: window.session
+
+        // A pointer that moves has the last word over the pad. Where it rests,
+        // events come as well, when something moves under it.
+        HoverHandler {
+            property point at
+            onPointChanged: {
+                if (!hovered) return;
+                const position = point.position;
+                if (position.x !== at.x || position.y !== at.y) window.session.padActive = false;
+                at = position;
+            }
+        }
     }
 
     // For the tests, which learn from it where things are.
@@ -98,6 +111,16 @@ PanelWindow {
 
         function move(id: string, step: int): void {
             window.session.move(id, step);
+        }
+
+        function pad(): string {
+            const pad = window.controller;
+            return JSON.stringify({
+                running: pad.running, ready: pad.ready, gate: pad.gate, mayAct: pad.mayAct,
+                keyboard: pad.keyboard, seen: pad.seen, failures: pad.failures,
+                unavailable: pad.unavailable, count: window.session.padCount,
+                active: window.session.padActive
+            });
         }
 
         // What is open, beside the view.

@@ -35,6 +35,10 @@ Scope {
     property int selectionEnd: 0
     // The panel with the facts of the selected game.
     property bool detailsOpen: false
+    // The last input came from a gamepad, and how many there are, as far as is
+    // known (see Controller).
+    property bool padActive: false
+    property int padCount: 0
     // Games hidden with hide(), the latest last, which undoHide() brings back.
     property var undoable: []
     readonly property string undoTitle: byId.get(undoable[undoable.length - 1])?.title ?? ""
