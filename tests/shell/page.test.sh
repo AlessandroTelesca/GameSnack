@@ -710,6 +710,19 @@ pointer move $((x + w - 2)) $((y + h / 2))
 pointer release
 filed '.cardSize == 1.3'
 keys_there
+
+# A press read together with the motion before it, which Qt holds back for a
+# moment: the keyboard has gone before the press is there to take it back. Most
+# such presses were lost, and the page with them.
+rect "$(row cardSize).track"
+for _ in {1..8}; do
+    pointer move $((x + w / 2)) $((y + h / 2))
+    pointer movepress $((x + w - 2)) $((y + h / 2))
+    pointer release
+    keys_there
+    sleep 0.3
+    status_is '.nav and .settings' || die "a press right after the motion ended navigation mode"
+done
 press Left
 filed '.cardSize == 1.25'
 expect_page "the Reset chip" "$(row cardSize).reset != null"
@@ -1180,6 +1193,42 @@ wait_for "automatic mode" status_is '.nav'
 keys_there
 press s
 opened
+# A drag goes on when Qt takes the grab of the area away, which it does when it
+# leaves the shell without an active window. Here another surface takes the
+# keyboard while the button is down, which automatic mode lasts through.
+mkdir "$work/taker"
+cat >"$work/taker/shell.qml" <<'QML'
+import Quickshell
+import Quickshell.Wayland
+
+ShellRoot {
+    PanelWindow {
+        implicitWidth: 1
+        implicitHeight: 1
+        color: "transparent"
+        mask: Region {}
+        WlrLayershell.layer: WlrLayer.Top
+        WlrLayershell.namespace: "test-taker"
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+    }
+}
+QML
+keyboard_gone() { ! keyboard_there; }
+rect "$(row cardSize).track"
+pointer move $((x + 2)) $((y + h / 2)) press
+filed '.cardSize == 0.8'
+qs --path "$work/taker" >"$work/taker.log" 2>&1 </dev/null &
+taker=$!
+pids+=("$taker")
+wait_for "the keyboard elsewhere" keyboard_gone
+pointer move $((x + w - 2)) $((y + h / 2))
+pointer release
+filed '.cardSize == 1.3'
+kill "$taker"
+wait "$taker" || true
+keys_there
+printf '{"output":"winit"}\n' >"$settings"
+expect_page "as it was" "$(row cardSize).value == \"100%\""
 # Clicks beside the page go through and change nothing.
 read -r gx gy < <(report | jq -r '.cards[0].hit | "\(.x + .w / 2 | floor) \(.y + .h / 2 | floor)"')
 passes() {

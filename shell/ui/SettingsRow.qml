@@ -268,7 +268,13 @@ Rectangle {
                     row.page.select(row.modelData, false);
                     slider.setAt(mouse.x);
                 }
-                onPositionChanged: mouse => slider.setAt(mouse.x)
+
+                // Follows the drag, with a passive grab: Qt cancels the grab of
+                // the area when, as the keyboard is taken back, the shell has no
+                // active window for a moment.
+                PointHandler {
+                    onPointChanged: if (active) slider.setAt(point.position.x)
+                }
             }
         }
 

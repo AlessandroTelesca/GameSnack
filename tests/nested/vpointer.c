@@ -5,7 +5,9 @@
  *
  * WIDTH and HEIGHT are the logical size of the output; X and Y are within it.
  * Actions: "move X Y", "click", "press", "release" (left button), "scroll STEPS",
- * "wait MS" (the pointer stays plugged in meanwhile).
+ * "wait MS" (the pointer stays plugged in meanwhile), "movepress X Y" (a move
+ * and the press of the left button, sent in one go: a client reads the two
+ * together).
  */
 #include <linux/input-event-codes.h>
 #include <stdint.h>
@@ -70,6 +72,14 @@ int main(int argc, char **argv) {
             uint32_t x = (uint32_t)atoi(argv[++i]);
             uint32_t y = (uint32_t)atoi(argv[++i]);
             zwlr_virtual_pointer_v1_motion_absolute(pointer, now(), x, y, width, height);
+            zwlr_virtual_pointer_v1_frame(pointer);
+        } else if (strcmp(argv[i], "movepress") == 0 && i + 2 < argc) {
+            uint32_t x = (uint32_t)atoi(argv[++i]);
+            uint32_t y = (uint32_t)atoi(argv[++i]);
+            zwlr_virtual_pointer_v1_motion_absolute(pointer, now(), x, y, width, height);
+            zwlr_virtual_pointer_v1_frame(pointer);
+            zwlr_virtual_pointer_v1_button(pointer, now(), BTN_LEFT,
+                                           WL_POINTER_BUTTON_STATE_PRESSED);
             zwlr_virtual_pointer_v1_frame(pointer);
         } else if (strcmp(argv[i], "click") == 0) {
             zwlr_virtual_pointer_v1_button(pointer, now(), BTN_LEFT,
