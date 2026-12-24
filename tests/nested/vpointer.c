@@ -4,7 +4,8 @@
  *   vpointer WIDTH HEIGHT ACTION...
  *
  * WIDTH and HEIGHT are the logical size of the output; X and Y are within it.
- * Actions: "move X Y", "click", "press", "release" (left button), "scroll STEPS".
+ * Actions: "move X Y", "click", "press", "release" (left button), "scroll STEPS",
+ * "wait MS" (the pointer stays plugged in meanwhile).
  */
 #include <linux/input-event-codes.h>
 #include <stdint.h>
@@ -12,6 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <unistd.h>
 #include <wayland-client.h>
 
 #include "wlr-virtual-pointer-unstable-v1-client-protocol.h"
@@ -82,6 +84,9 @@ int main(int argc, char **argv) {
                                            ? WL_POINTER_BUTTON_STATE_PRESSED
                                            : WL_POINTER_BUTTON_STATE_RELEASED);
             zwlr_virtual_pointer_v1_frame(pointer);
+        } else if (strcmp(argv[i], "wait") == 0 && i + 1 < argc) {
+            wl_display_roundtrip(display);
+            usleep((useconds_t)atoi(argv[++i]) * 1000);
         } else if (strcmp(argv[i], "scroll") == 0 && i + 1 < argc) {
             int steps = atoi(argv[++i]);
             zwlr_virtual_pointer_v1_axis_source(pointer, WL_POINTER_AXIS_SOURCE_WHEEL);
