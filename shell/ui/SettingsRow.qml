@@ -60,9 +60,9 @@ Rectangle {
         onTouched: row.page.session.keysTaken()
         onActivated: {
             row.page.select(row.modelData, false);
-            row.page.activate();
+            // Enter saves from a text field; a click in it must not.
+            if (row.kind !== "field") row.page.activate();
         }
-        onPositionChanged: mouse => row.page.hovered(row.modelData, mapToItem(null, mouse.x, mouse.y))
     }
 
     Column {
@@ -221,16 +221,12 @@ Rectangle {
             MouseArea {
                 anchors.fill: parent
                 preventStealing: true
-                hoverEnabled: true
                 onPressed: mouse => {
                     row.page.session.keysTaken();
                     row.page.select(row.modelData, false);
                     slider.setAt(mouse.x);
                 }
-                onPositionChanged: mouse => {
-                    if (pressed) slider.setAt(mouse.x);
-                    else row.page.hovered(row.modelData, mapToItem(null, mouse.x, mouse.y));
-                }
+                onPositionChanged: mouse => slider.setAt(mouse.x)
             }
         }
 

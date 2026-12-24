@@ -90,7 +90,9 @@ PanelWindow {
     function pageCommon(event: var): bool {
         switch (event.key) {
         case Qt.Key_Tab:
-            session.down();
+            // Some keymaps send no Backtab for Shift+Tab.
+            if (event.modifiers & Qt.ShiftModifier) session.up();
+            else session.down();
             return true;
         case Qt.Key_Backtab:
             session.up();

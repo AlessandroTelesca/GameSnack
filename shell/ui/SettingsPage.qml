@@ -165,8 +165,10 @@ Item {
         if (scroll) Qt.callLater(reveal);
     }
 
-    function show(index: int): void {
-        const onTabs = focusId === "@tabs";
+    // "stay": on the tabs, where the focus was. An empty section, which leaves it
+    // nowhere else to be, does not count as that for the next one.
+    function show(index: int, stay: bool): void {
+        const onTabs = stay || (focusId === "@tabs" && stops.length > 1);
         section = (index + sections.length) % sections.length;
         view.contentY = 0;
         if (onTabs) select("@tabs", true);
@@ -220,7 +222,7 @@ Item {
 
     function change(step: int): void {
         if (focusId === "@tabs") {
-            show(section + step);
+            show(section + step, true);
             return;
         }
         const spec = pane.row(focusId);
@@ -255,7 +257,7 @@ Item {
         case "first": select(stops[tabbed && stops.length > 1 ? 1 : 0], true); break;
         case "last": select(stops[stops.length - 1], true); break;
         case "page": movePage(step); break;
-        case "section": if (tabbed) show(section + step); break;
+        case "section": if (tabbed) show(section + step, false); break;
         case "accept": activate(); break;
         case "reset": reset(); break;
         case "back": leave(false); break;
@@ -264,12 +266,17 @@ Item {
     }
 
     // The pointer takes the focus once it has moved. Where it is first seen
-    // counts as where it rests, as the page may have opened under it.
-    function hovered(id: string, position: point): void {
+    // counts as where it rests, as the page may have opened under it. Rows which
+    // move under a resting pointer take nothing, so this looks at the place in
+    // the window, not at what the rows report.
+    function hovered(position: point): void {
         const known = lastPointer.x >= 0;
         const moved = position.x !== lastPointer.x || position.y !== lastPointer.y;
         lastPointer = position;
-        if (known && moved && focusId !== id) select(id, false);
+        if (!known || !moved) return;
+        const at = list.mapFromItem(null, position.x, position.y);
+        const id = list.childAt(at.x, at.y)?.modelData;
+        if (id !== undefined && id !== focusId && stops.includes(id)) select(id, false);
     }
 
     function report(): var {
@@ -331,7 +338,7 @@ Item {
             const at = sheet.sections.findIndex(other => other.key === sheet.session.settingsSection);
             if (at < 0 || !sheet.tabbed) return;
             sheet.focusId = "";
-            sheet.show(at);
+            sheet.show(at, false);
         }
     }
 
@@ -481,10 +488,10 @@ Item {
                         activateOnPress: true
                         onTouched: sheet.session.keysTaken()
                         onActivated: {
-                            sheet.show(index);
+                            sheet.show(index, false);
                             sheet.select("@tabs", false);
                         }
-                        onWheeled: delta => sheet.show(sheet.section + (delta > 0 ? -1 : 1))
+                        onWheeled: delta => sheet.show(sheet.section + (delta > 0 ? -1 : 1), false)
                     }
                 }
             }
@@ -518,6 +525,10 @@ Item {
             height: Math.max(0, footer.y - y - Math.round(sheet.textSize * 0.4))
             clip: true
             onHeightChanged: Qt.callLater(sheet.reveal)
+
+            HoverHandler {
+                onPointChanged: if (hovered) sheet.hovered(point.scenePosition)
+            }
 
             Column {
                 id: list
