@@ -52,16 +52,23 @@ Scope {
         decide.restart();
     }
 
+    // Whether SteamGridDB is still to be left alone. A wait longer than any which
+    // is set means that the clock was set back meanwhile.
+    function waiting(): bool {
+        const left = notBefore - Date.now();
+        return left > 0 && left <= retry;
+    }
+
     function due(): void {
-        if (!allowed || rejected || process.running) return;
-        const now = Date.now();
-        if (now < notBefore) return;
-        if (now - last < period && games.every(game => known.has(game.id))) return;
+        if (!allowed || rejected || process.running || waiting()) return;
+        // Less than nothing when the clock was set back.
+        const since = Date.now() - last;
+        if (since >= 0 && since < period && games.every(game => known.has(game.id))) return;
         start();
     }
 
     function start(): void {
-        if (!allowed || rejected || process.running || Date.now() < notBefore) return;
+        if (!allowed || rejected || process.running || waiting()) return;
         more.stop();
         before = last;
         knownBefore = known;

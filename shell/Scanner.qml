@@ -45,10 +45,11 @@ Scope {
     }
 
     // Several windows often close at once: one scan, 2 s after the last of them,
-    // and for windows not more often than every 10 s.
+    // and for windows not more often than every 10 s. (At most, should the clock
+    // have been set back since the last one.)
     function windowClosed(): void {
         if (!enabled) return;
-        closed.interval = Math.max(2000, closeScan + 10000 - Date.now());
+        closed.interval = Math.max(2000, Math.min(10000, closeScan + 10000 - Date.now()));
         closed.restart();
     }
 

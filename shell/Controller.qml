@@ -88,6 +88,8 @@ Scope {
     property var pending: null
 
     property int failures: 0
+    // How long after the last failure, and when that is over.
+    property int backoff: 0
     property double notBefore: 0
     property bool outage: false
     property int status: -1
@@ -224,7 +226,8 @@ Scope {
     function feed(data: string): void {
         if (!gate || stopping) return;
         const now = Date.now();
-        if (now - second >= 1000) {
+        // Also when the clock was set back.
+        if (Math.abs(now - second) >= 1000) {
             second = now;
             lines = 0;
         }
@@ -247,7 +250,8 @@ Scope {
 
     function plan(): void {
         if (!wanted || child.running) return;
-        start.interval = Math.max(settleDelay, notBefore - Date.now());
+        // Never longer than the backoff, should the clock have been set back.
+        start.interval = Math.max(settleDelay, Math.min(backoff, notBefore - Date.now()));
         start.restart();
     }
 
@@ -266,7 +270,8 @@ Scope {
 
     function failed(what: string): void {
         failures++;
-        notBefore = Date.now() + [1000, 2000, 5000, 30000][Math.min(failures - 1, 3)];
+        backoff = [1000, 2000, 5000, 30000][Math.min(failures - 1, 3)];
+        notBefore = Date.now() + backoff;
         hung.stop();
         healthy.stop();
         cancel();

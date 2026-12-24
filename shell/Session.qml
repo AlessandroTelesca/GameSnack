@@ -367,7 +367,9 @@ Scope {
     // Lets the games just started move to their places; unless forced, only once
     // the launch is over. True if anything was held.
     function release(force: bool): bool {
-        if (held.size === 0 || (!force && Date.now() < holdUntil)) return false;
+        // Further off than a launch lasts means that the clock was set back.
+        const left = holdUntil - Date.now();
+        if (held.size === 0 || (!force && left > 0 && left <= launcher.wait)) return false;
         held = new Map();
         return true;
     }

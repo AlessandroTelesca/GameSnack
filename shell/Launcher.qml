@@ -32,7 +32,9 @@ Scope {
             return false;
         }
         const now = Date.now();
-        if (starts.has(game.id) && now - starts.get(game.id) < wait) {
+        // Less than nothing when the clock was set back.
+        const since = now - starts.get(game.id);
+        if (starts.has(game.id) && since >= 0 && since < wait) {
             console.info("gamesnack: already starting " + printable(game.id));
             return true;
         }
