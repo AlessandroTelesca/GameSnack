@@ -251,7 +251,8 @@ each does. The map is the defaults below with the differences of `buttons` in
 [`settings.json`](#settings-settingsjson); a change releases what is held. The
 d-pad (and with it the left stick) is fixed, and at least one button each has
 to do `accept`, `back` and `settings`: without them nothing could be started or
-left, or the mapping undone, with the pad. `""` makes a button do nothing.
+left, or the mapping undone, with the pad. `""` makes a button do nothing. The
+page's [Controller](#controller) section changes the map by pressing buttons.
 
 | Button | Action | Covers | With the facts open | Search field | Results of a search |
 |---|---|---|---|---|---|
@@ -322,7 +323,8 @@ the page.
 Sections: **Display** (monitor, cover size, how much of the wallpaper shows,
 animations), **Behavior** (`autoNavigation`), **Launchers** (on or off, with
 the number of games shown and hidden), [**Your games**](#your-games), **Hidden
-games** (`Show again`), **Online art** (on or off, and the key for SteamGridDB).
+games** (`Show again`), **Online art** (on or off, and the key for SteamGridDB),
+[**Controller**](#controller) (what the gamepad's buttons do).
 
 | Key | Pad | On the page |
 |---|---|---|
@@ -434,6 +436,32 @@ downloaded one (`manual.sh art`); `Clear`, or an emptied field and `Save`,
 brings that back. Until the scan after a change is over, the shelf may still
 name a picture which is gone, and falls back as for a missing one.
 
+### Controller
+
+One row per action (`Play / choose`, `Back`, `Details`, `Favorite`, `Previous
+category`, `Next category`, `Settings`, `Navigation mode`) with the button or
+buttons which do it, `None` if none does, and `Put all buttons back`. The d-pad
+and left stick are fixed.
+
+**Changing:** choose an action's row (`Change`), then press the button which is
+to do it. If another action loses that button, it gets the one which the chosen
+action had, so two change places; both go to `settings.json` as one patch, and
+the row says what happened. A change which would leave `accept`, `back` or
+`settings` without a button is refused. `Reset` on a row puts the action back on
+its default button in the same way.
+
+**The wait** takes every button as the answer, B and Start too; only the d-pad
+is refused, and the wait goes on. The press which opened it is not taken, and
+the one which answers does nothing else, held or released. It ends without a
+change on Escape, `Cancel`, after 10 s, when the focus moves to another row,
+when the page closes, navigation mode ends or GameSnack loses the keyboard, and
+when the last pad is unplugged. Without a pad the row says so at once. A button
+which another program takes (Steam may take Guide) is never seen: the 10 s
+cover that.
+
+In `Controller.qml`: while `capturing`, a press which may act emits
+`captured(name)`, with the raw button name, instead of doing anything.
+
 ### Adding to the page
 
 A section or sub-page is a `ui/Pane.qml`: a `key`, a `title`, `ids` (the rows in
@@ -453,6 +481,8 @@ scrolling and hints follow from the kind.
   starts the entry when the row gets the focus, `store(text)` gets every change,
   and Enter calls `activate()`. A field which must be masked is begun by its
   pane instead, as `PaneKey.qml` does with `session.beginEntry(…, true)`.
+- **A wait:** set `waiting` while the pane waits for something; `cancel()` has
+  to end it. Escape, moving on and closing the page call it.
 - **A change of the own games:** `page.expect(page.own.run(steps, form), pane,
   word)`; then the pane's `done(reply)` or `broke(message)` is called.
 
@@ -806,8 +836,9 @@ of `cardSize`, through `GAMESNACK_TEST_SETTINGS`. The settings page is covered
 by `tests/shell/page.test.sh` (keys, pointer, pad, the monitor on trial, the
 key), `games.test.sh` (own games and pictures, with the real `manual.sh` and
 scan; `GAMESNACK_MANUAL_SCRIPT` and `GAMESNACK_MANUAL_LIMIT_MS` stand a slow or
-broken one in), `typed.test.sh` (`Typed.js`) and `tests/ui/page.test.sh` (where
-everything is, in every shape of window); the pad's side of it also in
+broken one in), `typed.test.sh` (`Typed.js`), `capture.test.sh` (buttons
+changed by pressing them; `GAMESNACK_CAPTURE_MS` is how long it waits) and
+`tests/ui/page.test.sh` (where everything is, in every shape of window); the pad's side of it also in
 `controller.test.sh`.
 `GAMESNACK_TEST_OUTPUTS` (`NAME=SCREEN,NAME2=`) adds monitors to choose from,
 drawn on the screen named or nowhere, and `GAMESNACK_MONITOR_TRIAL_MS` is the

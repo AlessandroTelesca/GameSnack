@@ -540,7 +540,7 @@ filed 'has("onlineArtwork") | not'
 # Sections go round, both ways.
 tabs_to display
 press Home Up Left
-expect_page "round to the last" '.section == "artwork"'
+expect_page "round to the last" '.section == "controller"'
 press Right
 expect_page "and on" '.section == "display"'
 press Return

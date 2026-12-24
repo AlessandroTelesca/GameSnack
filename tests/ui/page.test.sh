@@ -36,8 +36,8 @@ game() {
 mkdir -p "${state%/*}"
 jq -nc '{hidden: (["lutris:0"] + [range(10; 31) | "manual:\(.)"])}' >"$state"
 
-# Own games with a long name and a long command, and installed apps with a long
-# name.
+# Own games with a long name and a long command, installed apps with a long name,
+# and a gamepad which is only there.
 export GAMESNACK_MANUAL_SCRIPT=$root/backend/manual.sh
 bash "$GAMESNACK_MANUAL_SCRIPT" add --title "$long" -- \
     /opt/a/very/long/path/to/a/launcher "--with=$(printf "x%.0s" {1..300})" "two words" >/dev/null 2>&1
@@ -48,6 +48,9 @@ for name in "$long" One Two Three; do
     printf "%s\n" "[Desktop Entry]" Type=Application "Name=$name" Exec=true \
         >"$work/share/applications/${name%% *}.desktop"
 done
+export GAMESNACK_PAD=$work/pad
+printf "%s\n" "#!/usr/bin/env bash" "echo connected 1" "echo ready" "exec sleep 600" >"$GAMESNACK_PAD"
+chmod +x "$GAMESNACK_PAD"
 
 read -r out_width out_height < <(niri msg --json outputs | jq -r '.winit.logical | "\(.width) \(.height)"')
 width=$out_width height=$out_height
@@ -104,7 +107,7 @@ fits() {
               and .rect.y + .rect.h <= \$p.view.y + \$p.view.h + 1] | all)
           and (.hints.rect | inside(\$p.rect))
           and (.hints.rect.y >= .view.y + .view.h)
-          and (.hints.text | test(\"Close|[Bb]ack\"))
+          and (.hints.text | test(\"Close|[Bb]ack|Cancel\"))
           and (.banner == null or ((.banner.cut | not) and (.banner.rect | inside(\$p.rect))
               and .banner.rect.y + .banner.rect.h <= .view.y))
           and ([.rows[] | .detailCut | not] | all)
@@ -261,6 +264,14 @@ everything() {
     walk_form "$shape, pictures"
     press Escape
     expect_page "back" '.sub == ""'
+    section controller
+    walk "$shape, controller"
+    to action:accept
+    press Return
+    expect_page "waiting" '.waiting'
+    fits "$shape, waiting for a button"
+    press Escape
+    expect_page "not waiting" '.waiting | not'
     section hidden
     walk "$shape, hidden games"
     expect_page "$shape: the long title is cut" '.rows | map(select(.id == "game:lutris:0")) | .[0].labelCut'

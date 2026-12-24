@@ -73,8 +73,17 @@ Scope {
     property bool unavailable: false
     readonly property bool wanted: gate && !unavailable
 
+    // Set while the settings page waits for a button to give an action to. A
+    // press then goes to it by name and does nothing else.
+    property bool capturing: false
+    signal captured(string name)
+
     // Keys whose press has acted, which may therefore repeat.
     property var held: new Set()
+    // Keys which are down, and those which were so when the wait began: the press
+    // that started it is not its answer.
+    property var down: new Set()
+    property var opening: new Set()
     // What waits for confirmDelay.
     property var pending: null
 
@@ -96,6 +105,10 @@ Scope {
     // What is held was pressed for what it did before.
     onButtonsChanged: cancel()
     onMayActChanged: if (!mayAct) cancel()
+    onCapturingChanged: {
+        cancel();
+        opening = new Set(down);
+    }
 
     function cancel(): void {
         held = new Set();
@@ -139,6 +152,13 @@ Scope {
     }
 
     function press(key: string): void {
+        if (capturing) {
+            if (mayAct && !opening.has(key)) {
+                session.padActive = true;
+                captured(key);
+            }
+            return;
+        }
         const action = actions[buttons[key]];
         if (action === undefined) return;
         if (!session.navActive) {
@@ -160,7 +180,7 @@ Scope {
 
     function repeat(key: string): void {
         const action = actions[buttons[key]];
-        if (!action?.repeats || !mayAct || !held.has(key)) return;
+        if (capturing || !action?.repeats || !mayAct || !held.has(key)) return;
         session.padActive = true;
         action.run();
     }
@@ -175,9 +195,16 @@ Scope {
         if (match) {
             seen++;
             if (!ready) return;
-            if (match[1] === "press") press(match[2]);
-            else if (match[1] === "repeat") repeat(match[2]);
-            else held.delete(match[2]);
+            if (match[1] === "press") {
+                press(match[2]);
+                down.add(match[2]);
+            } else if (match[1] === "repeat") {
+                repeat(match[2]);
+            } else {
+                held.delete(match[2]);
+                down.delete(match[2]);
+                opening.delete(match[2]);
+            }
             return;
         }
         match = line.match(/^(connected|disconnected) ([0-9]{1,3})$/);
@@ -229,6 +256,7 @@ Scope {
         hung.stop();
         healthy.stop();
         cancel();
+        down = new Set();
         ready = false;
         if (!child.running || stopping) return;
         stopping = true;
@@ -242,6 +270,7 @@ Scope {
         hung.stop();
         healthy.stop();
         cancel();
+        down = new Set();
         ready = false;
         pads(0);
         if (!outage) console.warn("gamesnack: controller: gamesnack-pad " + what + ", starting it again");
@@ -263,6 +292,14 @@ Scope {
         }
         if (!meant) failed("ended (status " + status + ")");
         plan();
+    }
+
+    // However the page goes, nothing waits for a button without it.
+    Connections {
+        target: root.session
+        function onSettingsOpenChanged(): void {
+            if (!root.session.settingsOpen) root.capturing = false;
+        }
     }
 
     Component.onCompleted: plan()

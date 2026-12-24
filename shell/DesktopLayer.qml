@@ -67,6 +67,7 @@ PanelWindow {
                 prefs: window.settings
                 trial: window.trial
                 own: window.own
+                controller: window.controller
                 rowTop: shelf.rowTop
             }
         }
@@ -146,7 +147,7 @@ PanelWindow {
             const pad = window.controller;
             return JSON.stringify({
                 running: pad.running, ready: pad.ready, gate: pad.gate, mayAct: pad.mayAct,
-                keyboard: pad.keyboard, seen: pad.seen, failures: pad.failures,
+                keyboard: pad.keyboard, seen: pad.seen, failures: pad.failures, capturing: pad.capturing,
                 unavailable: pad.unavailable, count: window.session.padCount,
                 active: window.session.padActive
             });

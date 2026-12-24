@@ -16,6 +16,8 @@ Item {
     required property var trial
     // The OwnGames.
     required property var own
+    // The Controller.
+    required property var controller
     // Where the row of covers begins.
     required property real rowTop
     // Takes the pointer; a direct child of the window's origin, for the mask.
@@ -34,7 +36,7 @@ Item {
     readonly property color paper: "#121216"
 
     // The sections, in the order of the tabs. A new one is a Pane here.
-    readonly property var sections: [display, behaviour, launchers, games, hidden, artwork]
+    readonly property var sections: [display, behaviour, launchers, games, hidden, artwork, pad]
     property int section: 0
     // A page opened from a row of the section, or null, and what was below it:
     // [{pane, focus}].
@@ -200,6 +202,13 @@ Item {
         failed = isFailed;
         if (stays || isFailed) brief.stop();
         else brief.restart();
+    }
+
+    // A button of the pad each, as one change.
+    function putButtons(patch: var): void {
+        if (!prefs.writable) return;
+        pending = Object.assign({}, pending, { buttons: Object.assign({}, value("buttons"), patch) });
+        prefs.change({ buttons: patch });
     }
 
     // While a field has the focus, what is typed goes to it.
@@ -499,6 +508,7 @@ Item {
     PaneHidden { id: hidden; page: sheet }
     PaneArtwork { id: artwork; page: sheet }
     PaneGames { id: games; page: sheet }
+    PaneController { id: pad; page: sheet }
     PaneConfirm { id: confirm; page: sheet }
 
     Rectangle {
