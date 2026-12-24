@@ -68,7 +68,7 @@ Rectangle {
                     text: hint.modelData.label
                     textFormat: Text.PlainText
                     color: Theme.textDim
-                    opacity: 0.75
+                    opacity: 0.85
                     font: plain.font
                 }
             }

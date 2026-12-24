@@ -54,7 +54,8 @@ Item {
     }
 
     // Runs to the top, and off the right edge of a wide window; fades to
-    // nothing towards the other sides. The ramps are linear: where the mask is
+    // nothing towards the other sides. A fade at the top, however short, would
+    // be a bright line along the edge of the screen on a bright wallpaper. The ramps are linear: where the mask is
     // applied they are smoothed (HeroLayer).
     Canvas {
         id: edges
@@ -77,12 +78,6 @@ Item {
                  : x => ramp(0, 0.6, x));
             context.fillRect(0, 0, width, height);
             context.globalCompositeOperation = "destination-in";
-            // The first few pixels, soft where a floating bar leaves a gap above.
-            const top = context.createLinearGradient(0, 0, 0, 3);
-            top.addColorStop(0, "transparent");
-            top.addColorStop(1, "black");
-            context.fillStyle = top;
-            context.fillRect(0, 0, width, height);
             fill(context.createLinearGradient(0, 0, 0, height), y => 1 - ramp(0.42, 1, y));
             context.fillRect(0, 0, width, height);
         }

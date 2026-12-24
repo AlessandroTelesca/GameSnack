@@ -10,8 +10,8 @@ Singleton {
     readonly property color text: "#f8f6f3"
     readonly property color textDim: "#e8e5e0"
     // Behind controls and panels, dark enough to carry text on any wallpaper.
-    readonly property color chip: "#ad0e0e11"
-    readonly property color chipHover: "#d923232a"
+    readonly property color chip: "#c40e0e11"
+    readonly property color chipHover: "#e6363640"
     readonly property color panel: "#ec121216"
     readonly property color edge: "#2effffff"
 

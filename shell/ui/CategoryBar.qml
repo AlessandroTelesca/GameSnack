@@ -20,6 +20,7 @@ Item {
     property int selectionEnd
     property bool activateOnPress
     property int textSize
+    property real closeSize
     // Where it may be: from "start" to "end", around the height "middle".
     property int start
     property int end
@@ -135,6 +136,7 @@ Item {
             search: visible && searchButton.visible ? rect(searchButton) : null,
             field: visible && field.visible ? {
                 rect: rect(field), clear: { x: clear.x, y: clear.y, w: cross.width, h: cross.height },
+                sign: cross.sign,
                 text: typed.text, typing: typing, cursor: cursor, caret: caret.visible
             } : null
         };
@@ -332,28 +334,15 @@ Item {
             }
         }
 
-        Item {
+        CloseButton {
             id: cross
             anchors.right: parent.right
             width: parent.height
             height: parent.height
-
-            Text {
-                anchors.centerIn: parent
-                text: "×"
-                textFormat: Text.PlainText
-                color: close.containsMouse ? Theme.accent : Theme.textDim
-                font.family: Theme.font
-                font.pixelSize: Math.round(bar.textSize * 1.3)
-            }
-
-            Press {
-                id: close
-                anchors.fill: parent
-                activateOnPress: bar.activateOnPress
-                onTouched: bar.touched()
-                onActivated: bar.searchCleared()
-            }
+            sign: bar.closeSize
+            activateOnPress: bar.activateOnPress
+            onTouched: bar.touched()
+            onActivated: bar.searchCleared()
         }
     }
 }

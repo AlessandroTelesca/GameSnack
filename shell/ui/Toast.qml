@@ -6,11 +6,14 @@ Rectangle {
 
     property string title
     property int textSize
+    property real closeSize
     property bool activateOnPress
     // The most it may be wide.
     property real room
 
     readonly property int padding: Math.round(textSize * 0.45)
+    // Between the message and the button to undo.
+    readonly property int textGap: Math.round(textSize * 0.85)
 
     signal touched
     signal undone
@@ -21,11 +24,14 @@ Rectangle {
             const at = item.mapToItem(null, 0, 0);
             return { x: at.x, y: at.y, w: item.width, h: item.height };
         };
-        return { rect: rect(toast), undo: rect(undo), close: rect(cross), text: message.text };
+        return {
+            rect: rect(toast), message: rect(message), undo: rect(undo), close: rect(cross), sign: cross.sign,
+            text: message.text
+        };
     }
 
-    implicitWidth: Math.min(room, Math.ceil(message.implicitWidth + message.x) + undo.width + cross.width
-                                  + 3 * padding)
+    implicitWidth: Math.min(room, Math.ceil(message.implicitWidth + message.x) + textGap + undo.width
+                                  + cross.width + 2 * padding)
     implicitHeight: undo.height + 2 * padding
     radius: height / 2
     color: Theme.panel
@@ -42,7 +48,7 @@ Rectangle {
         id: message
         x: 2 * toast.padding + Math.round(toast.textSize * 0.3)
         anchors.verticalCenter: parent.verticalCenter
-        width: Math.max(0, undo.x - x - toast.padding)
+        width: Math.max(0, undo.x - x - toast.textGap)
         text: "Hidden: " + toast.title
         textFormat: Text.PlainText
         color: Theme.text
@@ -63,12 +69,13 @@ Rectangle {
         onActivated: toast.undone()
     }
 
-    Chip {
+    CloseButton {
         id: cross
         x: toast.width - width - toast.padding
         anchors.verticalCenter: parent.verticalCenter
-        textSize: toast.textSize
-        text: "×"
+        width: undo.height
+        height: undo.height
+        sign: toast.closeSize
         activateOnPress: toast.activateOnPress
         onTouched: toast.touched()
         onActivated: toast.dismissed()

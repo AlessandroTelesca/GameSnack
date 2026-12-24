@@ -20,7 +20,9 @@ Item {
     // Everything follows the size of the window.
     readonly property int unit: Math.min(width, height)
     readonly property int margin: Math.round(width * 0.055)
-    readonly property int floorY: height - Math.round(height * 0.065)
+    // Below it: the scroll line and the hints, which need their room also in a
+    // low window.
+    readonly property int floorY: height - Math.max(38, Math.round(height * 0.075))
     readonly property int cardWidth: Math.round(Math.min(Math.max(width * 0.105, unit * 0.15), height * 0.20))
     readonly property int cardHeight: Math.round(cardWidth * 1.5)
     readonly property int grownWidth: Math.round(cardWidth * 1.22)
@@ -34,8 +36,11 @@ Item {
     readonly property int barText: Math.max(12, Math.round(unit * 0.0172))
     // Kept free above the row for the categories, with room around them also in
     // a low window.
-    readonly property int shelfSpace: Math.max(Math.round(height * 0.065),
-        Math.round(barText * 2.05) + 2 * Math.max(6, Math.round(unit * 0.012)))
+    // A tall window has its room from the height.
+    readonly property int shelfSpace: Math.max(Math.round(unit * 0.085), Math.round(height * 0.065),
+        Math.round(barText * 2.05) + 2 * Math.max(6, Math.round(unit * 0.02)))
+    // The size of the sign which closes the facts, the message and the field.
+    readonly property int closeSize: Math.round(barText * 0.65)
 
     // Index of the first game within the row.
     property int first: 0
@@ -59,21 +64,30 @@ Item {
         if (!session.navActive) return [];
         const hint = (key, label, rank) => ({ key: key, label: label, rank: rank });
         const found = [];
+        // Without a game there is nothing to choose, play or mark.
+        const games = count > 0;
+        const favorite = selectedGame?.favorite ? "Unfavorite" : "Favorite";
         if (session.searching) {
-            found.push(hint("Enter", "Done", 9), hint("↑↓", "Choose", 8), hint("←→", "Cursor", 5),
+            found.push(hint("Enter", "Done", 9), hint("←→", "Cursor", 5),
                        hint("Esc", session.search === "" ? "Close" : "Clear", 10));
+            if (games) found.splice(1, 0, hint("↑↓", "Choose", 8));
         } else if (session.detailsOpen) {
-            found.push(hint("←→", "Choose", 6), hint("Enter", "Play", 7), hint("F", "Favorite", 8),
-                       hint("H", "Hide", 9), hint("Esc", "Close details", 10));
+            if (games)
+                found.push(hint("←→", "Choose", 6), hint("Enter", "Play", 7), hint("F", favorite, 8),
+                           hint("H", "Hide", 9));
+            found.push(hint("Esc", "Close details", 10));
         } else {
-            found.push(hint("←→", "Choose", 8), hint("Enter", "Play", 9));
-            if (session.search !== "")
-                found.push(hint("/", "Edit search", 7), hint("I", "Details", 5), hint("F", "Favorite", 4),
-                           hint("Esc", "Clear", 10));
-            else
-                found.push(hint("↑↓", "Category", 6), hint("F", "Favorite", 4), hint("I", "Details", 5),
-                           hint("/", "Search", 7), hint("Esc", "Leave", 10));
-            if (session.category === "favorites" && session.search === "")
+            if (games) found.push(hint("←→", "Choose", 8), hint("Enter", "Play", 9));
+            if (session.search !== "") {
+                found.push(hint("/", "Edit search", 7));
+                if (games) found.push(hint("I", "Details", 5), hint("F", favorite, 4));
+                found.push(hint("Esc", "Clear", 10));
+            } else {
+                if (games)
+                    found.push(hint("↑↓", "Category", 6), hint("F", favorite, 4), hint("I", "Details", 5));
+                found.push(hint("/", "Search", 7), hint("Esc", "Leave", 10));
+            }
+            if (games && session.category === "favorites" && session.search === "")
                 found.splice(2, 0, hint("Shift ←→", "Move", 3));
         }
         if (session.undoTitle !== "" && !session.searching) found.unshift(hint("U", "Undo", 9));
@@ -163,7 +177,8 @@ Item {
             row.push({
                 index: card.gameIndex, id: card.gameId, generated: card.generated,
                 hit: rect(card, card.x, card.y), drawn: rect(card.face, drawn.x, drawn.y),
-                favorite: card.favorite, starting: card.starting
+                favorite: card.favorite, starting: card.starting,
+                ring: card.selected && card.navActive ? { reach: card.ringReach, stroke: card.ringStroke } : null
             });
         }
         return JSON.stringify({
@@ -180,6 +195,7 @@ Item {
             bar: bar.report(),
             details: details.visible ? details.report() : null,
             toast: toast.visible ? toast.report() : null,
+            scroll: scroll.visible ? rect(scroll, scroll.x, scroll.y) : null,
             hints: hints.visible ? {
                 rect: rect(hints, hints.x, hints.y), text: hints.text
             } : null
@@ -358,6 +374,7 @@ Item {
         selectionEnd: shelf.session.selectionEnd
         activateOnPress: shelf.session.navActive
         textSize: shelf.barText
+        closeSize: shelf.closeSize
         start: shelf.margin
         end: shelf.width - shelf.margin
         middle: shelf.rowTop - Math.round(shelf.shelfSpace / 2)
@@ -412,6 +429,7 @@ Item {
             interactive: gameIndex >= 0 && column >= 0 && column < shelf.places
             peek: gameIndex >= 0 && column === shelf.places
             navActive: shelf.session.navActive
+            searching: shelf.session.searching
             grown: Qt.size(shelf.grownWidth, shelf.grownHeight)
             mask: outline
 
@@ -430,6 +448,7 @@ Item {
 
     // Where the row is within a longer list.
     Rectangle {
+        id: scroll
         visible: shelf.count > shelf.places
         x: shelf.margin
         // Above the hints also in a low window, and below the focus ring.
@@ -465,6 +484,7 @@ Item {
         game: shelf.selectedGame
         source: shelf.selectedGame ? shelf.session.sourceName(shelf.selectedGame.source) : ""
         textSize: Math.max(12, Math.round(shelf.unit * 0.0165))
+        closeSize: shelf.closeSize
         activateOnPress: shelf.session.navActive
         // Right of the facts, level with the button; or in the place of the facts.
         readonly property int floor: shelf.stacked ? play.y - Math.round(shelf.height * 0.026) : play.y + play.height
@@ -488,6 +508,7 @@ Item {
         visible: shelf.session.undoTitle !== ""
         title: shelf.session.undoTitle
         textSize: bar.textSize
+        closeSize: shelf.closeSize
         room: shelf.width - 2 * shelf.margin
         activateOnPress: shelf.session.navActive
         width: implicitWidth
@@ -509,7 +530,7 @@ Item {
         room: shelf.width - 2 * shelf.margin
         x: shelf.margin
         y: Math.min(shelf.height - implicitHeight - 1,
-                    shelf.floorY + Math.round((shelf.height - shelf.floorY) * 0.69 - implicitHeight / 2))
+                    shelf.floorY + Math.round((shelf.height - shelf.floorY) * 0.65 - implicitHeight / 2))
         width: implicitWidth
         height: implicitHeight
     }

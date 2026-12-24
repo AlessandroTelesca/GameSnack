@@ -16,6 +16,8 @@ Item {
     // The one waiting after the row: seen faintly, as a sign that there is more.
     property bool peek: false
     property bool navActive: false
+    // The keys go into the search field.
+    property bool searching: false
     property bool favorite: false
     // Its game is on its way.
     property bool starting: false
@@ -29,6 +31,9 @@ Item {
     readonly property bool generated: coverUrl === "" || cover.status === Image.Error
     readonly property real hue: Format.hue(game?.id ?? "")
     readonly property alias face: face
+    // The focus ring: how far it reaches beyond the cover, and its thickness.
+    readonly property int ringReach: face.ring + face.stroke
+    readonly property int ringStroke: face.stroke
 
     // Pointer position in window coordinates; entered: it was not on this card.
     signal pointed(position: point, entered: bool)
@@ -57,6 +62,8 @@ Item {
 
         readonly property real radius: card.mask.radius * width / Math.max(1, card.grown.width)
         readonly property int ring: Math.max(2, Math.round(card.grown.width * 0.022))
+        // Thinner while searching, or it would drown the outline of the field.
+        readonly property int stroke: card.searching ? Math.max(1, Math.round(card.grown.width * 0.008)) : ring
 
         Behavior on opacity { NumberAnimation { duration: Theme.move } }
 
@@ -74,8 +81,8 @@ Item {
         Rectangle {
             visible: card.selected && card.navActive
             anchors.fill: parent
-            anchors.margins: -2 * face.ring - 1
-            radius: face.radius + 2 * face.ring + 1
+            anchors.margins: -card.ringReach - 1
+            radius: face.radius + card.ringReach + 1
             color: "transparent"
             border.width: 1
             border.color: "#80000000"
@@ -86,10 +93,10 @@ Item {
         Rectangle {
             visible: card.selected && card.navActive
             anchors.fill: parent
-            anchors.margins: -2 * face.ring
-            radius: face.radius + 2 * face.ring
+            anchors.margins: -card.ringReach
+            radius: face.radius + card.ringReach
             color: "transparent"
-            border.width: face.ring
+            border.width: face.stroke
             border.color: Theme.accent
             antialiasing: true
         }

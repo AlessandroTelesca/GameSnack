@@ -8,6 +8,7 @@ Rectangle {
     property var game: null
     property string source
     property int textSize
+    property real closeSize
     property bool activateOnPress
 
     readonly property int padding: Math.round(textSize * 1.2)
@@ -33,8 +34,8 @@ Rectangle {
             return { x: at.x, y: at.y, w: item.width, h: item.height };
         };
         return {
-            rect: rect(panel), close: rect(cross), favorite: rect(favorite), hide: rect(hide),
-            title: title.text, lines: lines, buttons: [favorite.text, hide.text]
+            rect: rect(panel), close: rect(cross), sign: cross.sign, favorite: rect(favorite), hide: rect(hide),
+            icon: favorite.icon, title: title.text, lines: lines, buttons: [favorite.text, hide.text]
         };
     }
 
@@ -119,7 +120,7 @@ Rectangle {
             Chip {
                 id: favorite
                 textSize: panel.textSize
-                icon: "star"
+                icon: panel.game?.favorite ? "star" : "star-outline"
                 iconColor: panel.game?.favorite ? Theme.accent : Theme.textDim
                 text: panel.game?.favorite ? "Unfavorite" : "Favorite"
                 marked: panel.game?.favorite ?? false
@@ -139,28 +140,15 @@ Rectangle {
         }
     }
 
-    Item {
+    CloseButton {
         id: cross
         x: parent.width - width - Math.round(panel.padding * 0.4)
         y: Math.round(panel.padding * 0.4)
         width: Math.round(panel.textSize * 2)
         height: width
-
-        Text {
-            anchors.centerIn: parent
-            text: "×"
-            textFormat: Text.PlainText
-            color: close.containsMouse ? Theme.accent : Theme.textDim
-            font.family: Theme.font
-            font.pixelSize: Math.round(panel.textSize * 1.5)
-        }
-
-        Press {
-            id: close
-            anchors.fill: parent
-            activateOnPress: panel.activateOnPress
-            onTouched: panel.touched()
-            onActivated: panel.closed()
-        }
+        sign: panel.closeSize
+        activateOnPress: panel.activateOnPress
+        onTouched: panel.touched()
+        onActivated: panel.closed()
     }
 }

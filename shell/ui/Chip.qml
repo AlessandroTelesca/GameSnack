@@ -59,7 +59,7 @@ Rectangle {
             text: chip.note
             textFormat: Text.PlainText
             color: Theme.textDim
-            opacity: 0.6
+            opacity: 0.8
             font.family: Theme.font
             font.pixelSize: Math.round(chip.textSize * 0.82)
             font.weight: Font.Medium

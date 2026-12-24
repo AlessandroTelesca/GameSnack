@@ -27,7 +27,7 @@ Item {
                     gradient.addColorStop(i / 32, Qt.rgba(0, 0, 0, alpha(i / 32)));
                 context.fillStyle = gradient;
             };
-            fill(context.createLinearGradient(0, 0, width, 0), x => 0.55 * (1 - smooth(Math.pow(x, 1.5))));
+            fill(context.createLinearGradient(0, 0, width, 0), x => 0.6 * (1 - smooth(x * x)));
             context.fillRect(0, 0, width, height);
             context.globalCompositeOperation = "destination-in";
             fill(context.createLinearGradient(0, 0, 0, height * full), smooth);
