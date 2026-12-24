@@ -110,9 +110,15 @@ jq -nc '{hidden: ([range(10; 40) | "steam:\(.)"])}' >"$state"
 
 # ------------------------------------------------------------------ helpers
 
-read -r width height < <(niri msg --json outputs | jq -r '.winit.logical | "\(.width) \(.height)"')
+output_size() {
+    niri msg --json outputs | jq -r '.winit.logical | "\(.width) \(.height)"'
+}
 
+# The size is asked for each time: the parent compositor may resize the nested
+# window while the test runs.
 pointer() {
+    local width height
+    read -r width height < <(output_size)
     "$work/vpointer" "$width" "$height" "$@"
 }
 
@@ -254,14 +260,28 @@ rect() {
 }
 
 click() {
-    rect "$1"
-    pointer move $((x + w / 2)) $((y + h / 2)) click
+    click_at "$1" 0.5
 }
 
-# click_at JQ-PATH FRACTION: that far along it.
+# click_at JQ-PATH FRACTION: that far along it. Measured again if the output is
+# resized, or the thing still moves, meanwhile.
 click_at() {
-    rect "$1"
+    local size first try
+    for try in {1..20}; do
+        size=$(output_size)
+        rect "$1"
+        first="$x $y $w $h"
+        rect "$1"
+        [[ "$x $y $w $h" != "$first" || $(output_size) != "$size" ]] || break
+    done
     pointer move "$(jq -n "$x + $w * $2 | floor")" $((y + h / 2)) click
+}
+
+# The gear of the shelf, measured each time.
+click_gear() {
+    local gx gy
+    read -r gx gy < <(report | jq -r '.settings | "\(.x + .w / 2 | floor) \(.y + .h / 2 | floor)"')
+    pointer move "$gx" "$gy" click
 }
 
 seen() {
@@ -353,14 +373,13 @@ press Escape
 nav_ended escape
 
 # The gear, at rest and in navigation mode; the sign which closes.
-read -r gx gy < <(report | jq -r '.settings | "\(.x + .w / 2 | floor) \(.y + .h / 2 | floor)"')
-pointer move "$gx" "$gy" click
+click_gear
 opened "the gear"
 keys_there
 click .close
 closed "the sign"
 status_is '.nav' || die "the sign ended navigation mode"
-pointer move "$gx" "$gy" click
+click_gear
 opened "the gear in navigation mode"
 keys_there
 close_page

@@ -76,8 +76,22 @@ expect_on() {
     local deadline=$((SECONDS + 10))
     until on "$3" "$2"; do
         ((SECONDS < deadline)) || die "$1: $($2)"
+        rescale
         sleep 0.03
     done
+}
+
+# While a desk size is asked for, the scale at which the output has room for it,
+# whatever size the parent compositor gives the nested window, now or later.
+desk_width="" desk_height=""
+rescale() {
+    local scale
+    [[ -n $desk_width ]] || return 0
+    scale=$(niri msg --json outputs | jq -r --argjson w "$desk_width" --argjson h "$desk_height" '
+        .winit | .modes[.current_mode] as $mode
+        | ([1, ($mode.width / $w * 20 | floor) / 20, ($mode.height / $h * 20 | floor) / 20] | min) as $scale
+        | if .logical.scale == $scale then empty else $scale end')
+    [[ -z $scale ]] || niri msg output winit scale "$scale" >/dev/null
 }
 
 expect_page() {
@@ -329,6 +343,19 @@ import Quickshell
 import Quickshell.Wayland
 
 ShellRoot {
+    // The size of the output as a surface gets it. At a fractional scale niri's
+    // IPC rounds it down and a surface may be a pixel larger, so the bars go by
+    // this, and follow when the output is resized.
+    PanelWindow {
+        id: whole
+        color: "transparent"
+        mask: Region {}
+        exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.layer: WlrLayer.Background
+        WlrLayershell.namespace: "test-whole"
+        anchors { top: true; bottom: true; left: true; right: true }
+    }
+
     component Bar: PanelWindow {
         required property int size
         visible: size > 0
@@ -339,13 +366,13 @@ ShellRoot {
     }
 
     Bar {
-        size: Number(Quickshell.env("BAR_RIGHT"))
+        size: Math.max(0, whole.width - Number(Quickshell.env("WINDOW_WIDTH")))
         anchors { top: true; bottom: true; right: true }
         implicitWidth: size
     }
 
     Bar {
-        size: Number(Quickshell.env("BAR_BOTTOM"))
+        size: Math.max(0, whole.height - Number(Quickshell.env("WINDOW_HEIGHT")))
         anchors { left: true; right: true; bottom: true }
         implicitHeight: size
     }
@@ -353,22 +380,21 @@ ShellRoot {
 QML
 
 bar_pid=""
-# window WIDTH HEIGHT: what is left for GameSnack.
-window() {
+# bars WIDTH HEIGHT: of the output, that much is left for GameSnack.
+bars() {
     if [[ -n $bar_pid ]]; then
         kill "$bar_pid"
         wait "$bar_pid" || true
-        bar_pid=""
     fi
-    width=$(($1 < out_width ? $1 : out_width))
-    height=$(($2 < out_height ? $2 : out_height))
-    if ((width < out_width || height < out_height)); then
-        BAR_RIGHT=$((out_width - width)) BAR_BOTTOM=$((out_height - height)) \
-            qs --path "$work/bar" >>"$work/bar.log" 2>&1 </dev/null &
-        bar_pid=$!
-        pids+=("$bar_pid")
-    fi
+    width=$1 height=$2
+    WINDOW_WIDTH=$width WINDOW_HEIGHT=$height qs --path "$work/bar" >>"$work/bar.log" 2>&1 </dev/null &
+    bar_pid=$!
+    pids+=("$bar_pid")
     expect_on "a window of $width x $height" report ".window == {w: $width, h: $height}"
+}
+# window WIDTH HEIGHT: the same, and no more than the output has.
+window() {
+    bars $(($1 < out_width ? $1 : out_width)) $(($2 < out_height ? $2 : out_height))
 }
 
 configure() {
@@ -394,19 +420,10 @@ done
 # At the sizes of a desk the whole of "Add a game" is there down to Save, clear
 # of the fade: nothing has to be found by scrolling. An output which is smaller
 # is scaled to have that many logical pixels.
-mode_width=$out_width mode_height=$out_height
-# desk WIDTH HEIGHT
-desk() {
-    local scale
-    window "$out_width" "$out_height"
-    scale=$(jq -n "[1, ($mode_width / $1 * 20 | floor) / 20, ($mode_height / $2 * 20 | floor) / 20] | min")
-    niri msg output winit scale "$scale" >/dev/null
-    read -r out_width out_height < <(niri msg --json outputs | jq -r '.winit.logical | "\(.width) \(.height)"')
-    ((out_width >= $1 && out_height >= $2)) || die "no room for $1 x $2: $out_width x $out_height"
-    window "$1" "$2"
-}
 # save_in_sight WHAT
 save_in_sight() {
+    # Not in a window of another size, which the output may just have passed to.
+    expect_on "$1: the window" report ".window == {w: $width, h: $height}"
     fits "$1"
     expect_page "$1: Save in sight" '(.rows | map(select(.id == "save")) | .[0].rect) as $r
         | .contentY == 0 and $r.y >= .view.y
@@ -417,7 +434,9 @@ save_in_sight() {
 configure ""
 for size in "1920 1080" "2560 1440"; do
     read -r w h <<<"$size"
-    desk "$w" "$h"
+    desk_width=$w desk_height=$h
+    rescale
+    bars "$w" "$h"
     opened
     section games
     to add
@@ -434,6 +453,7 @@ for size in "1920 1080" "2560 1440"; do
     press Escape Escape
     closed
 done
+desk_width="" desk_height=""
 niri msg output winit scale 1 >/dev/null
 read -r out_width out_height < <(niri msg --json outputs | jq -r '.winit.logical | "\(.width) \(.height)"')
 
