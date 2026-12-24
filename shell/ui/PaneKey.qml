@@ -47,7 +47,8 @@ Pane {
     function row(id: string): var {
         switch (id) {
         case "field":
-            return { kind: "field", masked: true, placeholder: "Paste your key", activate: () => save() };
+            return { kind: "field", masked: true, placeholder: "Paste your key", warning: problem !== "",
+                activate: () => save() };
         case "reveal":
             return { kind: "switch", label: "Show what is typed", on: revealed, set: on => revealed = on };
         case "save":

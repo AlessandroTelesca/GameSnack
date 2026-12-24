@@ -244,9 +244,12 @@ opened
 expect_page "the tab" '[.tabs[] | select(.marked)] | map(.text) == ["Controller"]'
 expect_page "the rows" '[.rows[].id] == ["note:intro", "action:accept", "action:back", "action:details",
     "action:favorite", "action:previousCategory", "action:nextCategory", "action:settings", "action:nav", "all"]'
-says note:intro "d-pad and left stick always move"
+says note:intro "^Choose an action, then press the button you want for it. The d-pad and left stick always move and cannot be changed.$"
 marks A B X Y LB RB Start Guide
 expect_page "nothing to put back" "($(row all).enabled | not) and ([.rows[] | select(.reset != null)] == [])"
+expect_page "in words" "$(row all).label == \"Reset all buttons\""
+says action:nav "^Turns on GameSnack's keyboard and pad control.$"
+expect_page "no row is lit" '[.rows[] | select(.lit)] == []'
 
 # ------------------------------------------------------------------ by pressing
 
@@ -256,18 +259,23 @@ at action:details
 deliver "press a"
 waiting
 expect_page "asking" "$(row action:details).mark == \"Press a button…\" and (.hints.text | test(\"Press a button\"))"
-says action:details "Press the button now"
+says action:details "^Press a button on the gamepad .not the d-pad.. To cancel, press Esc or wait 4 s.$"
+# The wait does not look like the focus.
+expect_page "lit" "$(row action:details) | .lit and .focused and .fill == \"#40f2b25c\" and (.markCut | not)"
+expect_page "that one only" '[.rows[] | select(.lit) | .id] == ["action:details"]'
 deliver "repeat a" "release a"
 waiting
 (($(writes) == 0)) || die "the press which opened it was taken: $(cat "$FAKE_DIR/writes")"
 # The d-pad is refused, and does not move the focus either.
 deliver "press left" "repeat left" "release left"
 says action:details "d-pad is fixed"
+expect_page "a sign before what was refused" "$(row action:details).sign != null"
 waiting
 at action:details
 # The answer, swapped with what it did before.
 deliver "press y"
-over "Now Y. X now does “Favorite”"
+over "^Details is now on Y. Favorite moved to X.$"
+expect_page "no longer lit" "$(row action:details) | (.lit | not) and .sign == null and .fill != \"#40f2b25c\""
 marks A B Y X LB RB Start Guide
 saved '. == {x: "favorite", y: "details"}'
 (($(writes) == 1)) || die "not one change: $(cat "$FAKE_DIR/writes")"
@@ -283,7 +291,7 @@ to action:accept
 tap a
 waiting
 tap b
-expect_page "swapped" "$(row action:accept).detail | test(\"Now B. A now does “Back”\")"
+expect_page "swapped" "$(row action:accept).detail == \"Play / choose is now on B. Back moved to A.\""
 marks B A Y X LB RB Start Guide
 saved '.a == "back" and .b == "accept"'
 (($(writes) == 2)) || die "not one change: $(cat "$FAKE_DIR/writes")"
@@ -315,11 +323,19 @@ at action:back
 # One back to how it was, and then all.
 expect_page "a way back" "$(row action:back).reset != null"
 press Delete
-says action:back "Back on B. X now does “Favorite”"
+says action:back "^Back is now on B. Favorite moved to X.$"
 marks A B Y X LB RB Start Guide
 to all
 press Return
-says all "All buttons are as they were"
+says all "^All buttons are back to their defaults.$"
+marks A B X Y LB RB Start Guide
+saved '. == null'
+# A button which did nothing takes the action, and the old one is left with it.
+ask
+tap back
+over "^Details is now on Back button. X now does nothing.$"
+to all
+press Return
 marks A B X Y LB RB Start Guide
 saved '. == null'
 
@@ -342,6 +358,17 @@ deliver "repeat y" "release y"
 waiting
 press Escape
 over
+# What was said is over once the section is left.
+ask
+press Escape
+over
+tap lb
+expect_page "another section" '.section != "controller"'
+tap rb
+expect_page "back" '.section == "controller"'
+expect_page "nothing said any more" '[.rows[] | select(.id | startswith("action:")) | select(.id != "action:nav")
+    | .detail] | all(. == "")'
+to action:details
 # The focus moves on.
 ask
 press Down
@@ -350,6 +377,7 @@ at action:favorite
 # Nobody presses anything.
 ask
 over "No button was pressed. Nothing changed."
+expect_page "a sign before it" "$(row action:details).sign != null"
 # Another surface takes the keyboard, which ends navigation mode as well.
 ask
 : >"$work/popup.log"
@@ -417,7 +445,7 @@ mark accept A
 press Return
 waiting
 tap y
-over "Now Y. Y no longer does “Favorite”"
+over "^Details is now on Y. Favorite has no button now.$"
 mark details Y
 mark favorite None
 saved '.y == "details" and .x == ""'

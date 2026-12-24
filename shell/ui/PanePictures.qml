@@ -16,6 +16,8 @@ Pane {
     readonly property var pictureKinds: ["cover", "hero", "logo"]
     readonly property var names: ({ cover: "Cover", hero: "Large picture", logo: "Logo" })
     readonly property string draftKey: "art:" + (game?.id ?? "")
+    // The files kept. Their names say nothing, so the fields start empty, and an
+    // empty field changes nothing.
     readonly property var saved: {
         const set = own.art[game?.id ?? ""] ?? {};
         return { cover: set.cover ?? "", hero: set.hero ?? "", logo: set.logo ?? "" };
@@ -43,12 +45,12 @@ Pane {
     }
 
     function value(kind: string): string {
-        return own.draft(draftKey, kind) ?? saved[kind];
+        return own.draft(draftKey, kind) ?? "";
     }
 
     function store(kind: string, text: string): void {
         if (text === value(kind)) return;
-        own.keep(draftKey, kind, text === saved[kind] ? null : text);
+        own.keep(draftKey, kind, text === "" ? null : text);
         problem = {};
     }
 
@@ -57,7 +59,7 @@ Pane {
         own.keep(draftKey, kind, null);
         problem = {};
         saving = false;
-        page.expect(own.run([["art", game.id, kind, "--clear"]], ""), pane, "Cleared");
+        page.expect(own.run([["art", game.id, kind, "--clear"]], ""), pane, "Removed");
     }
 
     function refuse(problems: var): void {
@@ -72,11 +74,9 @@ Pane {
         const problems = {};
         const steps = [];
         for (const kind of pictureKinds) {
-            if (value(kind) === saved[kind]) continue;
             const found = Typed.picture(value(kind), home);
             if (found.error !== undefined) problems[kind] = found.error;
-            else if (found.path !== saved[kind])
-                steps.push(["art", game.id, kind, found.path === "" ? "--clear" : found.path]);
+            else if (found.path !== "" && found.path !== saved[kind]) steps.push(["art", game.id, kind, found.path]);
         }
         if (Object.keys(problems).length > 0) {
             refuse(problems);
@@ -97,7 +97,7 @@ Pane {
     function broke(message: string): void {
         const home = Quickshell.env("HOME");
         const kind = pictureKinds.find(kind => {
-            const found = value(kind) === saved[kind] ? {} : Typed.picture(value(kind), home);
+            const found = Typed.picture(value(kind), home);
             return found.path && message.includes(page.short(found.path));
         });
         refuse({ [kind ?? ""]: message });
@@ -106,31 +106,35 @@ Pane {
     function row(id: string): var {
         switch (id) {
         case "note:intro":
-            return { kind: "note", strong: true, text: "For “" + (game?.title ?? "") + "”. A picture set here "
-                + "takes the place of its own: give the path of a PNG, JPEG or WebP file, up to 30 MiB. A "
-                + "gamepad cannot enter text, but it can clear a picture." };
+            return { kind: "note", strong: true, text: "Your own pictures for “" + (game?.title ?? "") + "”. "
+                + "Enter the path of a PNG, JPEG or WebP file, up to 30 MiB. With a gamepad you can only remove "
+                + "pictures." };
         case "note:problem":
             return { kind: "note", warning: true, text: problem[""] ?? "" };
         case "save":
             return { kind: "button", label: own.busy ? "Saving…" : "Save", action: "", enabled: !own.busy,
                 activate: () => save() };
         case "cancel":
-            return { kind: "button", label: "Cancel", action: "", activate: () => {
-                own.discard(draftKey);
-                page.close();
-            } };
+            return { kind: "button", label: own.drafted(draftKey) ? "Discard changes" : "Cancel", action: "",
+                activate: () => {
+                    own.discard(draftKey);
+                    page.close();
+                } };
         }
         if (id.startsWith("clear:")) {
             const kind = id.slice(6);
-            return { kind: "button", label: "Use its own " + names[kind].toLowerCase() + " again",
-                detail: "Or a downloaded one.", action: "Clear", enabled: !own.busy, activate: () => clear(kind) };
+            return { kind: "button", label: "Remove your " + names[kind].toLowerCase(),
+                detail: "The launcher's or a downloaded one is used again.", action: "Remove", enabled: !own.busy,
+                activate: () => clear(kind) };
         }
         if (names[id] === undefined) return null;
         return {
-            kind: "field", label: names[id], value: value(id), placeholder: "Path of a picture",
-            detail: problem[id] ?? (saved[id] !== "" ? "Set by hand." : "Not set by hand."),
-            warning: problem[id] !== undefined, mark: saved[id] !== "" ? "Set" : "", elideMiddle: true,
-            store: text => store(id, text), activate: () => save()
+            kind: "field", label: names[id], value: value(id),
+            placeholder: saved[id] !== "" ? "Your picture is set" : "Path of a picture",
+            detail: problem[id] ?? (saved[id] !== "" ? "Your picture. Enter another path to replace it."
+                : "None of your own."),
+            warning: problem[id] !== undefined, elideMiddle: true, store: text => store(id, text),
+            activate: () => save()
         };
     }
 }

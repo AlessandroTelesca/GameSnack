@@ -193,6 +193,15 @@ opened_on_games() {
     at add
 }
 
+# placeholder ID TEXT: the field is empty and says this.
+placeholder() {
+    expect_page "$1 says $2 while empty" "$(row "$1").field | .text == \"\" and .placeholder == \"$2\""
+}
+
+own_facts() {
+    debug report | grep -m1 '^{' | jq -e '.details.lines[0] == ["Source", "Added by you"]' >/dev/null
+}
+
 # holds ID TEXT: the field has it.
 holds() {
     local deadline=$((SECONDS + 10))
@@ -308,9 +317,18 @@ expect_page "the selected game" "$(row pictures).label == \"Pictures for Portal 
 
 press Return
 expect_page "a new form" '.sub == "game" and .title == "Add a game" and .focus == "name"'
-says note:keyboard "gamepad cannot enter text"
-says note:pictures "PNG, JPEG or WebP.*30 MiB"
-expect_page "no way to remove what is not there" '[.rows[].id] | index("remove") == null'
+# What a gamepad cannot do is said only while one is in use.
+expect_page "no word about a gamepad" '[.rows[].id] | index("note:keyboard") == null'
+says note:pictures "^Pictures .optional.*PNG, JPEG or WebP.*30 MiB"
+says apps "^Added right away. Or fill in the form below.$"
+says command "^Use quotes around words with spaces."
+placeholder cover "No picture"
+expect_page "no way to remove what is not there" '[.rows[].id] | index("remove") == null and index("clear:cover") == null'
+expect_page "nothing to discard" "$(row cancel).label == \"Cancel\""
+# A placeholder stands where the text will, and after the caret while typed into.
+expect_page "where the text begins" "$(row cover).field | .placeholderAt.x == .lettersAt.x"
+expect_page "a caret before the placeholder" "$(row name).field
+    | .caret and .caretAt.w >= 2 and .placeholderAt.x >= .caretAt.x + .caretAt.w"
 enter "My Game"
 press Down
 at command
@@ -340,7 +358,16 @@ press Return
 expect_page "the form of it" '.sub == "game" and .title == "Edit game" and .focus == "name"'
 holds name "My Game"
 holds command "sh -c 'echo \"hi there\"' 'x y' ''"
-holds cover "$(jq -r '.games[0].cover' "$games")"
+# The file kept has a name which says nothing, so it is not shown.
+placeholder cover "Your picture is set"
+placeholder hero "No picture"
+expect_page "a way to remove what is there" '[.rows[].id] as $ids
+    | ($ids | index("clear:cover")) == ($ids | index("cover")) + 1 and ($ids | index("clear:hero")) == null'
+expect_page "in words" "$(row clear:cover) | .label == \"Remove your cover\" and .action == \"Remove\""
+expect_page "nothing to discard" "$(row cancel).label == \"Cancel\""
+cover_file=$(jq -r '.games[0].cover' "$games")
+# The field with the focus and left alone is not sent.
+to cover
 fill name "Renamed"
 press Return
 expect_page "saved" ".sub == \"\" and .focus == \"game:$mine\" and .status == \"Saved\""
@@ -355,13 +382,35 @@ press Return
 expect_page "back" ".sub == \"\" and .focus == \"game:$mine\""
 (($(calls) == before)) || die "saved without a change"
 
-# Only the picture: emptying the field clears it.
+filed ".games[0].cover == \"$cover_file\""
+
+# A field which was typed into and emptied again changes nothing either.
 press Return
+fill cover "x"
+expect_page "something to discard" "$(row cancel).label == \"Discard changes\""
 fill cover ""
+expect_page "nothing to discard" "$(row cancel).label == \"Cancel\""
+fill cover "   "
+before=$(calls)
 press Return
-expect_page "cleared" '.sub == ""'
+expect_page "back" ".sub == \"\" and .focus == \"game:$mine\""
+(($(calls) == before)) || die "an empty picture field was sent"
+filed ".games[0].cover == \"$cover_file\""
+
+# Removing a picture is a row of its own; the form stays, with what was typed.
+press Return
+fill name "Not saved yet"
+to clear:cover
+press Return
+expect_page "removed, and still here" '.sub == "game" and .status == "Removed" and .focus == "hero"'
 called "[\"edit\", \"$mine\", \"--cover\", \"\"]"
-filed '.games[0].cover == ""'
+filed '.games[0].cover == "" and .games[0].title == "Renamed"'
+holds name "Not saved yet"
+placeholder cover "No picture"
+expect_page "no longer set" '[.rows[].id] | index("clear:cover") == null'
+to cancel
+press Return
+expect_page "discarded" "$(row "game:$mine").mark == \"\""
 
 # A command which was not touched is not sent, whatever it holds.
 odd=(run $'line\nbreak' "it's \"so\"" 'a\b' "" "é ü 漢字" $'tab\there' '~/x' "  ")
@@ -419,11 +468,18 @@ at "game:$other"
 to add
 press Return
 at name
+expect_page "no sign, a thin border" "$(row name) | .sign == null and .field.border == 1"
 before=$(calls)
 press Return
 expect_page "a name is needed" '.sub == "game" and .focus == "name" and .failed'
 says name "Give the game a name"
 says command "Enter the command"
+# Told apart from help without colour: a sign and a heavier border, with and
+# without the focus.
+expect_page "marked as wrong" "$(row name) | .sign != null and .field.border == 2"
+expect_page "without the focus too" "$(row command) | (.focused | not) and .sign != null and .field.border == 2
+    and .field.edge == \"#ffc77a\""
+expect_page "and only there" "$(row cover) | .sign == null and .field.border == 1"
 # It is said of that page: leaving takes it away.
 press Escape
 expect_page "gone with the page" '.sub == "" and .status == ""'
@@ -435,7 +491,7 @@ press Return
 at command
 says command "Enter the command"
 enter "a 'b"
-says command "Quotes keep words"
+says command "Use quotes around words"
 press Return
 says command "quote ' is not closed"
 fill command "true"
@@ -466,6 +522,7 @@ wait_for "the lock to be taken" lock_taken
 press Return
 expect_page "busy elsewhere" '.sub == "game" and .focus == "save"'
 says note:problem "Another change is still running"
+expect_page "a sign on the note" "$(row note:problem).sign != null"
 pkill -P "$holder" 2>/dev/null || true
 wait "$holder" || true
 wait_for "the lock to be free" lock_free
@@ -514,6 +571,7 @@ says note:notice "no such command"
 to add
 press Return
 enter "Half done"
+expect_page "it says what Cancel does now" "$(row cancel).label == \"Discard changes\""
 press Escape
 expect_page "kept" '.sub == "" and .focus == "add" and (.status | test("kept, not saved"))'
 expect_page "marked" "$(row add).mark == \"Not saved\""
@@ -563,7 +621,7 @@ press Return
 to remove
 press Return
 expect_page "asked" '.sub == "remove" and .focus == "keep" and .title == "Remove this game?"'
-says note:ask "Only the entry in GameSnack is removed.*The game itself is not touched"
+says note:ask "^This removes “Still odd” and its pictures from GameSnack. The game itself stays on your computer.$"
 press Return
 expect_page "kept" '.sub == "game" and .focus == "remove"'
 filed "any(.games[]; .id == \"$other\")"
@@ -587,6 +645,8 @@ expect_page "the apps" '.sub == "apps" and .focus == "filter" and .title == "Ins
 expect_page "sorted" '[.rows[] | select(.id | startswith("app:")) | .label]
     == ["Alpha Racer", "Beta Quest", "Decoy", "Dotted Game"]'
 no_windows "the apps"
+placeholder filter "Type to search"
+expect_page "what Enter does" '.hints.text | test("Enter Go to results")'
 enter "puz"
 expect_page "by what it is" '[.rows[].id] == ["filter", "app:beta"]'
 chord ctrl a
@@ -616,6 +676,7 @@ tap rb rb rb
 expect_page "your games" '.section == "games" and .focus == "add"'
 tap a
 expect_page "the form, on what a pad can do" '.sub == "game" and .focus == "apps"'
+says note:keyboard "gamepad cannot enter text"
 tap a
 expect_page "the first app" '.sub == "apps" and .focus == "app:alpha"'
 tap a
@@ -643,10 +704,13 @@ press Down Down
 at pictures
 press Return
 expect_page "its pictures" '.sub == "pictures" and .focus == "cover"'
-says note:intro "Portal Two"
-says cover "Not set by hand"
+says note:intro "^Your own pictures for “Portal Two”. Enter the path.*With a gamepad you can only remove pictures.$"
+says cover "^None of your own.$"
+placeholder cover "Path of a picture"
 expect_page "nothing to clear" '[.rows[].id] == ["note:intro", "cover", "hero", "logo", "save", "cancel"]'
+expect_page "nothing to discard" "$(row cancel).label == \"Cancel\""
 enter "$pics/one.png"
+expect_page "something to discard" "$(row cancel).label == \"Discard changes\""
 press Return
 expect_page "saved" '.sub == "" and .focus == "pictures" and .status == "Saved"'
 called "[\"art\", \"steam:620\", \"cover\", \"$pics/one.png\"]"
@@ -654,9 +718,26 @@ filed "$(art cover) | test(\"/artwork/manual/\")"
 set_cover=$(jq -r "$(art cover)" "$games")
 shelved "any(.[]; .id == \"steam:620\" and .cover == \"$set_cover\")"
 press Return
-says cover "Set by hand"
-holds cover "$set_cover"
-expect_page "marked as set" "$(row cover).mark == \"Set\""
+says cover "^Your picture. Enter another path to replace it.$"
+placeholder cover "Your picture is set"
+expect_page "no mark" "$(row cover).mark == \"\""
+expect_page "in words" "$(row clear:cover) | .label == \"Remove your cover\" and .action == \"Remove\"
+    and .detail == \"The launcher's or a downloaded one is used again.\""
+# Saved with the fields left as they are: nothing is run.
+before=$(calls)
+press Return
+expect_page "back" '.sub == ""'
+(($(calls) == before)) || die "an untouched picture field was sent"
+filed "$(art cover) == \"$set_cover\""
+press Return
+# Nor is a field which was emptied: that removes nothing.
+fill cover "x"
+fill cover ""
+press Return
+expect_page "back" '.sub == ""'
+(($(calls) == before)) || die "an emptied picture field was sent"
+filed "$(art cover) == \"$set_cover\""
+press Return
 # Two at once, one run each.
 before=$(calls)
 fill hero "$pics/two.png"
@@ -668,18 +749,19 @@ filed "($(art hero) | length > 0) and ($(art logo) | length > 0) and $(art cover
 press Return
 to clear:cover
 press Return
-expect_page "cleared, and still here" '.sub == "pictures" and .status == "Cleared"'
+expect_page "removed, and still here" '.sub == "pictures" and .status == "Removed" and .focus == "hero"'
 called '["art", "steam:620", "cover", "--clear"]'
 filed "$(art cover) == null"
 # The launcher's own again.
 shelved "any(.[]; .id == \"steam:620\" and .cover == \"$pics/own.png\")"
 expect_page "no longer set" '[.rows[].id] | index("clear:cover") == null'
-# An emptied field clears as well.
-fill hero ""
+to clear:hero
 press Return
-expect_page "saved" '.sub == ""'
+expect_page "removed" '.status == "Removed"'
 called '["art", "steam:620", "hero", "--clear"]'
 filed "$(art hero) == null"
+press Escape
+expect_page "back" '.sub == ""'
 # And by pad.
 press Return
 at cover
@@ -687,7 +769,7 @@ tap down
 expect_page "the pad" '.hints.text | test("B Back")'
 to clear:logo
 tap a
-expect_page "cleared by the pad" '.status == "Cleared"'
+expect_page "removed by the pad" '.status == "Removed"'
 filed '.art == {}'
 # What is wrong is said there too.
 fill cover "/etc/hostname"
@@ -705,6 +787,15 @@ closed
 
 # An own game on the shelf has its form, not this.
 debug select "$(debug view | grep -m1 '^{' | jq --arg id "$mine" '.ids | index($id)')" >/dev/null
+# Its facts say who put it there.
+debug view | grep -m1 '^{' | jq -e 'any(.categories[]?; .name == "Your games")' >/dev/null ||
+    die "no category: $(debug view)"
+# Navigation mode is still on, after the page.
+wait_for "the keyboard" keyboard_there
+press i
+wait_for "the facts of an own game" own_facts
+press Escape
+expect_ui "the facts closed" '.details | not'
 open_page
 section games
 expect_page "no row for it" '[.rows[].id] | index("pictures") == null'

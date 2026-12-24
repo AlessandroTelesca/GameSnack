@@ -59,7 +59,7 @@ wait_for "the surface" surface_up
 ids "the default order" "$everything"
 expect_view "the categories" '[.categories[] | [.key, .name, .count]] == [["all", "All", 8],
     ["recent", "Recent", 5], ["source:steam", "Steam", 3], ["source:heroic", "Heroic", 1],
-    ["source:lutris", "Lutris", 1], ["source:shortcuts", "Non-Steam", 1], ["source:manual", "Manual", 1],
+    ["source:lutris", "Lutris", 1], ["source:shortcuts", "Non-Steam", 1], ["source:manual", "Your games", 1],
     ["source:other", "Other", 1]] and .category == "all" and .search == ""'
 status_is '.category == "all" and .search == "" and .games == 8' || die "status: $("$cli" status)"
 

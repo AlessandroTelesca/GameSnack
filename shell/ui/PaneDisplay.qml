@@ -38,7 +38,7 @@ Pane {
         case "backdrop": {
             const value = Math.round((1 - page.value("backdrop")) * 100) / 100;
             return {
-                kind: "slider", label: "Wallpaper through the art", value: value, from: 0, to: 1, step: 0.1,
+                kind: "slider", label: "Wallpaper through the pictures", value: value, from: 0, to: 1, step: 0.1,
                 text: Math.round(value * 100) + "%",
                 detail: "At 100% the large game picture is gone and only your wallpaper shows.",
                 enabled: prefs.writable,

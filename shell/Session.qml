@@ -67,7 +67,7 @@ Scope {
 
     readonly property int recentLimit: 20
     readonly property var sourceNames: ({ steam: "Steam", heroic: "Heroic", lutris: "Lutris",
-        shortcuts: "Non-Steam", manual: "Manual" })
+        shortcuts: "Non-Steam", manual: "Your games" })
 
     // All games by id, and all of them in the default order.
     property var byId: new Map()

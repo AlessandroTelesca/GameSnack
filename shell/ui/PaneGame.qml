@@ -15,19 +15,38 @@ Pane {
     readonly property var own: page.own
     readonly property string draftKey: gameId === "" ? "new" : gameId
     readonly property var game: own.games.find(game => game.id === gameId) ?? null
+    // What the fields start with. Those of the pictures stay empty: the file
+    // kept has a name which says nothing, and an empty field changes nothing.
     readonly property var saved: ({
-        name: game?.title ?? "", command: game ? Typed.quote(game.command) : "", cover: game?.cover ?? "",
-        hero: game?.hero ?? "", logo: game?.logo ?? ""
+        name: game?.title ?? "", command: game ? Typed.quote(game.command) : "", cover: "", hero: "", logo: ""
     })
+    readonly property var kept: ({ cover: game?.cover ?? "", hero: game?.hero ?? "", logo: game?.logo ?? "" })
     readonly property var pictureKinds: ["cover", "hero", "logo"]
+    readonly property var names: ({ cover: "Cover", hero: "Large picture", logo: "Logo" })
+    // Save leaves the form when it has worked; removing a picture does not.
+    property bool saving: false
     readonly property Pane apps: PaneApps { page: pane.page }
     readonly property Pane removal: PaneRemove { page: pane.page }
 
     key: "game"
     title: gameId === "" ? "Add a game" : "Edit game"
     start: !page.session.padActive ? "name" : gameId === "" ? "apps" : "cancel"
-    ids: (gameId === "" ? ["apps"] : []).concat(["note:keyboard", "name", "command", "note:pictures"], pictureKinds,
-        problem[""] !== undefined ? ["note:problem"] : [], ["save", "cancel"], gameId === "" ? [] : ["remove"])
+    ids: {
+        const found = gameId === "" ? ["apps"] : [];
+        // What a gamepad cannot do, in place of how to type a path: so the form
+        // of a new game stays in sight down to Save.
+        const pad = page.session.padActive;
+        if (pad) found.push("note:keyboard");
+        found.push("name", "command");
+        if (!pad) found.push("note:pictures");
+        for (const kind of pictureKinds) {
+            found.push(kind);
+            if (kept[kind] !== "") found.push("clear:" + kind);
+        }
+        if (problem[""] !== undefined) found.push("note:problem");
+        found.push("save", "cancel");
+        return gameId === "" ? found : found.concat("remove");
+    }
 
     function opened(): void {
         problem = {};
@@ -81,10 +100,9 @@ Pane {
         }
 
         for (const kind of pictureKinds) {
-            if (value(kind) === saved[kind]) continue;
             const found = Typed.picture(value(kind), home);
             if (found.error !== undefined) problems[kind] = found.error;
-            else if (found.path !== saved[kind]) options.push("--" + kind, found.path);
+            else if (found.path !== "" && found.path !== kept[kind]) options.push("--" + kind, found.path);
         }
 
         if (Object.keys(problems).length > 0) {
@@ -99,18 +117,27 @@ Pane {
         }
         const args = (adding ? ["add"] : ["edit", gameId]).concat(options,
             command === null ? [] : ["--"].concat(command));
+        saving = true;
         page.expect(own.run([args], draftKey), pane, adding ? "Added" : "Saved");
     }
 
+    function clear(kind: string): void {
+        if (own.busy) return;
+        own.keep(draftKey, kind, null);
+        problem = {};
+        saving = false;
+        page.expect(own.run([["edit", gameId, "--" + kind, ""]], ""), pane, "Removed");
+    }
+
     function done(reply: var): void {
-        page.home("game:" + reply.game.id);
+        if (saving) page.home("game:" + reply.game.id);
     }
 
     function broke(message: string): void {
         // A message which ends in the path of a picture is about that one.
         const home = Quickshell.env("HOME");
         const kind = pictureKinds.find(kind => {
-            const found = value(kind) === saved[kind] ? {} : Typed.picture(value(kind), home);
+            const found = Typed.picture(value(kind), home);
             return found.path && message.includes(page.short(found.path));
         });
         refuse({ [kind ?? ""]: message });
@@ -124,10 +151,15 @@ Pane {
         };
     }
 
+    function picture(kind: string, help: string): var {
+        return field(kind, names[kind], kept[kind] !== "" ? "Your picture is set" : "No picture", help);
+    }
+
     function row(id: string): var {
         switch (id) {
         case "apps":
-            return { kind: "button", label: "Choose an installed app", detail: "Adds it at once.", action: "",
+            return { kind: "button", label: "Choose an installed app",
+                detail: "Added right away. Or fill in the form below.", action: "",
                 enabled: !own.busy, activate: () => page.open(apps) };
         case "note:keyboard":
             return { kind: "note", text: gameId === ""
@@ -137,33 +169,38 @@ Pane {
             return field("name", "Name", "What the game is called", "");
         case "command":
             return field("command", "Command", "What starts it, such as mygame --fullscreen",
-                "Quotes keep words with spaces together. Nothing else of a shell works: no pipes, no "
-                + "$variables, no *.");
+                "Use quotes around words with spaces. Pipes, $variables and * do not work.");
         case "note:pictures":
-            return { kind: "note", text: "A picture is the path of a PNG, JPEG or WebP file, up to 30 MiB: "
-                + "paste or type it. Empty means no picture." };
+            return { kind: "note",
+                text: "Pictures (optional): the path of a PNG, JPEG or WebP file, up to 30 MiB." };
         case "cover":
-            return field("cover", "Cover", "No picture", "The tall picture on the shelf.");
+            return picture("cover", "The tall picture on the shelf.");
         case "hero":
-            return field("hero", "Large picture", "No picture", "Behind the shelf while the game is selected.");
+            return picture("hero", "Behind the shelf while the game is selected.");
         case "logo":
-            return field("logo", "Logo", "No picture", "Shown in place of the name.");
+            return picture("logo", "Shown in place of the name.");
         case "note:problem":
             return { kind: "note", warning: true, text: problem[""] ?? "" };
         case "save":
             return { kind: "button", label: own.busy ? "Saving…" : "Save", action: "", enabled: !own.busy,
                 activate: () => save() };
         case "cancel":
-            return { kind: "button", label: "Cancel", action: "", activate: () => {
-                own.discard(draftKey);
-                page.close();
-            } };
+            return { kind: "button", label: own.drafted(draftKey) ? "Discard changes" : "Cancel", action: "",
+                activate: () => {
+                    own.discard(draftKey);
+                    page.close();
+                } };
         case "remove":
             return { kind: "button", label: "Remove this game…", action: "", enabled: !own.busy,
                 activate: () => {
                     removal.gameId = gameId;
                     page.open(removal);
                 } };
+        }
+        if (id.startsWith("clear:")) {
+            const kind = id.slice(6);
+            return { kind: "button", label: "Remove your " + names[kind].toLowerCase(), action: "Remove",
+                enabled: !own.busy, activate: () => clear(kind) };
         }
         return null;
     }

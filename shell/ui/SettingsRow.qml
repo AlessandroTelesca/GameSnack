@@ -15,12 +15,19 @@ Rectangle {
     readonly property bool note: kind === "note"
     readonly property bool usable: spec.enabled ?? true
     readonly property bool focused: page.focusId === modelData
+    // It waits for something, which has to look unlike the focus.
+    readonly property bool lit: spec.lit ?? false
+    readonly property bool warning: spec.warning ?? false
+    // What the sign of a warning takes before its text.
+    readonly property int signRoom: Math.round(smallSize * 1.4)
     // What is typed is this field's.
     readonly property bool typed: kind === "field" && page.session.entry.active
         && page.session.entry.field === page.pane.key + "/" + modelData
     readonly property int textSize: page.textSize
     readonly property int smallSize: page.smallSize
-    readonly property int padding: Math.round(textSize * 0.55)
+    // A field has its box to set it apart. With less around it the form for a
+    // new game is there down to Save at 1920x1080 and 2560x1440.
+    readonly property int padding: Math.round(textSize * (kind === "field" ? 0.4 : 0.55))
     // Of the line with the label; it does not change with the focus.
     readonly property int lineHeight: Math.round(smallSize * 2.05)
 
@@ -29,7 +36,7 @@ Rectangle {
 
     height: column.height + 2 * (note ? Math.round(padding * 0.6) : padding)
     radius: Math.round(textSize * 0.6)
-    color: focused ? "#24ffffff" : plate ? "#14ffffff" : "transparent"
+    color: lit ? "#40f2b25c" : focused ? "#24ffffff" : plate ? "#14ffffff" : "transparent"
     border.width: focused ? Math.max(2, Math.round(textSize * 0.13)) : plate ? 1 : 0
     border.color: focused ? Theme.accent : Theme.edge
 
@@ -46,6 +53,8 @@ Rectangle {
             // Only a text that is meant to be on one line may be cut.
             detailCut: (detail.visible && detail.truncated) && !(spec.elide ?? false),
             value: kind === "slider" ? spec.text : "", mark: spec.mark ?? "", on: spec.on ?? null,
+            markCut: mark.visible && mark.truncated, lit: lit, fill: String(row.color),
+            sign: noteSign.visible ? rect(noteSign) : detailSign.visible ? rect(detailSign) : null,
             reset: reset.visible ? rect(reset) : null,
             chip: action.visible ? rect(action) : null,
             action: action.visible ? action.text : "",
@@ -60,7 +69,8 @@ Rectangle {
             found.field = { length: field.value.length, caret: caret.visible, text: field.value,
                 shown: letters.text, cursor: typed ? entry.cursor : 0,
                 selected: typed ? entry.selectionEnd - entry.selectionStart : 0, box: rect(field),
-                caretAt: rect(caret) };
+                caretAt: rect(caret), placeholder: hint.visible ? hint.text : "", placeholderAt: rect(hint),
+                lettersAt: rect(letters), border: field.border.width, edge: String(field.border.color) };
         }
         return found;
     }
@@ -85,15 +95,29 @@ Rectangle {
         spacing: Math.round(row.textSize * 0.25)
 
         Text {
+            id: noteText
             visible: row.note
             width: parent.width
+            leftPadding: row.warning ? row.signRoom : 0
             text: row.spec.text ?? ""
             textFormat: Text.PlainText
-            color: row.spec.warning ? Theme.accentBright : row.spec.strong ? Theme.text : Theme.textDim
-            opacity: row.spec.warning || row.spec.strong ? 1 : 0.8
+            color: row.warning ? Theme.accentBright : row.spec.strong ? Theme.text : Theme.textDim
+            opacity: row.warning || row.spec.strong ? 1 : 0.8
             font.family: Theme.font
             font.pixelSize: row.spec.strong ? row.textSize : row.smallSize
+            font.weight: row.warning ? Font.DemiBold : Font.Normal
             wrapMode: Text.Wrap
+
+            // Beside the first line, so that colour is not all that tells a
+            // warning from help.
+            Icon {
+                id: noteSign
+                visible: row.note && row.warning
+                name: "warning"
+                color: Theme.accentBright
+                size: row.smallSize
+                y: Math.round((noteText.contentHeight / Math.max(1, noteText.lineCount) - size) / 2)
+            }
         }
 
         Item {
@@ -138,16 +162,17 @@ Rectangle {
                 }
 
                 Text {
+                    id: mark
                     anchors.verticalCenter: parent.verticalCenter
                     visible: text !== ""
-                    width: Math.min(implicitWidth, Math.round(column.width * 0.4))
+                    width: Math.min(implicitWidth, Math.round(column.width * (row.lit ? 0.6 : 0.4)))
                     text: row.kind === "slider" ? row.spec.text : row.spec.mark ?? ""
                     textFormat: Text.PlainText
-                    color: row.spec.mark === "Current" ? Theme.accent : Theme.textDim
+                    color: row.lit ? Theme.accentBright : row.spec.mark === "Current" ? Theme.accent : Theme.textDim
                     opacity: row.usable ? 1 : 0.65
                     font.family: Theme.font
-                    font.pixelSize: row.smallSize
-                    font.weight: Font.Medium
+                    font.pixelSize: row.lit ? row.textSize : row.smallSize
+                    font.weight: row.lit ? Font.DemiBold : Font.Medium
                     elide: Text.ElideRight
                 }
 
@@ -252,11 +277,11 @@ Rectangle {
             id: field
             visible: row.kind === "field"
             width: parent.width
-            height: Math.round(row.textSize * 2.3)
+            height: Math.round(row.textSize * 2.15)
             radius: Math.round(row.textSize * 0.5)
             color: "#60000000"
-            border.width: 1
-            border.color: row.focused ? Theme.accent : "#60ffffff"
+            border.width: row.warning ? 2 : 1
+            border.color: row.warning ? Theme.accentBright : row.focused ? Theme.accent : "#60ffffff"
 
             readonly property var entry: row.page.session.entry
             readonly property string value: row.kind !== "field" ? ""
@@ -344,16 +369,18 @@ Rectangle {
                         visible: row.typed
                         x: field.widthTo(field.cursor)
                         anchors.verticalCenter: parent.verticalCenter
-                        width: Math.max(1, Math.round(row.textSize * 0.1))
+                        width: Math.max(2, Math.round(row.textSize * 0.1))
                         height: Math.round(row.textSize * 1.25)
                         color: Theme.accent
                     }
                 }
 
                 Text {
+                    id: hint
                     visible: field.shown === ""
                     anchors.verticalCenter: parent.verticalCenter
-                    x: Math.round(row.textSize * 0.4)
+                    // Clear of the caret, which is only there while typed into.
+                    x: row.typed ? Math.round(row.textSize * 0.4) : 0
                     width: parent.width - x
                     text: row.spec.placeholder ?? ""
                     textFormat: Text.PlainText
@@ -369,15 +396,26 @@ Rectangle {
             id: detail
             visible: !row.note && text !== ""
             width: parent.width
+            leftPadding: row.warning ? row.signRoom : 0
             text: row.spec.detail ?? ""
             textFormat: Text.PlainText
-            color: row.spec.warning ? Theme.accentBright : Theme.textDim
+            color: row.warning ? Theme.accentBright : Theme.textDim
             // Never brighter than the label above it.
-            opacity: row.spec.warning ? 1 : row.usable ? 0.75 : 0.62
+            opacity: row.warning ? 1 : row.usable ? 0.75 : 0.62
             font.family: Theme.font
             font.pixelSize: row.smallSize
+            font.weight: row.warning ? Font.DemiBold : Font.Normal
             wrapMode: (row.spec.elide ?? false) ? Text.NoWrap : Text.Wrap
             elide: (row.spec.elide ?? false) ? Text.ElideRight : Text.ElideNone
+
+            Icon {
+                id: detailSign
+                visible: detail.visible && row.warning
+                name: "warning"
+                color: Theme.accentBright
+                size: row.smallSize
+                y: Math.round((detail.contentHeight / Math.max(1, detail.lineCount) - size) / 2)
+            }
         }
     }
 }

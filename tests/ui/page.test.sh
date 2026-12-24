@@ -48,8 +48,11 @@ for name in "$long" One Two Three; do
     printf "%s\n" "[Desktop Entry]" Type=Application "Name=$name" Exec=true \
         >"$work/share/applications/${name%% *}.desktop"
 done
+mkfifo "$work/pad.fifo"
+exec 8<>"$work/pad.fifo"
 export GAMESNACK_PAD=$work/pad
-printf "%s\n" "#!/usr/bin/env bash" "echo connected 1" "echo ready" "exec sleep 600" >"$GAMESNACK_PAD"
+printf "%s\n" "#!/usr/bin/env bash" "exec 3<>\"$work/pad.fifo\"" "echo connected 1" "echo ready" \
+    'while IFS= read -r -u 3 line; do printf "%s\n" "$line"; done' >"$GAMESNACK_PAD"
 chmod +x "$GAMESNACK_PAD"
 
 read -r out_width out_height < <(niri msg --json outputs | jq -r '.winit.logical | "\(.width) \(.height)"')
@@ -100,7 +103,10 @@ fits() {
           and ([.tabs[].rect | .y + .h <= \$p.view.y] | all)
           and ([.rows[] | .rect.x >= \$p.view.x - 0.5 and .rect.x + .rect.w <= \$p.view.x + \$p.view.w + 0.5] | all)
           and ([.rows[].rect] | . as \$r | [range(1; length) | \$r[.].y >= \$r[. - 1].y + \$r[. - 1].h - 0.5] | all)
-          and ([.rows[] | . as \$row | (.chip, .reset, .track) | select(. != null) | inside(\$row.rect)] | all)
+          and ([.rows[] | . as \$row | (.chip, .reset, .track, .sign) | select(. != null) | inside(\$row.rect)] | all)
+          and ([.rows[] | .markCut | not] | all)
+          and ((.fade == null) == (.more == null))
+          and (.more == null or (.more | inside(\$p.fade)))
           and ([.rows[] | select(.reset != null and .chip != null) | .reset.x + .reset.w <= .chip.x] | all)
           and ([.rows[] | . as \$row | .field.box? | select(. != null) | inside(\$row.rect)] | all)
           and ([.rows[] | select(.focused) | .rect.y >= \$p.view.y - 1
@@ -384,6 +390,52 @@ for shape in "whole $out_width $out_height" "portrait $((out_height * 9 / 16)) $
         everything "$mode, covers $size"
     done
 done
+
+# At the sizes of a desk the whole of "Add a game" is there down to Save, clear
+# of the fade: nothing has to be found by scrolling. An output which is smaller
+# is scaled to have that many logical pixels.
+mode_width=$out_width mode_height=$out_height
+# desk WIDTH HEIGHT
+desk() {
+    local scale
+    window "$out_width" "$out_height"
+    scale=$(jq -n "[1, ($mode_width / $1 * 20 | floor) / 20, ($mode_height / $2 * 20 | floor) / 20] | min")
+    niri msg output winit scale "$scale" >/dev/null
+    read -r out_width out_height < <(niri msg --json outputs | jq -r '.winit.logical | "\(.width) \(.height)"')
+    ((out_width >= $1 && out_height >= $2)) || die "no room for $1 x $2: $out_width x $out_height"
+    window "$1" "$2"
+}
+# save_in_sight WHAT
+save_in_sight() {
+    fits "$1"
+    expect_page "$1: Save in sight" '(.rows | map(select(.id == "save")) | .[0].rect) as $r
+        | .contentY == 0 and $r.y >= .view.y
+          and $r.y + $r.h <= (if .fade == null then .view.y + .view.h else .fade.y end)'
+    printf '%s: Save ends %s above the end of the view\n' "$1" "$(page | jq \
+        '.view.y + .view.h - (.rows[] | select(.id == "save") | .rect.y + .rect.h) | floor')"
+}
+configure ""
+for size in "1920 1080" "2560 1440"; do
+    read -r w h <<<"$size"
+    desk "$w" "$h"
+    opened
+    section games
+    to add
+    press Return
+    expect_page "a form" '.sub == "game" and .focus == "name"'
+    save_in_sight "$w x $h, add a game"
+    press Escape
+    expect_page "back" '.sub == "" and .focus == "add"'
+    # Opened by the pad, with what a gamepad cannot do said.
+    printf '%s\n' "press a" "release a" >&8
+    expect_page "a form by the pad" '.sub == "game" and .focus == "apps"
+        and ([.rows[].id] | index("note:keyboard") != null)'
+    save_in_sight "$w x $h, add a game by the pad"
+    press Escape Escape
+    closed
+done
+niri msg output winit scale 1 >/dev/null
+read -r out_width out_height < <(niri msg --json outputs | jq -r '.winit.logical | "\(.width) \(.height)"')
 
 # With no art behind: the page is the same.
 window "$out_width" "$out_height"

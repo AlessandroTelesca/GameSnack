@@ -323,8 +323,12 @@ the page.
 Sections: **Display** (monitor, cover size, how much of the wallpaper shows,
 animations), **Behavior** (`autoNavigation`), **Launchers** (on or off, with
 the number of games shown and hidden), [**Your games**](#your-games), **Hidden
-games** (`Show again`), **Online art** (on or off, and the key for SteamGridDB),
-[**Controller**](#controller) (what the gamepad's buttons do).
+games** (`Show again`), **Online pictures** (on or off, and the key for
+SteamGridDB), [**Controller**](#controller) (what the gamepad's buttons do).
+
+The user reads "pictures" everywhere; the code and the files say art as well.
+The category of the own games is `manual` inside and `Your games` on screen; the
+facts of such a game say `Added by you`.
 
 | Key | Pad | On the page |
 |---|---|---|
@@ -338,6 +342,8 @@ games** (`Show again`), **Online art** (on or off, and the key for SteamGridDB),
 | Ctrl+, | Start | close the page |
 
 Y does nothing. Buttons follow the map in `settings.json`; the hints name them.
+With the focus on the tabs, Left and Right are hinted as `Section`, and LB, RB
+are not hinted a second time.
 By pointer: click the tabs and rows, click or drag a slider, turn the wheel over
 the tabs (sections) or the list (scrolls). The pointer takes the focus only once
 it moves.
@@ -345,7 +351,12 @@ it moves.
 A row which is a button as a whole has a plate and a border also without the
 focus. With the focus on the tabs the current one is filled, instead of the ring
 which a row gets. While more of a list follows below, the end of the view fades
-out; that is a still gradient and costs no frames.
+out and a chevron in it points down; both are still and cost no frames.
+
+Nothing is told by colour alone. A row which waits for something has a tint of
+the accent and its mark larger and heavier, unlike the focus. A warning (in a
+note or below a row) has a sign before it and is heavier, and a field which it is
+about has a thicker border, also without the focus.
 
 Changes go through `Settings.change()` at once and are in effect when written;
 the line at the foot says `Saved` or why not. With a file which cannot be
@@ -403,7 +414,10 @@ words and the form keeps what was typed; after a change the library is scanned.
 **The form** (new or `Edit`) has Name, Command, Cover, Large picture and Logo.
 Name and command are required. Save sends only what was changed, so a command
 which was not touched stays exactly as it is, and with nothing changed nothing
-is run.
+is run. For a new game Save is in sight without scrolling at 1920x1080 and
+2560x1440 (`tests/ui/page.test.sh`); that is why the form's texts are short and
+field rows have less around them. While a pad is the last input, the line about
+what a gamepad cannot do takes the place of the one about pictures' paths.
 
 - **Command:** one line, split by `ui/Typed.js`. Spaces, tabs and line breaks
   part the arguments. `'…'` keeps everything in it; `"…"` too, but for `\"` and
@@ -413,8 +427,12 @@ is run.
   saved command is shown quoted so that it splits back into the same arguments.
 - **Pictures:** the path of a PNG, JPEG or WebP file of up to 30 MiB, `~/…`, or
   a `file://` address (percent-decoded, the first line of what is pasted). A
-  relative path is refused. An empty field removes the picture. `manual.sh`
-  keeps a copy; the file named is only read.
+  relative path is refused. `manual.sh` keeps a copy; the file named is only
+  read. The copy's name is a hash, which says nothing, so a picture field never
+  shows it: it is empty, with the placeholder `Your picture is set`, and an
+  empty field (untouched, or emptied again) is not sent. A picture which is set
+  has a row below its field, `Remove your cover` (large picture, logo), which
+  removes it at once (`edit ID --cover ""`) and leaves the form as it was.
 
 **Choose an installed app** (top of the form for a new game) lists the desktop
 entries which menus show, as Quickshell reads them, by name, with a field which
@@ -423,8 +441,9 @@ filters by name and generic name. Choosing one adds it at once
 
 **Left unsaved:** what was typed into a form is kept in memory however the form
 is left (Escape, B, `×`, Start, another section by the pointer, `nav off`, a
-window), until `Save` or `Cancel`, or until GameSnack ends. The row in the list
-says `Not saved`.
+window), until `Save` or `Cancel`, which is called `Discard changes` while there
+is something to discard, or until GameSnack ends. The row in the list says
+`Not saved`.
 
 **Remove** (when editing) asks once, with `Keep it` in focus. Only the entry in
 GameSnack goes, not the game.
@@ -432,21 +451,24 @@ GameSnack goes, not the game.
 **Pictures of other games:** `Pictures for <title>` is there for the game which
 was selected on the shelf when the page was opened, if it is not one of the
 user's own. A picture set there takes the place of the launcher's own or a
-downloaded one (`manual.sh art`); `Clear`, or an emptied field and `Save`,
-brings that back. Until the scan after a change is over, the shelf may still
-name a picture which is gone, and falls back as for a missing one.
+downloaded one (`manual.sh art`); the fields and the `Remove your …` rows are
+as in the form above, and removing (`art ID cover --clear`) brings that back.
+Until the scan after a change is over, the shelf may still name a picture which
+is gone, and falls back as for a missing one.
 
 ### Controller
 
 One row per action (`Play / choose`, `Back`, `Details`, `Favorite`, `Previous
 category`, `Next category`, `Settings`, `Navigation mode`) with the button or
-buttons which do it, `None` if none does, and `Put all buttons back`. The d-pad
-and left stick are fixed.
+buttons which do it, `None` if none does, and `Reset all buttons`. The d-pad and
+left stick are fixed. `Navigation mode` says what it is for: its button, as that
+of `Settings`, brings the controls up on an empty desktop.
 
 **Changing:** choose an action's row (`Change`), then press the button which is
 to do it. If another action loses that button, it gets the one which the chosen
 action had, so two change places; both go to `settings.json` as one patch, and
-the row says what happened. A change which would leave `accept`, `back` or
+the row says what happened (`Details is now on Y. Favorite moved to X.`) until
+the section is left. A change which would leave `accept`, `back` or
 `settings` without a button is refused. `Reset` on a row puts the action back on
 its default button in the same way.
 
@@ -482,7 +504,8 @@ scrolling and hints follow from the kind.
   and Enter calls `activate()`. A field which must be masked is begun by its
   pane instead, as `PaneKey.qml` does with `session.beginEntry(…, true)`.
 - **A wait:** set `waiting` while the pane waits for something; `cancel()` has
-  to end it. Escape, moving on and closing the page call it.
+  to end it. Escape, moving on and closing the page call it. Mark the row which
+  waits with `lit`.
 - **A change of the own games:** `page.expect(page.own.run(steps, form), pane,
   word)`; then the pane's `done(reply)` or `broke(message)` is called.
 

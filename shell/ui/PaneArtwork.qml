@@ -4,7 +4,7 @@ Pane {
     id: pane
 
     key: "artwork"
-    title: "Online art"
+    title: "Online pictures"
     ids: ["onlineArtwork", "key"].concat(page.prefs.hasArtworkKey ? ["remove"] : [], ["note:privacy"])
 
     readonly property Pane entry: PaneKey { page: pane.page }
@@ -16,7 +16,7 @@ Pane {
         case "onlineArtwork": {
             const on = page.value("onlineArtwork");
             return {
-                kind: "switch", label: "Download missing art", on: on, enabled: prefs.writable,
+                kind: "switch", label: "Download missing pictures", on: on, enabled: prefs.writable,
                 detail: hasKey ? "From SteamGridDB."
                     : "From SteamGridDB. Does nothing until you add an API key below.",
                 set: next => page.put("onlineArtwork", next),
@@ -39,7 +39,7 @@ Pane {
         case "note:privacy":
             return { kind: "note", text: (hasKey ? "" : "Nothing is sent without a key. ")
                 + "While downloading is on, SteamGridDB receives your key and the Steam app ID or title of "
-                + "each game that lacks art. Hidden games are left out. Like any website, it sees your IP "
+                + "each game that lacks pictures. Hidden games are left out. Like any website, it sees your IP "
                 + "address." };
         }
         return null;

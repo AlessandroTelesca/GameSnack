@@ -32,6 +32,11 @@ Pane {
     property bool bad
 
     waiting: action !== ""
+
+    // What was said is over once the section is left.
+    readonly property bool inSight: page.pane === pane
+    onInSightChanged: if (!inSight) told = ""
+
     ids: ["note:intro"].concat(actions.map(action => "action:" + action), ["all"])
 
     function holders(action: string): var {
@@ -59,7 +64,7 @@ Pane {
             return;
         }
         action = next;
-        tell(next, "Press the button now. The d-pad cannot be used. Esc cancels, and so does waiting "
+        tell(next, "Press a button on the gamepad (not the d-pad). To cancel, press Esc or wait "
             + Math.round(limit / 1000) + " s.", false);
         controller.capturing = true;
         timeout.restart();
@@ -94,10 +99,6 @@ Pane {
         tell(about, text, false);
     }
 
-    function does(action: string): string {
-        return action === "" ? "does nothing" : "does “" + names[action] + "”";
-    }
-
     // The pressed button gets the action, and what it did goes to the button
     // which gives it up.
     function give(target: string, name: string): void {
@@ -109,9 +110,20 @@ Pane {
         const before = buttons[name];
         const patch = { [name]: target };
         if (given !== undefined) patch[given] = before;
-        change(target, patch, "Now " + buttonNames[name] + ". "
-            + (given !== undefined ? buttonNames[given] + " now " + does(before) + "."
-                : before !== "" ? buttonNames[name] + " no longer " + does(before) + "." : ""));
+        change(target, patch, said(target, name, given, before));
+    }
+
+    // What has happened once "target" is on the button "name", which did
+    // "before", and "given" has taken that over.
+    function said(target: string, name: string, given: var, before: string): string {
+        const text = names[target] + " is now on " + buttonNames[name] + ".";
+        if (given !== undefined)
+            return text + " " + (before === "" ? buttonNames[given] + " now does nothing."
+                : names[before] + " moved to " + buttonNames[given] + ".");
+        if (before === "" || before === target) return text;
+        const rest = holders(before).filter(other => other !== name)[0];
+        return text + " " + names[before]
+            + (rest === undefined ? " has no button now." : " stays on " + buttonNames[rest] + ".");
     }
 
     // Back to the default button of the action, swapping in the same way.
@@ -126,8 +138,7 @@ Pane {
             if (swaps) given = other;
             patch[other] = swaps ? before : "";
         });
-        change(target, patch, "Back on " + buttonNames[name] + "."
-            + (given !== undefined ? " " + buttonNames[given] + " now " + does(before) + "." : ""));
+        change(target, patch, said(target, name, given, before));
     }
 
     function captured(name: string): void {
@@ -181,16 +192,16 @@ Pane {
     function row(id: string): var {
         const writable = page.prefs.writable;
         if (id === "note:intro")
-            return { kind: "note", text: "Choose an action, then press the button which is to do it. The d-pad "
-                + "and left stick always move: they cannot be changed." };
+            return { kind: "note", text: "Choose an action, then press the button you want for it. The d-pad "
+                + "and left stick always move and cannot be changed." };
         if (id === "all") {
             const any = actions.some(action => changed(action))
                 || Object.keys(buttonNames).some(name => buttons[name] !== page.prefs.buttonDefaults[name]);
-            return { kind: "button", label: "Put all buttons back", action: "Reset", enabled: writable && any,
+            return { kind: "button", label: "Reset all buttons", action: "Reset", enabled: writable && any,
                 detail: told === "all" ? message : "",
                 activate: () => {
                     page.restore("buttons");
-                    tell("all", "All buttons are as they were at first.", false);
+                    tell("all", "All buttons are back to their defaults.", false);
                 } };
         }
         const target = id.slice(7);
@@ -200,7 +211,9 @@ Pane {
         return {
             kind: "button", label: names[target], mark: mine ? "Press a button…" : found || "None", lit: mine,
             action: mine ? "Cancel" : "Change", enabled: writable,
-            detail: told === target ? message : "", warning: told === target && bad,
+            detail: told === target ? message
+                : target === "nav" ? "Turns on GameSnack's keyboard and pad control." : "",
+            warning: told === target && bad,
             activate: () => {
                 if (mine) cancel();
                 else capture(target);

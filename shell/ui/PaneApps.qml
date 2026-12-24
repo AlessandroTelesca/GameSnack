@@ -53,7 +53,7 @@ Pane {
 
     function row(id: string): var {
         if (id === "filter")
-            return { kind: "field", value: filter, placeholder: "Type a name to find it", verb: "Next",
+            return { kind: "field", value: filter, placeholder: "Type to search", verb: "Go to results",
                 store: text => filter = text,
                 activate: () => {
                     if (shown.length > 0) page.select("app:" + shown[0].id, true);

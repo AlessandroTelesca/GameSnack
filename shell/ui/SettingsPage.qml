@@ -68,8 +68,8 @@ Item {
 
     readonly property var names: ({
         output: "Monitor", autoNavigation: "Controls work on an empty desktop",
-        onlineArtwork: "Download missing art", steamGridDbKey: "API key", cardSize: "Cover size",
-        backdrop: "Wallpaper through the art", animations: "Animations",
+        onlineArtwork: "Download missing pictures", steamGridDbKey: "API key", cardSize: "Cover size",
+        backdrop: "Wallpaper through the pictures", animations: "Animations",
         sources: "Launchers", buttons: "Controller"
     })
     readonly property string banner: {
@@ -91,7 +91,8 @@ Item {
         const verb = spec === null ? "" : spec.kind === "switch" ? "Toggle" : spec.kind === "field"
             ? spec.verb ?? "Save" : spec.kind === "button" ? (spec.action || "Choose") : "";
         // A switch says it all with "Toggle".
-        const changes = focusId === "@tabs" || (usable && spec.kind === "slider");
+        const onTabs = focusId === "@tabs";
+        const changes = onTabs || (usable && spec.kind === "slider");
         const leave = tabbed ? "Close" : trial.active ? "Go back" : "Back";
         const resets = usable && spec.reset !== undefined;
         // Every button of a pad is taken as the answer then.
@@ -102,18 +103,18 @@ Item {
                 const name = Pads.button(prefs.buttons, action);
                 if (name !== "") found.push(hint(name, label, rank));
             };
-            if (changes) found.push(hint("←→", "Change", 7));
+            if (changes) found.push(hint("←→", onTabs ? "Section" : "Change", 7));
             if (usable && verb !== "" && spec.kind !== "field") add("accept", verb, 8);
             if (resets) add("details", "Reset", 5);
             const sectionKeys = [Pads.button(prefs.buttons, "previousCategory"),
                 Pads.button(prefs.buttons, "nextCategory")].filter(name => name !== "").join("/");
-            if (tabbed && sectionKeys !== "") found.push(hint(sectionKeys, "Section", 6));
+            if (tabbed && !onTabs && sectionKeys !== "") found.push(hint(sectionKeys, "Section", 6));
             add("back", leave, 10);
             // Start closes as well; on a sub-page it is the only way to do so at once.
             if (!tabbed && !trial.active) add("settings", "Close", 4);
         } else {
             found.push(hint("↑↓", "Move", 6));
-            if (changes) found.push(hint("←→", "Change", 7));
+            if (changes) found.push(hint("←→", onTabs ? "Section" : "Change", 7));
             if (usable && verb !== "") found.push(hint("Enter", verb, 8));
             if (resets) found.push(hint("Del", "Reset", 5));
             found.push(hint("Esc", leave, 10));
@@ -401,6 +402,7 @@ Item {
             title: title.text, focus: focusId, rect: rect(box), close: rect(cross), sign: cross.sign,
             back: back.visible ? rect(back) : null, tabs: strip, rows: shown, view: rect(view),
             contentY: view.contentY, contentHeight: list.height, fade: fade.visible ? rect(fade) : null,
+            more: more.visible ? rect(more) : null,
             banner: notice.visible ? { text: notice.text, rect: rect(notice), cut: notice.truncated } : null,
             status: status, failed: failed, waiting: pane.waiting,
             hints: { rect: rect(hints), text: hints.text },
@@ -704,6 +706,15 @@ Item {
                         position: 1
                         color: sheet.paper
                     }
+                }
+
+                Icon {
+                    id: more
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.bottom
+                    name: "chevron"
+                    color: Theme.textDim
+                    size: Math.round(sheet.textSize * 0.9)
                 }
             }
 

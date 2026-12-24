@@ -568,7 +568,9 @@ Item {
         // The settings page lies over it.
         visible: shelf.session.detailsOpen && shelf.selectedGame !== null && !shelf.session.settingsOpen
         game: shelf.selectedGame
-        source: shelf.selectedGame ? shelf.session.sourceName(shelf.selectedGame.source) : ""
+        // "Source: Your games" would not say who put it there.
+        source: !shelf.selectedGame ? "" : shelf.selectedGame.source === "manual" ? "Added by you"
+            : shelf.session.sourceName(shelf.selectedGame.source)
         textSize: shelf.detailsText
         closeSize: shelf.closeSize
         activateOnPress: shelf.session.navActive

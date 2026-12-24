@@ -40,9 +40,8 @@ Pane {
     function row(id: string): var {
         switch (id) {
         case "note:ask":
-            return { kind: "note", strong: true, text: "Only the entry in GameSnack is removed"
-                + (game ? " (“" + game.title + "”)" : "") + ", with its pictures there. The game itself is not "
-                + "touched." };
+            return { kind: "note", strong: true, text: "This removes " + (game ? "“" + game.title + "”" : "it")
+                + " and its pictures from GameSnack. The game itself stays on your computer." };
         case "note:problem":
             return { kind: "note", warning: true, text: problem };
         case "keep":

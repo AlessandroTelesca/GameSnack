@@ -10,9 +10,10 @@ import QtQuick
 //   {kind: "field", label, detail, value, placeholder, store(text), activate()}
 //   {kind: "note", text}  never focused; its id starts with "note:"
 // "enabled: false" greys it out, and "reset()", if there, puts its setting back
-// to the default. "warning" draws the detail or note in the warning colour,
-// "strong" a note like a label, "name" says that the label is a name which may
-// be cut, "elide" the same of the detail.
+// to the default. "warning" draws the detail or note as a warning, with a sign
+// before it and a field's border to match, "lit" a row which waits for
+// something, "strong" a note like a label, "name" says that the label is a name
+// which may be cut, "elide" the same of the detail.
 //
 // A field with "store" is typed into while it has the focus, starting with
 // "value"; "store" gets the text at every change, and Enter calls "activate",

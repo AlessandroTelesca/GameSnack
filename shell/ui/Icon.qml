@@ -5,7 +5,8 @@ import QtQuick.Shapes
 Item {
     id: icon
 
-    // "star", "star-outline", "search", "close" or "gear".
+    // "star", "star-outline", "search", "close", "gear", "chevron" (down) or
+    // "warning".
     property string name
     readonly property bool outlined: name === "star-outline"
     property color color: Theme.text
@@ -106,6 +107,47 @@ Item {
                 radiusY: icon.size * 0.15
                 startAngle: 0
                 sweepAngle: 360
+            }
+        }
+    }
+
+    Shape {
+        anchors.fill: parent
+        visible: icon.name === "chevron"
+        preferredRendererType: Shape.CurveRenderer
+
+        ShapePath {
+            strokeColor: icon.color
+            strokeWidth: Math.max(1.5, icon.size * 0.13)
+            fillColor: "transparent"
+            capStyle: ShapePath.RoundCap
+            joinStyle: ShapePath.RoundJoin
+            startX: icon.size * 0.12
+            startY: icon.size * 0.32
+            PathLine { x: icon.size * 0.5; y: icon.size * 0.68 }
+            PathLine { x: icon.size * 0.88; y: icon.size * 0.32 }
+        }
+    }
+
+    // A triangle with an exclamation mark cut out of it.
+    Shape {
+        anchors.fill: parent
+        visible: icon.name === "warning"
+        preferredRendererType: Shape.CurveRenderer
+
+        ShapePath {
+            strokeWidth: -1
+            fillColor: icon.color
+            fillRule: ShapePath.OddEvenFill
+
+            PathMultiline {
+                paths: {
+                    const at = (x, y) => Qt.point(icon.size * x, icon.size * y);
+                    const box = (top, bottom) => [at(0.43, top), at(0.57, top), at(0.57, bottom), at(0.43, bottom),
+                                                  at(0.43, top)];
+                    return [[at(0.5, 0.03), at(1, 0.93), at(0, 0.93), at(0.5, 0.03)], box(0.33, 0.64),
+                            box(0.71, 0.83)];
+                }
             }
         }
     }
