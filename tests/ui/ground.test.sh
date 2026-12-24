@@ -2,8 +2,9 @@
 # How much of the wallpaper is left, on screenshots: with "backdrop" at 1 no
 # pixel of the surface depends on it, in every state and also in the middle of a
 # crossfade; at the default the art fades into the bare wallpaper; half way the
-# ground takes half of it; at 0 it is bare. Nothing is drawn at rest, and the
-# text stays readable over bright art. Exit code 77: skipped.
+# ground takes half of it; at 0 it is bare. Nothing is drawn at rest, the text
+# stays readable over bright art, and the sharp picture stays through steps,
+# slow and fast, and changes of the output. Exit code 77: skipped.
 set -euo pipefail
 
 self=$(readlink -f -- "${BASH_SOURCE[0]}")
@@ -449,6 +450,86 @@ for backdrop in 0.25 0.5 0.75 1; do
     settled
     readable "bright art on white, backdrop $backdrop"
 done
+
+# ------------------------------------------------------------------ the sharp picture stays
+
+stop
+# Eight games with art of wide stripes, which neither the blurred ground nor the
+# wallpaper can show.
+n=0
+for colour in "#ffffff" "#ffff00" "#00ffff" "#00ff00" "#ff80ff" "#ffa040" "#80c0ff" "#c0ff80"; do
+    magick -size 80x620 xc:black -fill "$colour" -draw "rectangle 0,0 39,619" -write mpr:stripes +delete \
+        -size 1920x620 tile:mpr:stripes -quality 95 "$art/stripes-$n.jpg"
+    n=$((n + 1))
+done
+jq -c --arg art "$art" '.[0] as $game | [range(8) | . as $n | $game + {id: "sample:\($n)", title: "Stripes \($n)",
+    lastPlayed: (1700000000 - $n * 90000), cover: "", hero: "\($art)/stripes-\($n).jpg", logo: ""}]' \
+    "$work/library.json" >"$library"
+
+# sharp DESCRIPTION: at rest, the stripes are there where the art is opaque.
+sharp() {
+    local wide high spread
+    settled
+    read -r wide high < <(magick "$work/after.png" -format '%w %h\n' info:)
+    spread=$(magick "$work/after.png" -crop "$((wide / 5))x$((high / 8))+$((wide * 3 / 4))+$((high / 12))" +repage \
+        -colorspace gray -format '%[fx:round(1000*standard_deviation)]' info:)
+    ((spread >= 100)) || die "$1: the sharp picture is missing (spread $spread)"
+}
+
+# to GAME...: selects them one after another at once, and waits for the last.
+to() {
+    local game
+    for game; do debug select "$game" >/dev/null; done
+    expect_shown "game ${!#}" ".shown == \"sample:${!#}\" and .art == \"hero\""
+}
+
+run
+magenta
+for backdrop in 1 0.5; do
+    for animations in true false; do
+        set_to "{\"backdrop\": $backdrop, \"animations\": $animations}" \
+            ".backdrop == $backdrop and .animations == $animations"
+        # One at a time, forwards and back, then several within one fade.
+        for games in 0 1 2 3 4 5 6 7 5 3 1 "2 3 4" "5 6" "4 3 2 1 0"; do
+            # shellcheck disable=SC2086  # several games
+            to $games
+            sharp "backdrop $backdrop, animations $animations, after $games"
+        done
+        printf 'sharp through the steps: backdrop %s, animations %s\n' "$backdrop" "$animations"
+    done
+done
+# Without the art, as at 0, and with it again.
+for backdrop in 1 0.5; do
+    set_to "{\"backdrop\": $backdrop, \"animations\": true}" ".backdrop == $backdrop and .animations"
+    for game in 1 2 3; do
+        set_to '{"backdrop": 0}' '.backdrop == 0'
+        expect_shown "no art" '.art == ""'
+        set_to "{\"backdrop\": $backdrop}" ".backdrop == $backdrop"
+        to "$game"
+        sharp "backdrop $backdrop again after 0, game $game"
+    done
+done
+# Another scale, and a narrower window. The pictures cover the output, which
+# is smaller in logical pixels when scaled.
+set_to '{"backdrop": 1}' '.backdrop == 1'
+for scale in 1.5 1; do
+    niri msg output winit scale "$scale" >/dev/null
+    read -r width height < <(niri msg --json outputs | jq -r '.winit.logical | "\(.width) \(.height)"')
+    height=$((height - top))
+    expect_shown "scale $scale" ".window == {w: $width, h: $height}"
+    for game in 1 2 3; do
+        to "$game"
+        sharp "scale $scale, game $game"
+    done
+done
+width=$((out_width - out_width / 6))
+qs ipc --path "$work/wall" call wall reserve $((out_width / 6)) >/dev/null 2>&1
+expect_shown "narrower" ".window == {w: $width, h: $height}"
+for game in 4 5 6; do
+    to "$game"
+    sharp "a narrower window, game $game"
+done
+qs ipc --path "$work/wall" call wall reserve 0 >/dev/null 2>&1
 
 stop
 log_clean
