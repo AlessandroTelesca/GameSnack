@@ -1,0 +1,140 @@
+# Using GameSnack
+
+[Back to the front page](../README.md)
+
+Click a cover or the play button, or press Enter in navigation mode. Games are
+started by niri, so they keep running when GameSnack is restarted. A second
+click within 15 s does not start the same game again, as long as no new window
+has opened since.
+
+The categories above the covers are All, Favorites, Recent (the 20 played last)
+and one for each source; your own games are under "Your games". Search shows the
+games, of any category, whose title has all the words you type; case, accents
+and apostrophes do not count. The details of a game show its source, when it was
+last played, the playtime and how often GameSnack started it, with buttons for
+favorite and hide.
+
+## Mouse
+
+Hovering a cover or turning the wheel over the row browses. Click a
+category, or turn the wheel over the categories. The magnifier opens the search,
+"i" opens the details, the gear opens the [settings](settings.md), and after hiding
+a game a message offers Undo. Clicks beside the covers and controls go through to
+the desktop.
+
+## Putting it away
+
+The arrow beside the gear slides GameSnack out to the right and leaves your
+wallpaper with a thin grey bar at the right edge of the screen. Click the bar to
+bring it back. While it is away, clicks and keys go to the desktop and the
+gamepad is ignored, and it stays away after a restart or a new login.
+
+`gamesnack hide`, `show` and `toggle` do the same, for a key in niri's config:
+
+```kdl
+binds {
+    Mod+Shift+G { spawn "gamesnack" "toggle"; }
+}
+```
+
+`gamesnack nav on` and `gamesnack settings` bring it back first. A game which is
+starting goes on starting.
+
+## Navigation mode
+
+Navigation mode gives GameSnack the keyboard. `gamesnack nav` switches it,
+and if the focus is on another monitor, moves it to GameSnack's first (the
+pointer goes along).
+
+| Key | Does |
+|---|---|
+| Left, Right | previous, next game; in the search field: move the cursor |
+| Up, Down | previous, next category; in the search field: choose among the results |
+| Home, End | first, last game; in the search field: start, end of the text |
+| Page Up, Page Down | a row back, on |
+| Enter | play; in the search field: close it and keep the results |
+| Escape | close the search field, the details or the results, one at a time; then leave navigation mode |
+| `F` | favorite on, off |
+| `I` | open, close the details |
+| `H` | hide the game, only while the details are open |
+| `U`, Ctrl+Z | bring back the game hidden last, for 20 s |
+| `/` | search |
+| `S`, Ctrl+, | open the [settings](settings.md); in the search field only Ctrl+, |
+| Shift+Left, Right | in Favorites: move the game |
+
+In the search field, letters and `/` are typed as text, and Ctrl+Z undoes
+typing. Leaving navigation mode clears the search.
+
+Hidden games are listed under "Hidden games" in the [settings](settings.md), where
+they can be shown again.
+
+Navigation mode also turns on by itself (setting `autoNavigation`, on by
+default) when GameSnack's monitor is the focused one and shows no window. It
+never pulls the focus over from another monitor. It ends when a window opens or
+you go elsewhere. After `nav off` or Escape it stays off until you have left that
+empty desktop, or ask for it again.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `gamesnack run` | runs GameSnack in the foreground; one per Wayland session |
+| `gamesnack nav [on\|off\|toggle]` | switches navigation mode (default: toggle) |
+| `gamesnack hide`, `show`, `toggle` | [puts GameSnack away](#putting-it-away), brings it back, or one or the other |
+| `gamesnack settings` | opens the [settings page](settings.md) |
+| `gamesnack status` | prints the state of the running GameSnack as JSON, with its `category`, `search` and `hidden` |
+| `gamesnack refresh` | scans the library now |
+| `gamesnack add`, `edit`, `remove` | [your own games](library.md#your-own-games) |
+| `gamesnack art` | sets or clears a picture of any game |
+| `gamesnack list` | lists added games and pictures set by hand |
+| `gamesnack help`, `version` | |
+
+`nav`, `settings`, `status`, `hide`, `show` and `toggle` reach the GameSnack
+started from the same checkout in the current Wayland session; without one they
+say so and exit with status 1.
+
+## Controller
+
+With `build/gamesnack-pad` built (needs SDL3), a gamepad drives GameSnack in
+navigation mode, while the desktop has the focus.
+
+| Button | Does |
+|---|---|
+| D-pad, left stick: left, right | previous, next game |
+| D-pad, left stick: up, down | previous, next category |
+| LB, RB | previous, next category |
+| A | play |
+| B | close what is open, like Escape |
+| X | open, close the details |
+| Y | favorite on, off |
+| Start | open, close the [settings](settings.md) |
+| Guide | turn navigation mode on |
+
+While the search field is open, the directions choose among the results, and X,
+Y, LB and RB do nothing. The pad cannot open the search or hide a game. If
+navigation mode turned on by itself, B with nothing open does nothing.
+
+Guide or Start brings navigation mode back after Escape or `nav off`, also from
+another monitor which shows no window; the focus then moves to GameSnack. Start
+opens the settings as well. While a game or any window has the focus, or the
+screen is locked, GameSnack ignores the pad.
+
+On the settings page the d-pad and left stick move and change values, A chooses,
+B goes back, X resets the focused setting and LB, RB change the section.
+
+These are the defaults. In the settings, under Controller, choose what you want
+to change, such as Favorite, then press the button that should do it. If that
+button already did something else, the two swap. The d-pad and left stick can't
+be changed. "Reset all buttons" restores the defaults.
+
+- A, B, X and Y are the buttons with these labels. On a pad with other labels
+  (PlayStation) they are the bottom, right, left and top one.
+- Steering wheels, flight sticks and the like are not used.
+- GameSnack only reads the pad, so Steam and others may react to the same
+  buttons.
+- A game on another monitor which reads the pad without having the focus reacts
+  together with GameSnack, if GameSnack's empty desktop is the focused one.
+- Using the pad does not count as activity for niri: the screen may blank or
+  lock while you browse.
+- So far this has been tested with simulated input only, not with a real
+  gamepad.
