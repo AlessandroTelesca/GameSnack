@@ -221,7 +221,8 @@ pixel() {
 }
 
 art_point() {
-    pixel $((width * 75 / 100)) $((height * 22 / 100))
+    # The right edge: the shade has faded out there at the latest.
+    pixel $((width - 4)) $((height * 22 / 100))
 }
 
 # contrast_of X Y W H GY: of light text in that box, its brightest pixels,
