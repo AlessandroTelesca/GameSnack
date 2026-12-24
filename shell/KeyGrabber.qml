@@ -40,15 +40,20 @@ PanelWindow {
     // Gives the keys to a text field of the settings page, the search field or
     // the commands.
     function aim(): void {
-        if (session.entry.active) {
-            typing.text = session.entry.text;
-            typing.cursorPosition = typing.length;
-            typing.forceActiveFocus();
-            reportEntry();
+        const entry = session.entry;
+        if (entry.active) {
+            const box = entry.masked ? typing : plain;
+            // Nothing typed into the other one stays behind.
+            (entry.masked ? plain : typing).text = "";
+            box.text = entry.text;
+            box.cursorPosition = box.length;
+            box.forceActiveFocus();
+            reportEntry(box);
             return;
         }
         // Nothing typed stays behind.
         typing.text = "";
+        plain.text = "";
         if (!session.searching || session.settingsOpen) {
             commands.forceActiveFocus();
             return;
@@ -65,12 +70,13 @@ PanelWindow {
         session.selectionEnd = field.selectionEnd;
     }
 
-    function reportEntry(): void {
+    // Of the box which takes what is typed; the other one says nothing.
+    function reportEntry(box: var): void {
         const entry = session.entry;
-        if (!entry.active) return;
-        entry.cursor = typing.cursorPosition;
-        entry.selectionStart = typing.selectionStart;
-        entry.selectionEnd = typing.selectionEnd;
+        if (!entry.active || entry.masked !== (box === typing)) return;
+        entry.cursor = box.cursorPosition;
+        entry.selectionStart = box.selectionStart;
+        entry.selectionEnd = box.selectionEnd;
     }
 
     // Ctrl+, opens the settings page and closes it.
@@ -250,7 +256,7 @@ PanelWindow {
     Connections {
         target: window.session.entry
 
-        function onActiveChanged(): void {
+        function onRoundChanged(): void {
             window.aim();
         }
     }
@@ -305,8 +311,8 @@ PanelWindow {
             }
         }
 
-        // For a text field of the settings page, which may hold a key: it is
-        // drawn there, as dots, and cannot be copied out of here.
+        // For the field of the settings page which holds a key: it is drawn
+        // there, as dots, and cannot be copied out of here.
         TextInput {
             id: typing
             opacity: 0
@@ -318,12 +324,41 @@ PanelWindow {
             onCursorVisibleChanged: if (cursorVisible) cursorVisible = false
             // Also after a paste.
             onTextChanged: {
-                if (window.session.entry.active) window.session.entry.text = text;
+                const entry = window.session.entry;
+                if (entry.active && entry.masked) entry.text = text;
             }
             onTextEdited: window.session.padActive = false
-            onCursorPositionChanged: window.reportEntry()
-            onSelectionStartChanged: window.reportEntry()
-            onSelectionEndChanged: window.reportEntry()
+            onCursorPositionChanged: window.reportEntry(typing)
+            onSelectionStartChanged: window.reportEntry(typing)
+            onSelectionEndChanged: window.reportEntry(typing)
+
+            Keys.priority: Keys.BeforeItem
+            Keys.onPressed: event => {
+                window.session.padActive = false;
+                event.accepted = window.round === window.session.navRound && window.pageCommon(event);
+            }
+        }
+
+        // For the other fields of the settings page, one at a time, with the
+        // selection and the clipboard of any text field.
+        TextInput {
+            id: plain
+            opacity: 0
+            inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
+            // A command may be long, and one cut short would be saved cut.
+            maximumLength: 100000
+            onCursorVisibleChanged: if (cursorVisible) cursorVisible = false
+            onTextChanged: {
+                const entry = window.session.entry;
+                if (entry.active && !entry.masked) entry.text = text;
+            }
+            onTextEdited: window.session.padActive = false
+            onPreeditTextChanged: {
+                if (!window.session.entry.masked) window.session.entry.preedit = preeditText;
+            }
+            onCursorPositionChanged: window.reportEntry(plain)
+            onSelectionStartChanged: window.reportEntry(plain)
+            onSelectionEndChanged: window.reportEntry(plain)
 
             Keys.priority: Keys.BeforeItem
             Keys.onPressed: event => {

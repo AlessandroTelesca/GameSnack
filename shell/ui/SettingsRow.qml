@@ -15,6 +15,9 @@ Rectangle {
     readonly property bool note: kind === "note"
     readonly property bool usable: spec.enabled ?? true
     readonly property bool focused: page.focusId === modelData
+    // What is typed is this field's.
+    readonly property bool typed: kind === "field" && page.session.entry.active
+        && page.session.entry.field === page.pane.key + "/" + modelData
     readonly property int textSize: page.textSize
     readonly property int smallSize: page.smallSize
     readonly property int padding: Math.round(textSize * 0.55)
@@ -48,10 +51,16 @@ Rectangle {
             action: action.visible ? action.text : "",
             track: slider.visible ? rect(slider) : null
         };
-        if (kind === "field") {
+        if (kind === "field" && spec.masked) {
             const entry = page.session.entry;
             found.field = { length: entry.text.length, revealed: page.revealed, caret: caret.visible,
-                shown: page.revealed ? "" : typed.text };
+                shown: page.revealed ? "" : letters.text };
+        } else if (kind === "field") {
+            const entry = page.session.entry;
+            found.field = { length: field.value.length, caret: caret.visible, text: field.value,
+                shown: letters.text, cursor: typed ? entry.cursor : 0,
+                selected: typed ? entry.selectionEnd - entry.selectionStart : 0, box: rect(field),
+                caretAt: rect(caret) };
         }
         return found;
     }
@@ -88,7 +97,7 @@ Rectangle {
         }
 
         Item {
-            visible: !row.note && row.kind !== "field"
+            visible: !row.note && (row.kind !== "field" || (row.spec.label ?? "") !== "")
             width: parent.width
             height: Math.max(row.lineHeight, label.height)
 
@@ -250,16 +259,24 @@ Rectangle {
             border.color: row.focused ? Theme.accent : "#60ffffff"
 
             readonly property var entry: row.page.session.entry
-            readonly property string shown: row.kind !== "field" ? ""
-                : row.page.revealed ? entry.text : "•".repeat(entry.text.length)
+            readonly property string value: row.kind !== "field" ? ""
+                : row.typed ? entry.text : row.spec.value ?? ""
+            // What an input method is composing stands at the cursor.
+            readonly property string preedit: row.typed && !row.spec.masked ? entry.preedit : ""
+            readonly property int cursor: row.typed ? entry.cursor + preedit.length : 0
+            // Line breaks and tabs, which a command may hold, as signs of the
+            // same length, so that the cursor stays where it is.
+            readonly property string shown: row.spec.masked && !row.page.revealed ? "•".repeat(value.length)
+                : (value.slice(0, cursor - preedit.length) + preedit + value.slice(cursor - preedit.length))
+                    .replace(/[\n\r\u2028\u2029]/g, "↵").replace(/\t/g, "→")
 
             function widthTo(length: int): real {
-                return letters.advanceWidth(shown.slice(0, length));
+                return metrics.advanceWidth(shown.slice(0, length));
             }
 
             FontMetrics {
-                id: letters
-                font: typed.font
+                id: metrics
+                font: letters.font
             }
 
             Item {
@@ -269,13 +286,14 @@ Rectangle {
                 height: parent.height
                 clip: true
 
-                // Scrolled so that the cursor is in sight.
+                // Scrolled so that the cursor is in sight; from the start again
+                // without it.
                 Item {
-                    x: Math.min(0, line.width - field.widthTo(field.entry.cursor) - 2)
+                    x: row.typed ? Math.min(0, line.width - field.widthTo(field.cursor) - 2) : 0
                     height: parent.height
 
                     Rectangle {
-                        visible: field.entry.selectionEnd > field.entry.selectionStart
+                        visible: row.typed && field.entry.selectionEnd > field.entry.selectionStart
                         x: field.widthTo(field.entry.selectionStart)
                         anchors.verticalCenter: parent.verticalCenter
                         width: field.widthTo(field.entry.selectionEnd) - x
@@ -284,8 +302,11 @@ Rectangle {
                     }
 
                     Text {
-                        id: typed
+                        id: letters
                         anchors.verticalCenter: parent.verticalCenter
+                        // As long as it is while typed into, to be scrolled.
+                        width: row.typed ? undefined : line.width
+                        elide: row.typed ? Text.ElideNone : row.spec.elideMiddle ? Text.ElideMiddle : Text.ElideRight
                         text: field.shown
                         textFormat: Text.PlainText
                         color: Theme.text
@@ -296,8 +317,8 @@ Rectangle {
                     // Does not blink: that would draw for as long as it is there.
                     Rectangle {
                         id: caret
-                        visible: row.kind === "field" && field.entry.active
-                        x: field.widthTo(field.entry.cursor)
+                        visible: row.typed
+                        x: field.widthTo(field.cursor)
                         anchors.verticalCenter: parent.verticalCenter
                         width: Math.max(1, Math.round(row.textSize * 0.1))
                         height: Math.round(row.textSize * 1.25)
@@ -310,11 +331,11 @@ Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
                     x: Math.round(row.textSize * 0.4)
                     width: parent.width - x
-                    text: "Paste your key"
+                    text: row.spec.placeholder ?? ""
                     textFormat: Text.PlainText
                     color: Theme.textDim
-                    opacity: 0.6
-                    font: typed.font
+                    opacity: 0.65
+                    font: letters.font
                     elide: Text.ElideRight
                 }
             }
@@ -326,9 +347,9 @@ Rectangle {
             width: parent.width
             text: row.spec.detail ?? ""
             textFormat: Text.PlainText
-            color: Theme.textDim
+            color: row.spec.warning ? Theme.accentBright : Theme.textDim
             // Never brighter than the label above it.
-            opacity: row.usable ? 0.75 : 0.62
+            opacity: row.spec.warning ? 1 : row.usable ? 0.75 : 0.62
             font.family: Theme.font
             font.pixelSize: row.smallSize
             wrapMode: (row.spec.elide ?? false) ? Text.NoWrap : Text.Wrap

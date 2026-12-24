@@ -717,7 +717,7 @@ keys_there
 # The wheel over the sections steps through them.
 rect '(.tabs[0].rect)'
 pointer move $((x + w / 2)) $((y + h / 2)) scroll 1
-expect_page "a section on" '.section == "hidden"'
+expect_page "a section on" '.section == "games"'
 pointer scroll -1
 expect_page "and back" '.section == "launchers"'
 click '(.tabs[] | select(.key == "artwork") | .rect)'
@@ -773,11 +773,11 @@ tap rb a
 filed '.sources == {steam: false}'
 tap a
 filed 'has("sources") | not'
-tap rb rb a
+tap rb rb rb a
 filed '.onlineArtwork == false'
 tap a
 filed '.onlineArtwork'
-tap lb lb lb lb
+tap lb lb lb lb lb
 expect_page "back at the first" '.section == "display" and .focus == "monitor"'
 tap a
 expect_page "the monitors" '.sub == "monitors" and .focus == "output:winit" and .title == "Monitor"'

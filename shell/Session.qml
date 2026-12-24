@@ -43,8 +43,8 @@ Scope {
     property string settingsSection: ""
     // Navigation mode turned itself on (see AutoNav).
     property bool navAutomatic: false
-    // What is typed into a text field of the settings page. It may be a key, so
-    // no report or log may hold "text".
+    // The text field of the settings page which is being typed into. What it
+    // holds may be a key or a command, so no report or log may hold "text".
     readonly property alias entry: entryState
     // The last input came from a gamepad, and how many there are, as far as is
     // known (see Controller).
@@ -489,21 +489,41 @@ Scope {
         id: entryState
 
         property bool active: false
+        // Which field, and whether it is shown as dots and cannot be copied.
+        property string field
+        property bool masked
         property string text
+        property string preedit
         property int cursor
         property int selectionStart
         property int selectionEnd
+        // Counts fields begun and ended, so that the keys are aimed anew also
+        // when one field follows another.
+        property int round
     }
 
-    function beginEntry(): void {
-        endEntry();
+    function beginEntry(field: string, text: string, masked: bool): void {
+        clearEntry();
+        entryState.field = field;
+        entryState.masked = masked;
+        entryState.text = text;
         entryState.active = true;
+        entryState.round++;
     }
 
     // Forgets what was typed.
     function endEntry(): void {
+        if (!entryState.active) return;
+        clearEntry();
+        entryState.round++;
+    }
+
+    function clearEntry(): void {
         entryState.active = false;
+        entryState.field = "";
+        entryState.masked = false;
         entryState.text = "";
+        entryState.preedit = "";
         entryState.cursor = 0;
         entryState.selectionStart = 0;
         entryState.selectionEnd = 0;

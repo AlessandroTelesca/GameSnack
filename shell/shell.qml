@@ -19,6 +19,7 @@ ShellRoot {
     readonly property Session sessionState: session
     readonly property Settings settingsState: settings
     readonly property MonitorTrial trialState: trial
+    readonly property OwnGames ownGames: own
     // The monitor on which the settings page is to open again once GameSnack is
     // back on it, or "".
     property string comeBack: ""
@@ -106,6 +107,11 @@ ShellRoot {
         target: Theme
         property: "backdrop"
         value: settings.backdrop
+    }
+
+    OwnGames {
+        id: own
+        onChanged: scanner.scan()
     }
 
     // Lives outside the window so that it survives the output going away.
@@ -200,6 +206,7 @@ ShellRoot {
             controller: padController
             settings: root.settingsState
             trial: root.trialState
+            own: root.ownGames
         }
     }
 

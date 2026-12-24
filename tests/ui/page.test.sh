@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Where everything on the settings page is, in every section, with the whole
-# output, in a portrait, a narrow and a low window, and at both ends of
+# Where everything on the settings page is, in every section and sub-page, with
+# the whole output, in a portrait, a narrow and a low window, and at both ends of
 # "cardSize": inside the panel, nothing over anything else, the focused row in
 # sight, and no text cut but the names which may be long. Exit code 77: skipped.
 set -euo pipefail
@@ -35,6 +35,19 @@ game() {
 } | jq -cs . >"$XDG_CACHE_HOME/gamesnack/library.json"
 mkdir -p "${state%/*}"
 jq -nc '{hidden: (["lutris:0"] + [range(10; 31) | "manual:\(.)"])}' >"$state"
+
+# Own games with a long name and a long command, and installed apps with a long
+# name.
+export GAMESNACK_MANUAL_SCRIPT=$root/backend/manual.sh
+bash "$GAMESNACK_MANUAL_SCRIPT" add --title "$long" -- \
+    /opt/a/very/long/path/to/a/launcher "--with=$(printf "x%.0s" {1..300})" "two words" >/dev/null 2>&1
+bash "$GAMESNACK_MANUAL_SCRIPT" add --title "Short" -- true >/dev/null 2>&1
+export XDG_DATA_DIRS=$work/share
+mkdir -p "$work/share/applications"
+for name in "$long" One Two Three; do
+    printf "%s\n" "[Desktop Entry]" Type=Application "Name=$name" Exec=true \
+        >"$work/share/applications/${name%% *}.desktop"
+done
 
 read -r out_width out_height < <(niri msg --json outputs | jq -r '.winit.logical | "\(.width) \(.height)"')
 width=$out_width height=$out_height
@@ -86,6 +99,7 @@ fits() {
           and ([.rows[].rect] | . as \$r | [range(1; length) | \$r[.].y >= \$r[. - 1].y + \$r[. - 1].h - 0.5] | all)
           and ([.rows[] | . as \$row | (.chip, .reset, .track) | select(. != null) | inside(\$row.rect)] | all)
           and ([.rows[] | select(.reset != null and .chip != null) | .reset.x + .reset.w <= .chip.x] | all)
+          and ([.rows[] | . as \$row | .field.box? | select(. != null) | inside(\$row.rect)] | all)
           and ([.rows[] | select(.focused) | .rect.y >= \$p.view.y - 1
               and .rect.y + .rect.h <= \$p.view.y + \$p.view.h + 1] | all)
           and (.hints.rect | inside(\$p.rect))
@@ -94,7 +108,7 @@ fits() {
           and (.banner == null or ((.banner.cut | not) and (.banner.rect | inside(\$p.rect))
               and .banner.rect.y + .banner.rect.h <= .view.y))
           and ([.rows[] | .detailCut | not] | all)
-          and ([.rows[] | select(.labelCut) | .id | test(\"^(game|output):|^(back|keep)$\")] | all)
+          and ([.rows[] | select(.labelCut) | .id | test(\"^(game|output|app):|^(back|keep|pictures)$\")] | all)
           and .smallSize >= 12 and .textSize >= .smallSize"
 }
 
@@ -116,11 +130,24 @@ walk() {
     done
 }
 
+# Down from where the focus is to the last row, where Home would move a caret.
+walk_form() {
+    local try now
+    fits "$1"
+    for try in {1..30}; do
+        now=$(focused)
+        on '(.rows | map(select(.kind != "note")) | last.id // "") == .focus' page && break
+        press Down
+        expect_page "$1: a row down" ".focus != \"$now\""
+        fits "$1, $(focused)"
+    done
+}
+
 section() {
     local try now
     press Home Up
     expect_page "the tabs" '.focus == "@tabs"'
-    for try in {1..6}; do
+    for try in {1..7}; do
         now=$(page | jq -r .section)
         [[ $now != "$1" ]] || break
         press Right
@@ -137,6 +164,18 @@ to() {
         [[ $now != "$1" ]] || return 0
         press Down
         expect_page "a row down" ".focus != \"$now\""
+    done
+    die "no way to $1: $(page)"
+}
+
+# Down to ID in a form.
+to_below() {
+    local try now
+    for try in {1..30}; do
+        now=$(focused)
+        [[ $now != "$1" ]] || return 0
+        press Up
+        expect_page "a row up" ".focus != \"$now\""
     done
     die "no way to $1: $(page)"
 }
@@ -185,6 +224,43 @@ everything() {
     walk "$shape, behaviour"
     section launchers
     walk "$shape, launchers"
+    section games
+    expect_page "$shape: the games" '[.rows[] | select(.id | startswith("game:"))] | length == 2'
+    walk "$shape, your games"
+    to add
+    press Return
+    expect_page "a form" '.sub == "game" and .focus == "name"'
+    walk_form "$shape, add a game"
+    # With something wrong.
+    press Up Up Return
+    expect_page "$shape: said" '.failed'
+    fits "$shape, a form with an error"
+    press Escape
+    to add
+    press Return
+    to_below apps
+    press Return
+    expect_page "the apps" '.sub == "apps" and .focus == "filter"'
+    walk_form "$shape, apps"
+    press Escape Escape
+    expect_page "back" '.sub == ""'
+    press Home Down Down
+    press Return
+    expect_page "a game" '.sub == "game"'
+    walk_form "$shape, edit a game"
+    press Up
+    expect_page "on remove" '.focus == "cancel"'
+    press Down Return
+    expect_page "asked" '.sub == "remove"'
+    walk "$shape, remove"
+    press Escape Escape
+    expect_page "back" '.sub == ""'
+    to pictures
+    press Return
+    expect_page "pictures" '.sub == "pictures"'
+    walk_form "$shape, pictures"
+    press Escape
+    expect_page "back" '.sub == ""'
     section hidden
     walk "$shape, hidden games"
     expect_page "$shape: the long title is cut" '.rows | map(select(.id == "game:lutris:0")) | .[0].labelCut'

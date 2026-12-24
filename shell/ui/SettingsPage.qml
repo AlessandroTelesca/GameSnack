@@ -14,6 +14,8 @@ Item {
     required property var prefs
     // The MonitorTrial.
     required property var trial
+    // The OwnGames.
+    required property var own
     // Where the row of covers begins.
     required property real rowTop
     // Takes the pointer; a direct child of the window's origin, for the mask.
@@ -32,10 +34,12 @@ Item {
     readonly property color paper: "#121216"
 
     // The sections, in the order of the tabs. A new one is a Pane here.
-    readonly property var sections: [display, behaviour, launchers, hidden, artwork]
+    readonly property var sections: [display, behaviour, launchers, games, hidden, artwork]
     property int section: 0
-    // A page opened from a row of the section, or null.
+    // A page opened from a row of the section, or null, and what was below it:
+    // [{pane, focus}].
     property Pane sub: null
+    property var trail: []
     readonly property Pane pane: trial.active ? confirm : sub ?? sections[section]
     readonly property bool tabbed: !trial.active && sub === null
     // What Up and Down step through; "@tabs" is the strip of sections.
@@ -43,8 +47,12 @@ Item {
     property string focusId: ""
     // Its place in "stops", for when its row goes.
     property int focusAt: 0
-    // Of the row a sub-page was opened from.
-    property string returnTo: ""
+    // The game which was selected on the shelf when the page was opened.
+    property var shelfGame: null
+    // What the last change of the own games had to warn of.
+    property string caveat: ""
+    // The change which a pane waits for: {token, pane, word}.
+    property var awaited: null
     readonly property bool revealed: sub !== null && sub.key === "key" && sub.revealed
 
     // Changes which are on their way to the file, so that a second step goes on
@@ -60,7 +68,7 @@ Item {
         output: "Monitor", autoNavigation: "Controls work on an empty desktop",
         onlineArtwork: "Download missing art", steamGridDbKey: "API key", cardSize: "Cover size",
         backdrop: "Wallpaper through the art", animations: "Animations",
-        sources: "Launchers", buttons: "Gamepad buttons"
+        sources: "Launchers", buttons: "Controller"
     })
     readonly property string banner: {
         if (prefs.fileError !== "")
@@ -78,12 +86,15 @@ Item {
         const found = [];
         const spec = focusId === "@tabs" ? null : pane.row(focusId);
         const usable = spec !== null && (spec.enabled ?? true);
-        const verb = spec === null ? "" : spec.kind === "switch" ? "Toggle" : spec.kind === "field" ? "Save"
-            : spec.kind === "button" ? (spec.action || "Choose") : "";
+        const verb = spec === null ? "" : spec.kind === "switch" ? "Toggle" : spec.kind === "field"
+            ? spec.verb ?? "Save" : spec.kind === "button" ? (spec.action || "Choose") : "";
         // A switch says it all with "Toggle".
         const changes = focusId === "@tabs" || (usable && spec.kind === "slider");
         const leave = tabbed ? "Close" : trial.active ? "Go back" : "Back";
         const resets = usable && spec.reset !== undefined;
+        // Every button of a pad is taken as the answer then.
+        if (pane.waiting)
+            return [session.padActive ? hint("Press", "a button", 10) : hint("Esc", "Cancel", 10)];
         if (session.padActive) {
             const add = (action, label, rank) => {
                 const name = Pads.button(prefs.buttons, action);
@@ -143,7 +154,10 @@ Item {
 
     // Opens a sub-page.
     function open(next: Pane): void {
-        returnTo = focusId;
+        pane.cancel();
+        trail = trail.concat([{ pane: sub, focus: focusId }]);
+        // Nothing of the next one is picked before it is ready.
+        focusId = "";
         sub = next;
         next.opened();
         enter();
@@ -152,9 +166,52 @@ Item {
     function close(): void {
         if (sub === null) return;
         const last = sub;
-        sub = null;
+        const below = trail[trail.length - 1];
+        trail = trail.slice(0, -1);
+        focusId = "";
+        sub = below.pane;
         last.closed();
-        select(returnTo, true);
+        select(below.focus, true);
+    }
+
+    // Back to the section, on the row "id".
+    function home(id: string): void {
+        if (sub === null) return;
+        const open = trail.map(below => below.pane).concat([sub]).filter(pane => pane !== null).reverse();
+        trail = [];
+        focusId = "";
+        sub = null;
+        for (const pane of open) pane.closed();
+        select(stops.includes(id) ? id : stops[stops.length > 1 ? 1 : 0], true);
+    }
+
+    // The pane hears of the end of a change it has started, if it is still in
+    // sight then. "word" says in the line at the foot that it has worked.
+    function expect(token: int, pane: Pane, word: string): void {
+        if (token === 0) return;
+        awaited = { token: token, pane: pane, word: word };
+        caveat = "";
+        brief.stop();
+        status = "";
+    }
+
+    function say(text: string, isFailed: bool, stays: bool): void {
+        status = text;
+        failed = isFailed;
+        if (stays || isFailed) brief.stop();
+        else brief.restart();
+    }
+
+    // While a field has the focus, what is typed goes to it.
+    function syncEntry(): void {
+        const spec = focusId === "" || focusId === "@tabs" ? null : pane.row(focusId);
+        const entry = session.entry;
+        if (spec !== null && spec.kind === "field" && spec.store !== undefined && (spec.enabled ?? true)) {
+            const field = pane.key + "/" + focusId;
+            if (!entry.active || entry.field !== field) session.beginEntry(field, spec.value, false);
+        } else if (entry.active && !entry.masked) {
+            session.endEntry();
+        }
     }
 
     // To the row where a pane starts.
@@ -167,8 +224,10 @@ Item {
     // Scrolled into sight if the keys or the pad brought the focus there; a
     // row under the pointer must not move away from it.
     function select(id: string, scroll: bool): void {
+        if (id !== focusId) pane.cancel();
         focusId = id;
         focusAt = Math.max(0, stops.indexOf(id));
+        syncEntry();
         if (scroll) Qt.callLater(reveal);
     }
 
@@ -176,6 +235,9 @@ Item {
     // nowhere else to be, does not count as that for the next one.
     function show(index: int, stay: bool): void {
         const onTabs = stay || (focusId === "@tabs" && stops.length > 1);
+        pane.cancel();
+        caveat = "";
+        focusId = "";
         section = (index + sections.length) % sections.length;
         view.contentY = 0;
         if (onTabs) select("@tabs", true);
@@ -251,6 +313,10 @@ Item {
     // Escape and B close one thing at a time; Start and the sign close the page.
     // Neither leaves a monitor on trial behind.
     function leave(all: bool): void {
+        if (pane.waiting) {
+            pane.cancel();
+            if (!all) return;
+        }
         if (trial.active) trial.revert();
         else if (sub !== null && !all) close();
         else session.settingsOpen = false;
@@ -278,6 +344,12 @@ Item {
     // move under a resting pointer take nothing, so this looks at the place in
     // the window, not at what the rows report.
     function hovered(position: point): void {
+        // Nor while something else would be lost: what is being typed into a
+        // field, or the wait for a button.
+        if (pane.waiting || (session.entry.active && !session.entry.masked)) {
+            lastPointer = position;
+            return;
+        }
         const known = lastPointer.x >= 0;
         const moved = position.x !== lastPointer.x || position.y !== lastPointer.y;
         lastPointer = position;
@@ -310,7 +382,7 @@ Item {
             back: back.visible ? rect(back) : null, tabs: strip, rows: shown, view: rect(view),
             contentY: view.contentY, contentHeight: list.height, fade: fade.visible ? rect(fade) : null,
             banner: notice.visible ? { text: notice.text, rect: rect(notice), cut: notice.truncated } : null,
-            status: status, failed: failed,
+            status: status, failed: failed, waiting: pane.waiting,
             hints: { rect: rect(hints), text: hints.text },
             textSize: textSize, smallSize: smallSize
         };
@@ -327,13 +399,48 @@ Item {
 
     Component.onCompleted: {
         prefs.check();
+        const entry = session.entries[session.selected];
+        shelfGame = entry ? { id: entry.id, title: entry.title, source: entry.source } : null;
         const at = sections.findIndex(other => other.key === session.settingsSection);
         section = Math.max(0, at);
+        if (sections[section] === games) own.refresh();
         enter();
     }
     Component.onDestruction: {
+        pane.cancel();
         if (sub !== null) sub.closed();
         session.endEntry();
+    }
+    onSectionChanged: if (sections[section] === games) own.refresh()
+
+    Connections {
+        target: sheet.session.entry
+        function onTextChanged(): void {
+            const entry = sheet.session.entry;
+            if (!entry.active || entry.masked || entry.field !== sheet.pane.key + "/" + sheet.focusId) return;
+            const spec = sheet.pane.row(sheet.focusId);
+            if (spec !== null && spec.store !== undefined) spec.store(entry.text);
+        }
+    }
+
+    Connections {
+        target: sheet.own
+        function onFinished(token: int, reply: var): void {
+            const awaited = sheet.awaited;
+            if (awaited === null || awaited.token !== token) return;
+            sheet.awaited = null;
+            const warning = reply.warnings.join("; ");
+            if (sheet.sub === awaited.pane) awaited.pane.done(reply);
+            sheet.caveat = warning === "" ? "" : awaited.word + ", but note: " + sheet.short(warning);
+            sheet.say(sheet.caveat || awaited.word, false, warning !== "");
+        }
+        function onFailed(token: int, status: int, message: string): void {
+            const awaited = sheet.awaited;
+            if (awaited === null || awaited.token !== token) return;
+            sheet.awaited = null;
+            sheet.say("Not saved", true, true);
+            if (sheet.sub === awaited.pane) awaited.pane.broke(sheet.short(message));
+        }
     }
 
     Connections {
@@ -354,7 +461,7 @@ Item {
         target: sheet.trial
         function onActiveChanged(): void {
             if (sheet.trial.active) {
-                if (sheet.sub !== null) sheet.close();
+                while (sheet.sub !== null) sheet.close();
                 sheet.enter();
             } else {
                 sheet.section = 0;
@@ -391,6 +498,7 @@ Item {
     PaneLaunchers { id: launchers; page: sheet }
     PaneHidden { id: hidden; page: sheet }
     PaneArtwork { id: artwork; page: sheet }
+    PaneGames { id: games; page: sheet }
     PaneConfirm { id: confirm; page: sheet }
 
     Rectangle {

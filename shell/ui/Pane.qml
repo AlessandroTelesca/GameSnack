@@ -7,10 +7,17 @@ import QtQuick
 //   {kind: "switch", label, detail, on, set(on)}
 //   {kind: "slider", label, detail, value, from, to, step, text, set(value)}
 //   {kind: "button", label, detail, mark, action, activate()}
-//   {kind: "field"}       the text field, see PaneKey
+//   {kind: "field", label, detail, value, placeholder, store(text), activate()}
 //   {kind: "note", text}  never focused; its id starts with "note:"
 // "enabled: false" greys it out, and "reset()", if there, puts its setting back
-// to the default.
+// to the default. "warning" draws the detail or note in the warning colour,
+// "strong" a note like a label, "name" says that the label is a name which may
+// be cut, "elide" the same of the detail.
+//
+// A field with "store" is typed into while it has the focus, starting with
+// "value"; "store" gets the text at every change, and Enter calls "activate",
+// for which "verb" is the word in the hints. Without "store" the pane runs the
+// entry itself, see PaneKey, whose "masked" field is drawn as dots.
 QtObject {
     // The SettingsPage, for its session and prefs and to open sub-pages.
     required property var page
@@ -30,4 +37,12 @@ QtObject {
     // Of a sub-page.
     function opened(): void {}
     function closed(): void {}
+
+    // It waits for something, which "cancel()" ends, as Escape and moving on do.
+    property bool waiting: false
+    function cancel(): void {}
+
+    // Of a change of the own games which it has started, see SettingsPage.expect().
+    function done(reply: var): void {}
+    function broke(message: string): void {}
 }

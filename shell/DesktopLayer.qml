@@ -13,6 +13,7 @@ PanelWindow {
     required property Controller controller
     required property Settings settings
     required property MonitorTrial trial
+    required property OwnGames own
 
     anchors {
         top: true
@@ -65,6 +66,7 @@ PanelWindow {
                 session: window.session
                 prefs: window.settings
                 trial: window.trial
+                own: window.own
                 rowTop: shelf.rowTop
             }
         }
@@ -95,7 +97,7 @@ PanelWindow {
             window.session.select(index);
         }
 
-        // The settings page, "null" while it is closed. Never what is typed.
+        // The settings page, "null" while it is closed. Never the key.
         function page(): string {
             return JSON.stringify(settingsPage.item ? settingsPage.item.report() : null);
         }

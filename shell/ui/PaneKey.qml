@@ -24,7 +24,7 @@ Pane {
     function opened(): void {
         revealed = false;
         problem = "";
-        page.session.beginEntry();
+        page.session.beginEntry("key/field", "", true);
     }
 
     function closed(): void {
@@ -47,7 +47,7 @@ Pane {
     function row(id: string): var {
         switch (id) {
         case "field":
-            return { kind: "field", activate: () => save() };
+            return { kind: "field", masked: true, placeholder: "Paste your key", activate: () => save() };
         case "reveal":
             return { kind: "switch", label: "Show what is typed", on: revealed, set: on => revealed = on };
         case "save":

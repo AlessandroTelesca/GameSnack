@@ -321,15 +321,15 @@ the page.
 
 Sections: **Display** (monitor, cover size, how much of the wallpaper shows,
 animations), **Behavior** (`autoNavigation`), **Launchers** (on or off, with
-the number of games shown and hidden), **Hidden games** (`Show again`), **Online art** (on or
-off, and the key for SteamGridDB).
+the number of games shown and hidden), [**Your games**](#your-games), **Hidden
+games** (`Show again`), **Online art** (on or off, and the key for SteamGridDB).
 
 | Key | Pad | On the page |
 |---|---|---|
 | Up, Down, Tab, Shift+Tab | d-pad, left stick | the row or the tabs above, below |
 | Left, Right | left, right | a step of a slider, a switch off or on, on the tabs another section |
-| Enter | A | toggle, choose, open; save in the key's field |
-| Delete, Backspace | X | the row's setting back to its default, as its `Reset` button does |
+| Enter | A | toggle, choose, open; save in a form and in the key's field |
+| Delete, Backspace | X | the row's setting back to its default, as its `Reset` button does; in a field they delete text |
 | | LB, RB | section before, after |
 | Home, End, Page Up, Page Down | | ends and pages of a long list |
 | Escape | B | one step back |
@@ -361,12 +361,78 @@ left in any way. If the page was open then (or the new monitor showed nothing)
 and no window has the focus, it opens again on the old one. A GameSnack which
 is restarted during the trial stays on the new monitor.
 
-**The key** is typed or pasted into a hidden `TextInput` of the key surface
-(password mode), of which the page draws dots; `Show what is typed` draws the
-characters. The stored key is never read by the page, which knows only
+### Typing
+
+The page draws its fields; what is typed goes to one of two hidden `TextInput`s
+of the key surface, one field at a time, the one with the focus. So the keys,
+the clipboard, dead keys and input methods are those of Qt.
+
+| Key | In a field |
+|---|---|
+| Left, Right, Home, End; with Shift | move the caret; select |
+| Ctrl+A, Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+Z | select all, copy, cut, paste, undo |
+| Up, Down, Tab, Shift+Tab | the field or row above, below |
+| Enter | save the form (in the filter of the apps: to the first one) |
+| Escape | one step back |
+
+A click focuses a field. While a field has the focus, a pointer which only moves
+does not take it away. Long text scrolls to keep the caret in sight; line breaks
+show as `↵`. A pad cannot enter text; the forms say so.
+
+**The key** has the masked input (password mode, up to 512 characters): the page
+draws dots, `Show what is typed` draws the characters, and neither Ctrl+C nor
+Ctrl+X copies it. The stored key is never read by the page, which knows only
 `hasArtworkKey`. What is typed goes to `settings.sh` on stdin and nowhere else,
 is not in `status`, the debug interface or a log, and is forgotten when the
-field is left. A pad cannot enter text.
+field is left.
+
+The other fields share the plain input (up to 100000 characters, as a command
+may be long). Their text is in no log and not in `status`; the debug interface
+(`GAMESNACK_DEBUG=1`, for the tests) reports it.
+
+### Your games
+
+`ui/PaneGames.qml` lists the user's own games, those of
+`backend/manual.sh`, with `Add a game` first. `OwnGames.qml` runs that script,
+the only writer of `games.json`: the arguments as they are, through no shell,
+one run at a time, stopped after 30 s. What fails is said on the page in plain
+words and the form keeps what was typed; after a change the library is scanned.
+
+**The form** (new or `Edit`) has Name, Command, Cover, Large picture and Logo.
+Name and command are required. Save sends only what was changed, so a command
+which was not touched stays exactly as it is, and with nothing changed nothing
+is run.
+
+- **Command:** one line, split by `ui/Typed.js`. Spaces, tabs and line breaks
+  part the arguments. `'…'` keeps everything in it; `"…"` too, but for `\"` and
+  `\\`; `\` outside quotes keeps the next character. An argument which begins
+  with an unquoted `~/` begins in the home folder. There are no variables,
+  patterns, pipes or anything else of a shell. An unclosed quote is an error. A
+  saved command is shown quoted so that it splits back into the same arguments.
+- **Pictures:** the path of a PNG, JPEG or WebP file of up to 30 MiB, `~/…`, or
+  a `file://` address (percent-decoded, the first line of what is pasted). A
+  relative path is refused. An empty field removes the picture. `manual.sh`
+  keeps a copy; the file named is only read.
+
+**Choose an installed app** (top of the form for a new game) lists the desktop
+entries which menus show, as Quickshell reads them, by name, with a field which
+filters by name and generic name. Choosing one adds it at once
+(`add --desktop <id>.desktop`).
+
+**Left unsaved:** what was typed into a form is kept in memory however the form
+is left (Escape, B, `×`, Start, another section by the pointer, `nav off`, a
+window), until `Save` or `Cancel`, or until GameSnack ends. The row in the list
+says `Not saved`.
+
+**Remove** (when editing) asks once, with `Keep it` in focus. Only the entry in
+GameSnack goes, not the game.
+
+**Pictures of other games:** `Pictures for <title>` is there for the game which
+was selected on the shelf when the page was opened, if it is not one of the
+user's own. A picture set there takes the place of the launcher's own or a
+downloaded one (`manual.sh art`); `Clear`, or an emptied field and `Save`,
+brings that back. Until the scan after a change is over, the shelf may still
+name a picture which is gone, and falls back as for a missing one.
 
 ### Adding to the page
 
@@ -383,11 +449,12 @@ scrolling and hints follow from the kind.
 - **A list:** make `ids` from the data, with ids which stay what they are while
   a row lasts (`game:<id>`). If the focused row goes, the one in its place gets
   the focus. Give an empty list a `note` row.
-- **A text field:** a `{kind: "field", activate}` row, `session.beginEntry()` in
-  `opened()` and `session.endEntry()` in `closed()`; the text is in
-  `session.entry.text`. There is one such field at a time, and it hides what is
-  typed, as `PaneKey.qml` needs: a field for anything else needs `echoMode` in
-  `KeyGrabber.qml` and the dots in `SettingsRow.qml` made to depend on the row.
+- **A text field:** a `{kind: "field", value, store, activate}` row. The page
+  starts the entry when the row gets the focus, `store(text)` gets every change,
+  and Enter calls `activate()`. A field which must be masked is begun by its
+  pane instead, as `PaneKey.qml` does with `session.beginEntry(…, true)`.
+- **A change of the own games:** `page.expect(page.own.run(steps, form), pane,
+  word)`; then the pane's `done(reply)` or `broke(message)` is called.
 
 ## The library: scanning and launching
 
@@ -737,8 +804,11 @@ debug target `gamesnack-settings` has `get`, `rules` and `change`) and
 `cards-large.test.sh` run the layout checks of `controls.test.sh` at both ends
 of `cardSize`, through `GAMESNACK_TEST_SETTINGS`. The settings page is covered
 by `tests/shell/page.test.sh` (keys, pointer, pad, the monitor on trial, the
-key) and `tests/ui/page.test.sh` (where everything is, in every shape of
-window); the pad's side of it also in `controller.test.sh`.
+key), `games.test.sh` (own games and pictures, with the real `manual.sh` and
+scan; `GAMESNACK_MANUAL_SCRIPT` and `GAMESNACK_MANUAL_LIMIT_MS` stand a slow or
+broken one in), `typed.test.sh` (`Typed.js`) and `tests/ui/page.test.sh` (where
+everything is, in every shape of window); the pad's side of it also in
+`controller.test.sh`.
 `GAMESNACK_TEST_OUTPUTS` (`NAME=SCREEN,NAME2=`) adds monitors to choose from,
 drawn on the screen named or nowhere, and `GAMESNACK_MONITOR_TRIAL_MS` is the
 time a new one is on trial.
