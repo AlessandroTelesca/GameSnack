@@ -152,6 +152,41 @@ fits() {
         and ((.bar.chips[0].rect // .bar.field.rect // .bar.search) | .y) > .play.y + .play.h"
 }
 
+# In navigation mode: the categories, or the field, keep clear of the play
+# button and of the focus ring, and the hints of the scroll line and the edge.
+# A low window has room for no more than a gap.
+spaced() {
+    local unit=$((width < height ? width : height)) line=1 edge=2
+    if ((height >= 700)); then
+        line=$((height * 8 / 1000)) edge=$((height * 9 / 1000))
+    fi
+    expect_shown "$1: spaced" "
+        (.bar.chips[0].rect // .bar.field.rect) as \$bar | (.cards[] | select(.ring != null)) as \$card
+        | \$bar.y - .play.y - .play.h >= $((unit * 20 / 1000 - 1))
+          and \$card.drawn.y - \$card.ring.reach - \$bar.y - \$bar.h >= $((unit * 12 / 1000))
+          and (.scroll == null or .hints.rect.y - .scroll.y - .scroll.h >= $line)
+          and $height - .hints.rect.y - .hints.rect.h >= $edge"
+}
+
+# The message keeps clear of the facts above it, or is wholly above them, and
+# its text of the button to undo. Both close with the same sign.
+offered() {
+    local unit=$((width < height ? width : height)) apart=2
+    ((height < 700)) || apart=$((unit * 12 / 1000))
+    expect_shown "$1: the offer keeps clear" "
+        (if .toast.rect.y >= .details.rect.y then .toast.rect.y - .details.rect.y - .details.rect.h >= $apart
+            else .details.rect.y - .toast.rect.y - .toast.rect.h >= 0 end)
+        and .toast.undo.x - .toast.message.x - .toast.message.w >= (.toast.undo.h * 0.35 | floor)
+        and .details.sign > 0 and .toast.sign == .details.sign"
+}
+
+# What the hints name that needs a game.
+needs_games='Choose|Play|Favorite|Details|Category|Hide|Move'
+# without_games WHAT LABEL: the hints show LABEL and nothing that needs one.
+without_games() {
+    expect_shown "$1" ".count == 0 and (.hints.text | test(\"$2\") and (test(\"$needs_games\") | not))"
+}
+
 # choose KEY: the category, by its chip, stepping with the arrow until it shows.
 choose() {
     local try
@@ -231,7 +266,8 @@ expect_shown "the games again" '.count == 12'
 debug select 0 >/dev/null
 click .more
 expect_shown "the panel" '.details != null and .details.title == "Game 0" and .details.lines[0] == ["Source", "Steam"]
-    and .details.lines[2] == ["Playtime", "1 h 30 min"] and .details.buttons == ["Favorite", "Hide"]'
+    and .details.lines[2] == ["Playtime", "1 h 30 min"] and .details.buttons == ["Favorite", "Hide"]
+    and .details.icon == "star-outline"'
 status_is '.nav | not' || die "the facts turned navigation mode on"
 probe_focused || die "the facts took the focus"
 fits "with the facts"
@@ -242,7 +278,7 @@ stops $((x + 3)) $((y + h - 3))
 around .details.rect "above left right"
 click .details.favorite
 expect_view "a favorite" '.favorites == ["test:0"]'
-expect_shown "marked" '.details.buttons[0] == "Unfavorite" and .favorite and (.cards[0].favorite)
+expect_shown "marked" '.details.buttons[0] == "Unfavorite" and .details.icon == "star" and .favorite and (.cards[0].favorite)
     and (.bar.chips | any(.key == "favorites"))'
 click .details.favorite
 expect_view "no favorite" '.favorites == []'
@@ -250,6 +286,8 @@ click .details.hide
 expect_view "hidden" '.hidden == ["test:0"] and .selectedId == "test:1"'
 expect_shown "the offer" '.toast.text == "Hidden: Game 0" and .details.title == "Game 1"'
 fits "with the offer"
+offered "with the offer"
+sign=$(report | jq .toast.sign)
 rect .toast.rect
 stops $((x + 4)) $((y + h / 2))
 around .toast.rect "above below left right"
@@ -279,9 +317,13 @@ expect_ui "searching" '.nav and .searching'
 wait_for "the keyboard" more_than 0 "$log" "nav has the keyboard"
 expect_shown "the field" '.bar.field.typing and .bar.field.caret and .bar.search == null and .bar.chips == []
     and (.hints.text | test("Done"))'
+expect_shown "the same close sign" ".bar.field.sign == $sign"
+# Thinner than the gap it leaves, not to drown the outline of the field.
+expect_shown "a thin ring" '.cards | any(.ring != null and .ring.stroke < .ring.reach - .ring.stroke)'
 enter "game 1"
 expect_view "typed" '.ids == ["test:1","test:10","test:11"]'
 fits "searching"
+spaced "searching"
 # Clicking the field or in vain leaves it at that, and the keys where they were.
 seen=$(keyboards)
 click .bar.field.rect
@@ -303,8 +345,24 @@ press Escape
 nav_ended escape
 types c
 
+# A search without results, in the field and after it.
+nav_on
+press slash
+enter "zzz"
+expect_view "no results" '.ids == []'
+without_games "nothing to choose in the field" Done
+press Return
+expect_ui "the results" '(.searching | not) and .search == "zzz"'
+without_games "nor after it" "Edit search"
+press Escape
+expect_ui "cleared" '.search == ""'
+press Escape
+nav_ended escape
+
 # Navigation mode asked for, with a window: a click on a control keeps it.
 nav_on
+spaced "in navigation mode"
+expect_shown "a full ring" '.cards | any(.ring != null and .ring.stroke == .ring.reach - .ring.stroke)'
 keeps() {
     local seen=$1
     wait_for "the keyboard back after $2" more_than "$seen" "$log" "nav has the keyboard"
@@ -321,11 +379,12 @@ choose all
 keeps "$seen" "All"
 seen=$(keyboards)
 click .more
-expect_shown "the panel" '.details != null'
+expect_shown "the panel" '.details != null and (.hints.text | test("F Favorite"))'
 keeps "$seen" "the button for the facts"
 seen=$(keyboards)
 click .details.favorite
 expect_view "a favorite" '.favorites == ["test:0"]'
+expect_shown "the hint says the same" '.hints.text | test("F Unfavorite")'
 keeps "$seen" "Favorite"
 seen=$(keyboards)
 rect .details.rect
@@ -334,6 +393,8 @@ keeps "$seen" "the panel"
 seen=$(keyboards)
 click .details.hide
 expect_view "hidden" '.hidden == ["test:0"]'
+spaced "with the offer"
+offered "in navigation mode"
 keeps "$seen" "Hide"
 seen=$(keyboards)
 click .toast.undo
@@ -548,6 +609,7 @@ for shape in "portrait $((out_height * 9 / 16)) $out_height" "narrow 360 $out_he
     click .details.hide
     expect_shown "$mode: the offer" '.toast != null'
     fits "$mode, with the offer"
+    offered "$mode"
     around .toast.rect "below"
     click .toast.undo
     expect_shown "$mode: undone" '.toast == null'
@@ -560,8 +622,10 @@ for shape in "portrait $((out_height * 9 / 16)) $out_height" "narrow 360 $out_he
     expect_view "$mode: typed" '.search == "game"'
     fits "$mode, searching"
     expect_shown "$mode: hints" '.hints != null and (.hints.text | test("Esc"))'
+    spaced "$mode, searching"
     click .bar.field.clear
     expect_ui "$mode: cleared" '(.searching | not) and .search == ""'
+    spaced "$mode"
     press Escape
     nav_ended escape
     kill "$bar_pid"

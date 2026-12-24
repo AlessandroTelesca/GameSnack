@@ -64,9 +64,21 @@ shows() {
     reply=$(report 2>/dev/null) && jq -e ". as \$r | $1" <<<"$reply" >/dev/null
 }
 
-# The colour in the middle of where the art is, as grim sees it.
+# pixel [Y]: the colour where the art is, as grim sees it, in the middle of it or
+# at that height.
 pixel() {
-    grim -t ppm -g "$((width * 65 / 100)),$((height * 25 / 100)) 1x1" - | tail -c 3 | od -An -tu1 | tr -s " "
+    grim -t ppm -g "$((width * 65 / 100)),${1:-$((height * 25 / 100))} 1x1" - | tail -c 3 | od -An -tu1 | tr -s " "
+}
+
+# The art reaches the top edge of the screen without a line of another colour.
+no_top_line() {
+    command -v grim >/dev/null || return 0
+    local top below i
+    read -ra top <<<"$(pixel 0)"
+    read -ra below <<<"$(pixel 8)"
+    for i in 0 1 2; do
+        ((top[i] - below[i] <= 6 && below[i] - top[i] <= 6)) || die "a line along the top: ${top[*]} above ${below[*]}"
+    done
 }
 
 # drawn DESCRIPTION: once the crossfade is over, something is over the background.
@@ -111,6 +123,7 @@ expect_shown "art, logo and facts" '.art == "hero" and (.cards | all(.generated 
     and (.facts | test("Played") and test("in total"))'
 command -v magick >/dev/null && expect_shown "the logo" '.logo'
 drawn "the hero image"
+no_top_line
 
 # The selection stays on its game, wherever it moves to.
 ipc select 3
