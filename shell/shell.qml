@@ -107,6 +107,22 @@ ShellRoot {
         }
     }
 
+    Controller {
+        id: padController
+        session: root.sessionState
+        niri: niriState
+        shown: root.shown
+        keyboard: grabbers.instances.some(window => window.focused && window.round === session.navRound)
+        onKeyboardChanged: if (keyboard) autoNav.holdIfUnheard = false
+        automatic: autoNav.auto
+        onNavRequested: {
+            const held = autoNav.held;
+            root.setNav(true);
+            // Starting the mode has lifted the hold.
+            autoNav.holdIfUnheard = held;
+        }
+    }
+
     Variants {
         id: layers
         model: root.targetScreens
@@ -115,10 +131,12 @@ ShellRoot {
             required property var modelData
             screen: modelData
             session: root.sessionState
+            controller: padController
         }
     }
 
     Variants {
+        id: grabbers
         model: session.navActive && (autoNav.auto || outputFocus.ready) ? root.targetScreens : []
 
         KeyGrabber {

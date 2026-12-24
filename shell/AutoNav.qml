@@ -22,6 +22,9 @@ Scope {
     // A game was started and no window of it is there yet: stay off.
     property bool launched: false
     property bool dropping: false
+    // A gamepad asked for navigation mode while it was held off. Should the keys
+    // never come, as on a lock screen, it still is.
+    property bool holdIfUnheard: false
 
     readonly property bool desktop: shown && niri.connected && niri.focusedOutput === output
         && niri.focusedWindowId === null && niri.isEmpty(output)
@@ -31,6 +34,8 @@ Scope {
     // that it may come back by itself.
     function drop(reason: string): void {
         dropping = true;
+        if (reason === "no focus" && holdIfUnheard) held = desktop;
+        holdIfUnheard = false;
         session.endNav(reason);
         dropping = false;
     }
@@ -44,6 +49,7 @@ Scope {
     function forget(): void {
         held = false;
         launched = false;
+        holdIfUnheard = false;
     }
 
     onDesktopChanged: if (!desktop) forget()

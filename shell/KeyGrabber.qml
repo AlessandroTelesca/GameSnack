@@ -18,6 +18,7 @@ PanelWindow {
     // The navigation session this surface was made for.
     property int round: -1
     property bool hadFocus: false
+    readonly property bool focused: keys.focused
 
     // The keys are lost or never came: not a way out that the user chose.
     signal dropped(reason: string)
@@ -168,6 +169,8 @@ PanelWindow {
     }
 
     Item {
+        id: keys
+
         // niri takes the focus away when the user focuses or opens a window,
         // clicks elsewhere or changes output or workspace.
         readonly property bool focused: Window.active
@@ -183,7 +186,10 @@ PanelWindow {
         Item {
             id: commands
             focus: true
-            Keys.onPressed: event => event.accepted = window.round === window.session.navRound && window.command(event)
+            Keys.onPressed: event => {
+                window.session.padActive = false;
+                event.accepted = window.round === window.session.navRound && window.command(event);
+            }
         }
 
         // Never seen: it takes what is typed, with dead keys, compose and input
@@ -194,7 +200,10 @@ PanelWindow {
             maximumLength: 80
             // A blinking cursor would draw frames for nobody.
             onCursorVisibleChanged: if (cursorVisible) cursorVisible = false
-            onTextEdited: window.session.setSearch(text)
+            onTextEdited: {
+                window.session.padActive = false;
+                window.session.setSearch(text);
+            }
             onPreeditTextChanged: window.session.preedit = preeditText
             onCursorPositionChanged: window.report()
             onSelectionStartChanged: window.report()
@@ -202,6 +211,7 @@ PanelWindow {
 
             Keys.priority: Keys.BeforeItem
             Keys.onPressed: event => {
+                window.session.padActive = false;
                 // Tab would be typed.
                 event.accepted = window.round === window.session.navRound
                     && (window.common(event) || event.key === Qt.Key_Tab);

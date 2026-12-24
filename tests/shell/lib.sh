@@ -54,6 +54,9 @@ enter_nested() {
     # No scans, which would replace the sample with what is installed. Tests of
     # the scanner use adapters of their own; should a scan run anyway, it finds
     # none, and no Steam.
+    # No gamepad helper, so that no pad that is plugged in reaches a test. The
+    # controller tests stand their own in.
+    export GAMESNACK_PAD=$work/no-pad
     export GAMESNACK_NO_SCAN=1
     export GAMESNACK_ADAPTERS_DIR=$work/adapters GAMESNACK_STEAM_ROOT=$work/no-steam
     mkdir -p "$GAMESNACK_ADAPTERS_DIR"
