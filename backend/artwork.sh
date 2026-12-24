@@ -11,11 +11,18 @@
 #
 # fetch needs "steamGridDbKey" in ${XDG_CONFIG_HOME:-~/.config}/gamesnack/
 # settings.json, and "onlineArtwork" not false. Without them it sends nothing.
+#
+# Nothing is sent about hidden games: the ids in "hidden" of
+# ${XDG_DATA_HOME:-~/.local/share}/gamesnack/state.json, which is only read, and
+# read again before every request. Without that file, or with an empty one,
+# nothing is hidden. If it is there but is not a JSON object or cannot be read,
+# nothing is sent. Art already there stays, and apply uses it.
+#
 # It prints one summary line. Exit status:
 #    0  done, nothing to do, switched off or no key
 #    1  the store cannot be written, or a tool is missing
 #   64  usage
-#   65  the library is not a JSON array
+#   65  the library is not a JSON array, or state.json cannot be read
 #   66  the LIBRARY given as argument does not exist
 #   69  SteamGridDB cannot be reached, or asked to wait; try again later
 #   75  another fetch is running
@@ -57,6 +64,7 @@ xdg() {
 
 data=$(xdg "${XDG_DATA_HOME-}" "${HOME-}/.local/share")
 store=$data/gamesnack/artwork/steamgriddb
+state=$data/gamesnack/state.json
 
 # ---------------------------------------------------------------- apply
 
@@ -154,6 +162,30 @@ api_failures=0 # in a row
 image_failures=0
 answered=0
 
+# The ids of the hidden games, as UserState.qml takes them, into $work/hidden.
+# Fails if state.json is there and does not tell.
+hidden_ids() {
+    if [[ ! -e $state && ! -L $state ]]; then
+        echo '[]' >"$work/hidden"
+        return
+    fi
+    [[ -f $state && -r $state ]] || return 1
+    jq -Rsc '
+        if test("\\A\\s*\\z") then []
+        else fromjson
+          | if type != "object" then error("not an object")
+            else [.hidden | arrays | .[] | strings] | unique end
+        end' "$state" >"$work/hidden" 2>/dev/null
+}
+
+# Ends the run if it cannot be known what is hidden.
+read_hidden() {
+    hidden_ids || {
+        warn "state.json cannot be read, so what is hidden is unknown: stopping"
+        finish 65 "state.json cannot be read"
+    }
+}
+
 cleanup() {
     [[ -z $work ]] || rm -rf -- "${work:?}"
     # Only with the lock: these are another run's files otherwise.
@@ -216,12 +248,17 @@ retry_seconds() {
 }
 
 # request URL FILE MAXBYTES: sets code and redirect. Returns 0 when a server
-# answered, 1 on a network error, 2 if the file is too large. Never follows a
-# redirect. Stops the run on a rejected key and on lasting rate limiting.
+# answered, 1 on a network error, 2 if the file is too large, 3 without asking
+# if the game in $work/game is hidden. Never follows a redirect. Stops the run on
+# a rejected key, on lasting rate limiting and on an unreadable state.json.
 request() {
     local url=$1 status attempt after config meta
     for ((attempt = 1; ; attempt++)); do
         pace
+        # Here, after all waiting: the game may have been hidden meanwhile.
+        read_hidden
+        jq -e --slurpfile game "$work/game" 'all(.[]; . != $game[0].id)' \
+            "$work/hidden" >/dev/null || return 3
         config=""
         # The key goes to the API only, and through stdin, not the command line.
         [[ $url != "$api/"* ]] || config="header = \"Authorization: Bearer $key\""
@@ -311,11 +348,17 @@ record_all() {
     done
 }
 
-# api_get PATH: the answer goes to $work/body; sets outcome to ok, missing or
-# error.
+# api_get PATH: the answer goes to $work/body; sets outcome to ok, missing,
+# error or hidden.
 api_get() {
+    local status=0
     outcome=error
-    if request "$api$1" "$work/body" "$max_json"; then
+    request "$api$1" "$work/body" "$max_json" || status=$?
+    if ((status == 3)); then
+        outcome=hidden
+        return 0
+    fi
+    if ((status == 0)); then
         case $code in
             200)
                 if jq -e '.success == true and (.data | type) == "array"' \
@@ -353,7 +396,7 @@ image_type() {
     esac
 }
 
-# download URL KIND: sets outcome to ok (and file), rejected or error.
+# download URL KIND: sets outcome to ok (and file), rejected, error or hidden.
 download() {
     local url=$1 kind=$2 part hops=0 status ext size
     part=$(mktemp "$store/.dl.XXXXXX")
@@ -362,6 +405,10 @@ download() {
     while cdn_url "$url"; do
         status=0
         request "$url" "$part" "$max_image" || status=$?
+        if ((status == 3)); then
+            outcome=hidden
+            break
+        fi
         if ((status == 1)); then
             outcome=error
             break
@@ -397,7 +444,7 @@ download() {
     rm -f -- "${part:?}"
     if [[ $outcome == error ]]; then
         image_failures=$((image_failures + 1))
-    else
+    elif [[ $outcome != hidden ]]; then
         image_failures=0
     fi
 }
@@ -470,6 +517,7 @@ fetch_game() {
             api_get "/search/autocomplete/$term"
             case $outcome in
                 ok) sgdb=$(search_match) ;;
+                hidden) return 0 ;;
                 error)
                     record_all error
                     check_failures
@@ -505,6 +553,8 @@ fetch_game() {
                 ;;
             missing) outcome=none ;;
         esac
+        # Nothing is noted: all is still due when the game is brought back.
+        [[ $outcome != hidden ]] || return 0
         record "$kind" "$outcome" "$file"
         check_failures
     done
@@ -573,6 +623,7 @@ fetch() {
     # Left by a run that was killed.
     rm -f -- "${store:?}"/.index.?????? "${store:?}"/.dl.??????
     work=$(mktemp -d)
+    read_hidden
 
     [[ ! -f $store/index.json ]] || index=$store/index.json
     # A damaged index is dropped: all it holds can be fetched again.
@@ -598,7 +649,7 @@ fetch() {
 
     # One game a line: those never tried first, then the recently played.
     # shellcheck disable=SC2016  # jq variables
-    jq -rn --slurpfile index "$work/index" --rawfile names <(printf '%s\n' "${present[@]}") \
+    jq -rn --slurpfile hidden "$work/hidden" --slurpfile index "$work/index" --rawfile names <(printf '%s\n' "${present[@]}") \
         --arg store "$store" --argjson now "$EPOCHSECONDS" '
         (INDEX($names | split("\n")[]; .)) as $present
         | [inputs]
@@ -606,6 +657,8 @@ fetch() {
         | [.[] | objects
            | select((.id | type) == "string" and .id != "" and (.id | contains("\u0000") | not))]
         | unique_by(.id)
+        | INDEX($hidden[0][]; .) as $off
+        | map(select(.id as $id | $off | has($id) | not))
         | map(
             . as $game
             | (if .id | test("\\Asteam:[0-9]{1,12}\\z") then .id[6:] else "" end) as $appid
