@@ -761,6 +761,94 @@ workspace of every window and the focused window. It offers `connected`,
 everything is cleared, one line is logged and it is started again after 1, 2,
 5 and then every 30 s. An explicit `nav` works without it.
 
+## Left alone, crashes, the monitor, suspend
+
+### At rest
+
+Measured over the whole process tree (`qs`, `niri msg event-stream`,
+`gamesnack-pad`) with 40 games and art, in a nested niri on a 16-core machine:
+
+| State | CPU, of one core | Frames |
+|---|---|---|
+| empty desktop, automatic mode, no pad | about 0 (1 wakeup a second) | 0 |
+| the same with a pad | 0.35% (the helper looks at it every 10 ms) | 0 |
+| explicit navigation, facts, search, any settings section, waiting for a button, each with a pad | 0.33% to 0.44% | 0 |
+| a monitor on trial, with a pad | 0.56% | 1 a second, the countdown |
+| under a window, fullscreen or not; output missing; a launch waiting | 0 (no helper) | 0 |
+
+The pad was a virtual one of SDL. Memory is about 250 MiB (PSS), nearly all of
+it `qs`. It does not grow with use: after 1400 steps through the shelf, 100
+openings of the settings page with a form, 100 times navigation off and on and
+40 scans of a changing library it was 20 MiB above the start, all of that from
+the first opening of the page. A scan of an unchanged library costs about 50 ms
+of CPU at 40 games and 90 ms at 300, every 5 minutes; nothing is written or
+drawn.
+
+A one-shot QML `Timer` which fires draws two frames, of nothing new, unless
+another timer is running (Qt wakes its animation driver to stop it). The 5
+minute timer of the scanner is always there, so this does not happen in use; it
+does in tests with `GAMESNACK_NO_SCAN=1`. With `animations` off a step still
+draws 6 to 7 frames: the selection, then 120 ms later the art and the facts,
+each change twice because of the layered items.
+
+### After a crash
+
+| What ends | What happens |
+|---|---|
+| the shell, by a signal | exit status by the signal, no window; `niri msg`, the scan, the fetch and the pad helper end with it (`setpriv --pdeathsig`), the lock is free, games run on |
+| a configuration which cannot be loaded | exit status 255, no window |
+| the compositor | exit status 255; with the graphical session gone the unit stops |
+| a helper alone | see [niri's event stream](#niris-event-stream), [Gamepads](#when-the-helper-fails), [scans](#the-library-scanning-and-launching) |
+
+`state.json`, `library.json` and `settings.json` are replaced atomically, so a
+crash or a full disk leaves the old file. What could not be written is kept in
+memory and saved with the next change.
+
+The unit starts it again after 1 s (`RestartSec`); from the start to the whole
+shelf takes about 0.35 s, with 40 games as with 300, so it is back well within
+5 s. systemd stops whatever is left of the unit before it starts it again.
+
+`gamesnack run` sets `QS_DISABLE_CRASH_HANDLER`. A Quickshell built with its
+crash handler would otherwise open a window and relaunch itself, and systemd
+would see no failure. Quickshell 0.3.0 reads the variable; a 0.2.1 built with
+the crash reporter has no such switch (that of Fedora is built without one).
+
+After 5 starts within 60 s the unit is left failed: what fails five times in a
+few seconds is broken, and each try costs a whole start. A later start, such as
+that of the next session, works again once the minute is over. Growing delays
+(`RestartSteps`) are not used: systemd counts the automatic restarts until the
+unit is stopped or started by hand, however well it ran in between, so a crash
+weeks later would wait the longest.
+
+### The monitor
+
+When the configured output goes, the surfaces go with it: nothing is left which
+takes the pointer or the keyboard, navigation mode and all that was open end,
+nothing is drawn elsewhere and no focus is moved. When it comes back, under the
+same name, the shelf is there again, and automatic mode if the desktop is empty
+and focused. A launch under way goes on waiting. Changes of mode, scale,
+rotation and position are followed. Under another name it is another monitor.
+
+A monitor on trial which goes is given up after the 15 s as usual. Should the
+one it came from go during the trial, GameSnack still returns to it and is
+hidden until it is back.
+
+### Suspend and resume
+
+QML timers go by the monotonic clock, which stands still while the computer
+sleeps: every wait and watchdog goes on where it was. What is compared with the
+wall clock (the hour between art fetches, the 30 minutes after SteamGridDB could
+not be reached, the 15 s of a launch, the place a started game keeps, the wait
+before the pad helper is started again) is over after a long sleep, once, and
+is taken as over if the clock was set back, so nothing waits for a day which
+passes again. Without a network yet, a fetch ends as "cannot be reached" and is
+tried again, the key not counted as rejected. A locked screen has the keyboard,
+so the pad does nothing.
+
+A process stopped with `SIGSTOP` is not a suspend: the monotonic clock runs on,
+and after 60 s a scan which was under way is stopped as hanging. The next one
+works.
+
 ## What was tried
 
 | Way | Result |
@@ -798,6 +886,8 @@ everything is cleared, one line is logged and it is started again after 1, 2,
   3 s for a launch); the event stream and the scan run under
   `setpriv --pdeathsig` so that they cannot outlive a crash. Games are not
   affected, they are niri's children.
+- A time kept from `Date.now()` may lie in the future: the clock can be set
+  back. A wait which would be longer than it can be is over.
 - The scanner asks `Library.qml` to read again after a change: on the very first
   start the cache directory may appear while the file watch is being set up,
   which would then miss the file.
@@ -813,11 +903,11 @@ everything is cleared, one line is logged and it is started again after 1, 2,
 - With niri's `focus-follows-mouse`, moving the pointer onto a card or a window
   ends a session asked for. The card is still selected, and a click activates
   it.
-- At rest nothing is drawn: over 10 s no frames, no Wayland messages and less
-  than 10 ms of CPU time, the event stream included. The same with navigation
-  mode on, asked for or automatic, with the search field, the facts or the
-  settings page open. A scan which changes nothing draws nothing. (Qt draws once
-  more some 4 s after a key surface was first mapped.)
+- At rest nothing is drawn: no frames, no Wayland messages, the event stream
+  included. The same with navigation mode on, asked for or automatic, with the
+  search field, the facts or the settings page open. A scan which changes nothing
+  draws nothing. (Qt draws once more some 4 s after a key surface was first
+  mapped.) What it costs: [At rest](#at-rest).
 - In automatic mode navigation mode is on whenever the desktop is empty, so a
   card activates on the press there.
 - A click which gives an on-demand surface the keyboard, a bar for instance,
@@ -868,6 +958,16 @@ drawn on the screen named or nowhere, and `GAMESNACK_MONITOR_TRIAL_MS` is the
 time a new one is on trial.
 The nested niri has one output, so `output.test.sh` and `auto.test.sh` stand a
 fake `niri` in GameSnack's `PATH`.
+
+`alone.test.sh` leaves GameSnack alone for 60 s and counts CPU time and frames,
+with `tests/pad/harness.c` as the pad helper and its virtual pad.
+`crash.test.sh` kills it, starts it again against the clock, lets writes fail as
+on a full disk and breaks a copy of the configuration. `resume.test.sh` moves its
+wall clock while its timers run (`tests/shell/clock.c`, preloaded), sets it back,
+and freezes it under a locked screen. `monitor.test.sh` takes real outputs away
+and gives them back in a headless sway of its own, with a script for niri, as a
+nested niri has one output which cannot go; sway gives a layer surface on the
+bottom layer no keyboard, so keys are not part of it.
 
 `wtype` gives every call its own keymap, on the same key codes, and niri does
 not send a keymap again that is equal to the last one. A surface that has just
