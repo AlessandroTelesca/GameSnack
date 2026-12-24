@@ -64,11 +64,11 @@ case $mode in
 esac
 echo "connected 1"
 echo ready
-while :; do
-    if IFS= read -r -t 0.2 -u 3 line; then
-        printf '%s\n' "$line"
-        note "sent $line"
-    fi
+# Without a time limit, which could cut a line in two. The traps run all the
+# same.
+while IFS= read -r -u 3 line; do
+    printf '%s\n' "$line"
+    note "sent $line"
 done
 PAD
 chmod +x "$GAMESNACK_PAD"
@@ -156,7 +156,12 @@ deliver() {
     local before
     before=$(seen)
     send "$@"
-    wait_for "$# lines to be read" seen_is $((before + $#))
+    local deadline=$((SECONDS + 10))
+    until seen_is $((before + $#)); do
+        ((SECONDS < deadline)) ||
+            die "$# lines ($1) not read, from line ${BASH_LINENO[*]}, seen $before: $(debug pad) $(debug ui) $(tail -n 8 "$pad_events")"
+        sleep 0.02
+    done
 }
 
 # tap KEY...: each pressed and released.
