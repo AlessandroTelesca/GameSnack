@@ -75,6 +75,9 @@ run() {
     config=${XDG_CONFIG_HOME-}
     [[ $config == /* ]] || config=$HOME/.config
     mkdir -p -- "$config/gamesnack" || true
+    # A crash has to end the process, so that systemd restarts it. Quickshell
+    # with its crash handler would open a window and relaunch itself instead.
+    export QS_DISABLE_CRASH_HANDLER=1
     exec qs --path "$shell_dir"
 }
 
