@@ -7,10 +7,48 @@ ShellRoot {
     id: root
 
     // Empty while the configured output is missing: never fall back to another one.
-    readonly property var targetScreens: settings.ready
+    readonly property var targetScreens: settings.ready && session.stateReady
         ? Quickshell.screens.filter(screen => screen.name === settings.screenOf(settings.output))
         : []
-    readonly property bool shown: layers.instances.length > 0
+    // GameSnack is on it, not put away.
+    readonly property bool shown: layers.instances.length > 0 && !session.putAway
+    // How far it has gone out to the right: 0 in place, 1 put away. It moves by
+    // the clock: Qt's own animations and timers run ahead while a new surface
+    // draws its first frames.
+    property real slide: 0
+    property real slideFrom: 0
+    property double slideStart: 0
+    readonly property real slideTo: session.putAway || arriving ? 1 : 0
+    onSlideToChanged: {
+        // At once without animations, and at the start.
+        if (!session.stateReady || Theme.fade === 0) {
+            mover.stop();
+            slide = slideTo;
+            return;
+        }
+        slideFrom = slide;
+        slideStart = Date.now();
+        mover.restart();
+    }
+    Component.onCompleted: slide = slideTo
+    FrameAnimation {
+        id: mover
+        onTriggered: {
+            const passed = Date.now() - root.slideStart;
+            // Done, also should the clock have been set back.
+            const t = passed >= 0 ? Math.min(1, passed / Theme.fade) : 1;
+            root.slide = root.slideFrom + (root.slideTo - root.slideFrom) * (1 - Math.pow(1 - t, 3));
+            if (t < 1) return;
+            root.slide = root.slideTo;
+            stop();
+        }
+    }
+    // Brought back, but its new surface has drawn nothing yet: the way in starts
+    // once it has, or most of it would be over before anything is seen.
+    property bool arriving: false
+    onSurfacedChanged: if (!surfaced) arriving = true
+    // Its surface is there, also while it is on the way out.
+    readonly property bool surfaced: !session.putAway || slide < 1
     // How many changes of the settings have worked and failed, for the tests.
     property int savedCount: 0
     property int failedCount: 0
@@ -25,16 +63,25 @@ ShellRoot {
     property string comeBack: ""
 
     onShownChanged: {
-        if (!shown) autoNav.drop("output gone");
+        if (!shown) autoNav.drop(session.putAway ? "put away" : "output gone");
     }
 
+    // Asking for the mode brings GameSnack back first.
     function setNav(active: bool): void {
         if (!active) {
             autoNav.hold();
             session.endNav("command");
-        } else if (shown) {
-            session.startNav();
+            return;
         }
+        session.setPutAway(false);
+        if (targetScreens.length > 0) session.startNav();
+    }
+
+    // As "gamesnack hide". The keys are being used, so the focus goes back to
+    // where "nav" fetched it from, as after "nav off"; the button leaves it.
+    function putAway(): void {
+        session.endNav("command");
+        session.setPutAway(true);
     }
 
     // GameSnack has moved. While the new monitor is on trial the settings page
@@ -58,6 +105,7 @@ ShellRoot {
             games: session.entries.length,
             output: settings.output,
             visible: shown,
+            hidden: session.putAway,
             category: session.category,
             search: session.search,
             settings: session.settingsOpen
@@ -197,16 +245,38 @@ ShellRoot {
 
     Variants {
         id: layers
-        model: root.targetScreens
+        model: root.surfaced ? root.targetScreens : []
 
         DesktopLayer {
             required property var modelData
             screen: modelData
+            slide: root.slide
+            arriving: root.arriving
+            onDrawn: root.arriving = false
             session: root.sessionState
             controller: padController
             settings: root.settingsState
             trial: root.trialState
             own: root.ownGames
+        }
+    }
+
+    // Should the surface draw nothing, as with the output missing.
+    Timer {
+        interval: 500
+        running: root.arriving && !session.putAway
+        onTriggered: root.arriving = false
+    }
+
+    // All that is there while GameSnack is put away.
+    Variants {
+        model: session.putAway ? root.targetScreens : []
+
+        Handle {
+            required property var modelData
+            screen: modelData
+            // Later, as this takes the handle away.
+            onAsked: Qt.callLater(session.setPutAway, false)
         }
     }
 
@@ -298,8 +368,24 @@ ShellRoot {
 
         // The settings page, with the navigation mode it needs.
         function openSettings(): string {
-            if (root.shown) session.openSettings("");
+            session.setPutAway(false);
+            if (root.targetScreens.length > 0) session.openSettings("");
             return root.statusJson();
+        }
+
+        function hideShelf(): string {
+            root.putAway();
+            return root.statusJson();
+        }
+
+        // Not "show", which "qs ipc call" takes for its own command.
+        function showShelf(): string {
+            session.setPutAway(false);
+            return root.statusJson();
+        }
+
+        function toggleShelf(): string {
+            return session.putAway ? showShelf() : hideShelf();
         }
     }
 }

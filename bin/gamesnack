@@ -16,6 +16,9 @@ commands:
   version              print the version
   run                  run the desktop layer in the foreground
   nav [on|off|toggle]  switch navigation mode (default: toggle)
+  hide                 put GameSnack away, leaving a handle at the right edge
+  show                 bring it back
+  toggle               hide it, or bring it back
   settings             open the settings page
   status               print the state of the running layer as JSON
   refresh              rescan the library, also while nothing runs
@@ -129,6 +132,17 @@ manage() {
         "$sub" "$reason" >&2
 }
 
+# hide, show and toggle. What is chosen is kept, also while the output is missing.
+place() {
+    local reply
+    (($# == 0)) || fail "takes no arguments" 64
+    need_session
+    reply=$(ipc "${command}Shelf")
+    if [[ $reply == *'"hidden":false'* && $reply == *'"visible":false'* ]]; then
+        fail "nothing is shown (is the configured output connected?)"
+    fi
+}
+
 settings() {
     local reply
     (($# == 0)) || fail "takes no arguments" 64
@@ -144,6 +158,7 @@ case $command in
     run) run ;;
     nav) nav "${@:2}" ;;
     settings) settings "${@:2}" ;;
+    hide | show | toggle) place "${@:2}" ;;
     status)
         need_session
         ipc status

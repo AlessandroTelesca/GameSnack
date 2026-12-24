@@ -14,6 +14,12 @@ PanelWindow {
     required property Settings settings
     required property MonitorTrial trial
     required property OwnGames own
+    // How far GameSnack has gone out to the right, from 0 to 1.
+    required property real slide
+    // GameSnack has been brought back and this surface is new: it says when it
+    // has drawn, so that it can come in.
+    required property bool arriving
+    signal drawn
 
     anchors {
         top: true
@@ -31,14 +37,16 @@ PanelWindow {
 
     // Input reaches only the hit items; everything else clicks through. A Region
     // follows its item's own x, y, width and height, not those of its parents.
-    // With the settings page open it is the page alone.
+    // With the settings page open it is the page alone. While GameSnack is away
+    // or on its way it takes nothing, and the regions are made anew in place.
     mask: Region {
         regions: hitRegions.instances
     }
 
     Variants {
         id: hitRegions
-        model: settingsPage.item ? [settingsPage.item.panel] : shelf.hitItems
+        model: window.slide > 0 || window.session.putAway ? []
+            : settingsPage.item ? [settingsPage.item.panel] : shelf.hitItems
 
         Region {
             required property Item modelData
@@ -50,25 +58,32 @@ PanelWindow {
         // Must stay at the window origin, as must what fills it, see the mask.
         anchors.fill: parent
 
-        Shelf {
-            id: shelf
-            anchors.fill: parent
-            session: window.session
-            buttons: window.settings.buttons
-        }
+        // All that is drawn, which goes out to the right and comes back.
+        Item {
+            x: Math.round(window.slide * width)
+            width: parent.width
+            height: parent.height
 
-        // Nothing of the settings page exists while it is closed.
-        Loader {
-            id: settingsPage
-            anchors.fill: parent
-            active: window.session.settingsOpen
-            sourceComponent: SettingsPage {
+            Shelf {
+                id: shelf
+                anchors.fill: parent
                 session: window.session
-                prefs: window.settings
-                trial: window.trial
-                own: window.own
-                controller: window.controller
-                rowTop: shelf.rowTop
+                buttons: window.settings.buttons
+            }
+
+            // Nothing of the settings page exists while it is closed.
+            Loader {
+                id: settingsPage
+                anchors.fill: parent
+                active: window.session.settingsOpen
+                sourceComponent: SettingsPage {
+                    session: window.session
+                    prefs: window.settings
+                    trial: window.trial
+                    own: window.own
+                    controller: window.controller
+                    rowTop: shelf.rowTop
+                }
             }
         }
 
@@ -82,6 +97,14 @@ PanelWindow {
                 if (position.x !== at.x || position.y !== at.y) window.session.padActive = false;
                 at = position;
             }
+        }
+    }
+
+    Connections {
+        target: window.contentItem.Window.window
+        enabled: window.arriving
+        function onFrameSwapped(): void {
+            window.drawn();
         }
     }
 

@@ -12,7 +12,7 @@ Early development.
 - Works: Steam, Lutris, Heroic and non-Steam games, games and pictures you add
   yourself, launching, keyboard navigation, starting at login, categories,
   search, favorites, game details and hiding games, automatic artwork, the
-  settings page.
+  settings page, putting GameSnack away.
 - Works, but tested with simulated input only: gamepads.
 
 ## Requirements
@@ -92,6 +92,24 @@ category, or turn the wheel over the categories. The magnifier opens the search,
 a game a message offers Undo. Clicks beside the covers and controls go through to
 the desktop.
 
+### Putting it away
+
+The arrow beside the gear slides GameSnack out to the right and leaves your
+wallpaper with a thin grey bar at the right edge of the screen. Click the bar to
+bring it back. While it is away, clicks and keys go to the desktop and the
+gamepad is ignored, and it stays away after a restart or a new login.
+
+`gamesnack hide`, `show` and `toggle` do the same, for a key in niri's config:
+
+```kdl
+binds {
+    Mod+Shift+G { spawn "gamesnack" "toggle"; }
+}
+```
+
+`gamesnack nav on` and `gamesnack settings` bring it back first. A game which is
+starting goes on starting.
+
 **Navigation mode** gives GameSnack the keyboard. `gamesnack nav` switches it,
 and if the focus is on another monitor, moves it to GameSnack's first (the
 pointer goes along).
@@ -128,16 +146,18 @@ empty desktop, or ask for it again.
 |---|---|
 | `gamesnack run` | runs GameSnack in the foreground; one per Wayland session |
 | `gamesnack nav [on\|off\|toggle]` | switches navigation mode (default: toggle) |
+| `gamesnack hide`, `show`, `toggle` | [puts GameSnack away](#putting-it-away), brings it back, or one or the other |
 | `gamesnack settings` | opens the [settings page](#settings) |
-| `gamesnack status` | prints the state of the running GameSnack as JSON, with its `category` and `search` |
+| `gamesnack status` | prints the state of the running GameSnack as JSON, with its `category`, `search` and `hidden` |
 | `gamesnack refresh` | scans the library now |
 | `gamesnack add`, `edit`, `remove` | [your own games](#your-own-games) |
 | `gamesnack art` | sets or clears a picture of any game |
 | `gamesnack list` | lists added games and pictures set by hand |
 | `gamesnack help`, `version` | |
 
-`nav`, `settings` and `status` reach the GameSnack started from the same
-checkout in the current Wayland session.
+`nav`, `settings`, `status`, `hide`, `show` and `toggle` reach the GameSnack
+started from the same checkout in the current Wayland session; without one they
+say so and exit with status 1.
 
 ## Controller
 
@@ -360,7 +380,7 @@ yourself, run `chmod 600` on it.
 | File | What it holds | Written by |
 |---|---|---|
 | `~/.config/gamesnack/settings.json` | [settings](#the-settings-file) | you, and the settings page |
-| `~/.local/share/gamesnack/state.json` | favorites, hidden games, order of the favorites, launches from GameSnack | the running GameSnack |
+| `~/.local/share/gamesnack/state.json` | favorites, hidden games, order of the favorites, launches from GameSnack, whether it is put away | the running GameSnack |
 | `~/.local/share/gamesnack/games.json` | [your own games](#your-own-games) and pictures set by hand | `gamesnack add`, `edit`, `remove`, `art`, and the settings page |
 | `~/.local/share/gamesnack/artwork/` | copies of your pictures, downloaded art | those commands, the settings page, the artwork download |
 | `~/.cache/gamesnack/library.json` | the scanned library; safe to delete | the scan |

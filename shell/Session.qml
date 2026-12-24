@@ -35,6 +35,11 @@ Scope {
     property int selectionEnd: 0
     // The panel with the facts of the selected game.
     property bool detailsOpen: false
+    // GameSnack is put away, by its button or "gamesnack hide": nothing but the
+    // handle is there, and no navigation mode. Kept in state.json.
+    readonly property alias putAway: userState.putAway
+    // Whether that is known, so that nothing shows which should not.
+    readonly property alias stateReady: userState.ready
     // The settings page is open, always in navigation mode. While it is, the
     // functions of the keys and the pad below are its own, and nothing happens
     // on the shelf.
@@ -96,8 +101,22 @@ Scope {
     // A hidden game is shown again, and lacks some of its art.
     signal artWanted
 
+    function setPutAway(on: bool): void {
+        userState.setPutAway(on);
+    }
+
+    // However it was put away, also by a change of the file: what is open goes.
+    onPutAwayChanged: {
+        if (!putAway) return;
+        endNav("put away");
+        searching = false;
+        detailsOpen = false;
+        searchEnds = search !== "";
+        endSearch();
+    }
+
     function startNav(): void {
-        if (navActive) return;
+        if (navActive || putAway) return;
         // The desktop is being looked at again.
         if (release(false)) refresh(true);
         searchEnds = false;
@@ -154,6 +173,7 @@ Scope {
 
     // The page needs the keyboard, so this turns navigation mode on.
     function openSettings(section: string): void {
+        if (putAway) return;
         startNav();
         settingsSection = section;
         settingsOpen = true;
@@ -225,7 +245,7 @@ Scope {
 
     // The field needs the keyboard, so this turns navigation mode on.
     function openSearch(): void {
-        if (settingsOpen) return;
+        if (settingsOpen || putAway) return;
         startNav();
         searching = true;
     }
@@ -579,10 +599,11 @@ Scope {
     }
 
     // How long the message of a failed start stays; the variable is for the
-    // tests. The time does not run while the settings page lies over it.
+    // tests. The time does not run while the settings page lies over it, or
+    // while GameSnack is put away.
     Timer {
         interval: Number(Quickshell.env("GAMESNACK_NOTICE_MS")) || 10000
-        running: root.failedTitle !== "" && !root.settingsOpen
+        running: root.failedTitle !== "" && !root.settingsOpen && !root.putAway
         onTriggered: root.forgetFailure()
     }
 }

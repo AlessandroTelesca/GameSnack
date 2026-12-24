@@ -195,6 +195,7 @@ Item {
         if (play.visible) items.push(play);
         if (more.visible) items.push(more);
         if (gear.visible) items.push(gear);
+        if (stow.visible) items.push(stow);
         items.push(...bar.hitItems);
         if (details.visible) items.push(details);
         if (toast.visible) items.push(toast);
@@ -253,6 +254,7 @@ Item {
             infoShown: info.visible, favorite: info.favorite, playText: play.text,
             more: more.visible ? rect(more, more.x, more.y) : null,
             settings: gear.visible ? rect(gear, gear.x, gear.y) : null,
+            stow: stow.visible ? rect(stow, stow.x, stow.y) : null,
             bar: bar.report(),
             details: details.visible ? details.report() : null,
             toast: toast.visible ? toast.report() : null,
@@ -455,7 +457,7 @@ Item {
     Chip {
         id: gear
         visible: shelf.session.library.ready
-        x: shelf.width - shelf.margin - width
+        x: stow.x - bar.gap - width
         y: bar.middle - Math.round(height / 2)
         width: bar.chipHeight
         height: bar.chipHeight
@@ -464,6 +466,22 @@ Item {
         activateOnPress: shelf.session.navActive
         onTouched: shelf.session.keysTaken()
         onActivated: shelf.session.openSettings("")
+        onVisibleChanged: Qt.callLater(shelf.collectHitItems)
+    }
+
+    // Puts GameSnack away to the right. Outermost in that row.
+    Chip {
+        id: stow
+        visible: gear.visible
+        x: shelf.width - shelf.margin - width
+        y: gear.y
+        width: gear.width
+        height: gear.height
+        textSize: gear.textSize
+        icon: "right"
+        activateOnPress: shelf.session.navActive
+        // Later, as this may take the surface away.
+        onActivated: Qt.callLater(shelf.session.setPutAway, true)
         onVisibleChanged: Qt.callLater(shelf.collectHitItems)
     }
 

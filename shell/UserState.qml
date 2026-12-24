@@ -19,6 +19,10 @@ Scope {
     readonly property var favorites: ids(document.favorites)
     readonly property var hidden: ids(document.hidden)
     readonly property var order: ids(document.order)
+    // GameSnack is put away, only its handle is left. ("hidden" are games.)
+    readonly property bool putAway: document.putAway === true
+    // The file has been read, or it is clear that there is nothing to read.
+    property bool ready: false
 
     readonly property int historyLimit: 500
 
@@ -74,6 +78,10 @@ Scope {
         const list = ids(document[key]);
         if (id === "" || list.includes(id) === on) return;
         change(key, on ? list.concat(id) : list.filter(other => other !== id));
+    }
+
+    function setPutAway(on: bool): void {
+        if (on !== putAway) change("putAway", on);
     }
 
     function setOrder(list: var): void {
@@ -187,6 +195,7 @@ Scope {
 
     Component.onCompleted: {
         file.waitForJob();
+        ready = true;
         prepare.running = true;
     }
 

@@ -6,18 +6,19 @@ Measured and tested with niri 26.04 and Quickshell 0.2.1.
 
 | Namespace | Exists | Size | Input | Keyboard interactivity |
 |---|---|---|---|---|
-| `gamesnack` | while the configured output is connected | the output, minus what bars reserve | the visible covers and controls, or the [settings page](#the-settings-page) alone | always `none` |
+| `gamesnack` | while the configured output is connected, unless [put away](#put-away) | the output, minus what bars reserve | the visible covers and controls, or the [settings page](#the-settings-page) alone | always `none` |
 | `gamesnack-keys` | only during navigation mode | 1 x 1, top left | none | `on-demand` when asked for, `exclusive` in automatic mode |
+| `gamesnack-handle` | while [put away](#put-away), on the configured output | 20 px wide at the right edge, about a tenth of the height | all of it | always `none` |
 
-Both are layer-shell surfaces on the bottom layer with exclusive zone 0. There
+All are layer-shell surfaces on the bottom layer with exclusive zone 0. There
 is never an xdg toplevel: GameSnack must not show up as a window in bars.
 
 **Input mask** (`DesktopLayer.qml`): one `Region` for each item of
 `Shelf.hitItems`, everything else clicks through: every visible cover, the play
 button, the button for the facts, the search button or the search field, each
-category and the two arrows, the gear, the panel with the facts and the message
-about a hidden game. While the settings page is open the mask is its panel and
-nothing else. In Quickshell 0.2.1 a `Region { item }` follows only that item's
+category and the two arrows, the gear and the arrow beside it, the panel with the
+facts and the message about a hidden game. While the settings page is open the
+mask is its panel and nothing else. In Quickshell 0.2.1 a `Region { item }` follows only that item's
 own `x`, `y`, `width` and `height`, not those of its parents, and not `scale`.
 All of these are therefore direct children of an item at the window origin (the
 `Shelf`, or the `CategoryBar` which fills it) and are moved and resized, never
@@ -42,9 +43,58 @@ Sizes follow the window, those of the covers also `cardSize`.
 | Favorite mark | a star on the cover and before the facts line |
 | Hidden | a message with `Undo`, `All hidden` (if there is room) and `×`, in the row of the bar if there is room, else at the top, for 20 s after the last change to it. Several hidden games come back one by one. `All hidden` opens the list in the [settings page](#the-settings-page), which afterwards is the only way to bring a game back |
 | Could not start | after a [start which failed](#the-library-scanning-and-launching): `Could not start <title>`, the reason under it and `×`, where the message about hiding goes, for 10 s |
-| Settings | the gear at the right end of the row of the bar, also with no games |
+| Settings | the gear in the row of the bar, left of the arrow, also with no games |
+| Put away | the arrow pointing right, outermost in the row of the bar, beside the gear and of its size: [puts GameSnack away](#put-away) |
 | Starting | while `launchingId` is set, its cover is dimmed and says `Starting…`, and so does the play button while that game is selected. Nothing moves |
 | Hints | one line under the row with the main keys of the state, only in navigation mode; with the buttons of a pad instead while the last input came from one (`Session.padActive`), named by the map in effect. What does not fit is left out. It takes no pointer |
+
+A logo is cut down to what there is to see in it. Steam's logos are made for a
+light or a dark background, so parts which the dark behind them would swallow are
+drawn once more in the colour of the text (`ui/Logo.qml`). The logo is looked at
+once when it is shown, on a copy 256 pixels wide. What hangs together and is to
+85% nearly black, dark grey or navy (under 2:1 against the dark, of little
+colour) is lost; if that is at least 2% of what is drawn, it is made light. Dark
+outlines, shadows and backings hang together with something light and stay, as do
+colours. The answer is there before the logo is first drawn; it takes a few
+milliseconds and no frames at rest.
+
+## Put away
+
+The arrow beside the gear, or `gamesnack hide`, puts all of GameSnack away: it
+slides out to the right, and the wallpaper is left with a thin grey bar at the
+right edge (`Handle.qml`). A click on that brings it back from the right.
+`gamesnack show` does the same and `gamesnack toggle` one or the other. `nav on`,
+`nav toggle` and `settings` bring it back first and then do what was asked;
+`nav off` does not. It is kept in [`state.json`](#state-statejson), so a
+restart, a login or a crash brings back what there was: started while put away,
+GameSnack maps the handle alone, never the shelf. `status` says `"hidden": true`,
+and `visible` is `false`.
+
+**The bar** is 5 px wide, 3 px off the edge, 9% of the screen's height long with
+its middle at 15% of it, grey with a dark rim, lighter under the pointer. Its
+surface takes the pointer 20 px from the very edge and 12 px above and below the
+bar; all else goes through. Like the shelf it stays clear of what bars reserve,
+so beside a bar at the right edge it stands left of that.
+
+**The slide** takes as long as a crossfade, 280 ms; with `animations` off there
+is none. It moves by the clock (a `FrameAnimation`), and on the way back only
+once the new surface has drawn: while a surface draws its first frames Qt's own
+animations and timers run ahead, and the slide was over within 15 ms. While on
+the way it takes no input; turned round it goes on from where it is. The surface
+of the shelf is destroyed once it is out, and its pictures with it.
+
+**While put away** there is no `gamesnack` and no `gamesnack-keys` surface, no
+navigation mode, automatic or asked for, and no pad helper. Nothing is drawn.
+The library is scanned and art is fetched as ever. Putting away closes the
+settings page, the search and the facts. `gamesnack hide` ends navigation mode
+like `nav off`, so the focus goes back to where `nav` fetched it from; the arrow
+leaves it where it is. A monitor on trial is given up after its time as usual.
+
+A **game** which is starting goes on starting. A `Could not start` message is
+kept, and its time does not run: it is there for its 10 s when GameSnack is back.
+
+**Back**, automatic mode comes on again if its conditions hold, also after an
+Escape or `nav off` from before, and the pad helper is started.
 
 ## Keys
 
@@ -144,6 +194,7 @@ It ends on:
 | click elsewhere, new window, most focus key bindings, output or workspace change | the key surface loses the keyboard | stay |
 | window focused by an action that leaves the keyboard where it is | event stream | stay |
 | configured output gone or changed in the settings | settings, screens | stay |
+| GameSnack [put away](#put-away) | arrow, IPC, state file | arrow: stay; `gamesnack hide`: focused again |
 
 Whenever the mode ends, for whatever cause, the search field and the facts
 close and the **search is cleared**: without the keyboard nothing can edit it,
@@ -175,10 +226,10 @@ condition of the mode, and it does the rest by itself:
 
 | Starts it | Ends it | Stays off until |
 |---|---|---|
-| empty desktop at start-up | a window opens there or gets the focus | the desktop is empty again |
+| empty desktop at start-up, or GameSnack back from being [put away](#put-away) | a window opens there or gets the focus | the desktop is empty again |
 | last window closed or moved away | switch to a workspace with windows | the desktop is empty again |
 | switch to an empty workspace | focus moves to another output | you come back |
-| coming back to the output | output gone or changed in the settings | it is there and empty |
+| coming back to the output | output gone or changed in the settings, GameSnack put away | it is there and empty |
 | setting switched on, event stream back | setting switched off (on the settings page: once it is closed), event stream lost | the reverse |
 | | Escape, `nav off` | the desktop has been left and is empty again, `gamesnack nav`, or guide or start of a [gamepad](#gamepads) |
 | | a launch (Enter, pressing a cover or the play button) | the desktop has been left, the launch has failed, or 15 s without a new window |
@@ -213,7 +264,8 @@ well, so it is guarded twice.
 All of these, or the helper is not running and whatever it still says is
 dropped, checked again for every line:
 
-- GameSnack's surface is shown (the configured output is there);
+- GameSnack's surface is shown (the configured output is there, and it is not
+  [put away](#put-away));
 - niri's event stream is connected;
 - no window has the focus, or navigation mode is on;
 - no launch is on its way (`launchingId`).
@@ -710,11 +762,14 @@ it belongs to `backend/manual.sh`.
  "favorites": ["steam:620"],
  "hidden": ["lutris:some-launcher"],
  "order": ["steam:620"],
- "history": {"steam:620": {"last": 1790000000, "count": 3}}
+ "history": {"steam:620": {"last": 1790000000, "count": 3}},
+ "putAway": false
 }
 ```
 
 - `order` is the own order of Favorites. It is empty until a favorite is moved.
+- `putAway` is `true` while GameSnack is [put away](#put-away); anything else,
+  or nothing, means shown. (`hidden` is about games.)
 - `history` counts the launches from GameSnack which niri accepted, not the
   [failed ones](#the-library-scanning-and-launching), `last` in
   seconds since 1970. Only the 500 latest games are kept.
@@ -778,7 +833,7 @@ The debug interface (`GAMESNACK_DEBUG=1`, target `gamesnack-debug`) has
 `setCategory`, `nextCategory`, `setSearch`, `toggleFavorite`, `setHidden`,
 `move`, `view`, `ui`, `game` and `report` (where everything is) for tests and
 scripts. It exists only while the output does; `page` there is what is where on
-the settings page. `gamesnack status` includes `category`, `search` and
+the settings page. `gamesnack status` includes `hidden`, `category`, `search` and
 `settings` (the page is open); `games` there counts the games shown.
 
 ## Art fetch
@@ -1006,8 +1061,10 @@ debug target `gamesnack-settings` has `get`, `rules` and `change`) and
 `tests/ui/settings.test.sh` (what is drawn). `tests/ui/ground.test.sh` takes
 screenshots on two wallpapers: at `backdrop` 1 no pixel may differ, at rest, in
 every shape of window and state; `GAMESNACK_FADE_MS` stretches the fade, so that
-it can take pictures in the middle of one. `tests/ui/cards-small.test.sh` and
-`cards-large.test.sh` run the layout checks of `controls.test.sh` at both ends
+it can take pictures in the middle of one. `tests/ui/logo.test.sh` draws
+generated logos, dark, light and broken, and compares them on screenshots with
+those of a copy of GameSnack which changes none. `tests/ui/cards-small.test.sh`
+and `cards-large.test.sh` run the layout checks of `controls.test.sh` at both ends
 of `cardSize`, through `GAMESNACK_TEST_SETTINGS`. The settings page is covered
 by `tests/shell/page.test.sh` (keys, pointer, pad, the monitor on trial, the
 key), `games.test.sh` (own games and pictures, with the real `manual.sh` and
@@ -1031,6 +1088,9 @@ and freezes it under a locked screen. `monitor.test.sh` takes real outputs away
 and gives them back in a headless sway of its own, with a script for niri, as a
 nested niri has one output which cannot go; sway gives a layer surface on the
 bottom layer no keyboard, so keys are not part of it.
+
+`hide.test.sh` puts GameSnack away and brings it back, by the arrow, the handle
+and the command, and checks what is left meanwhile.
 
 `wtype` gives every call its own keymap, on the same key codes, and niri does
 not send a keymap again that is equal to the last one. A surface that has just
