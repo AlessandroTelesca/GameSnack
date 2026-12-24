@@ -13,6 +13,13 @@ Item {
     property real solidFrom
     // How far the text on it reaches to the right.
     property real textRight
+    // How wide it is at full backdrop, and how wide it may be.
+    property real plainWidth
+    property real mostWidth
+
+    // The least shade behind the text ends more sharply than the usual one: it
+    // gets as much room to fade out in as the text takes.
+    width: paint.least > 0 ? Math.max(plainWidth, Math.min(mostWidth, 2 * textRight)) : plainWidth
 
     // Painted small and stretched: there is no detail in it.
     Canvas {
@@ -25,12 +32,15 @@ Item {
         // Where the text ends; does not matter at full strength.
         readonly property real reach: least > 0
             ? Math.max(0, Math.min(1, shade.textRight / Math.max(1, shade.width))) : 0
+        // The usual shade keeps its width within the wider one.
+        readonly property real plain: least > 0 ? shade.plainWidth / Math.max(1, shade.width) : 1
         width: 256
         height: 256
         transform: Scale { xScale: shade.width / paint.width; yScale: shade.height / paint.height }
         onFullChanged: requestPaint()
         onStrengthChanged: requestPaint()
         onReachChanged: requestPaint()
+        onPlainChanged: requestPaint()
         onPaint: {
             const context = getContext("2d");
             context.reset();
@@ -41,9 +51,10 @@ Item {
                     gradient.addColorStop(i / 32, Qt.rgba(0, 0, 0, alpha(i / 32)));
                 context.fillStyle = gradient;
             };
+            const usual = x => 1 - smooth(Math.min(1, x / plain) ** 2);
             const behind = x => x <= reach || reach >= 1 ? 1 : 1 - smooth((x - reach) / (1 - reach));
             fill(context.createLinearGradient(0, 0, width, 0),
-                 x => 0.6 * Math.max(strength * (1 - smooth(x * x)), least * behind(x)));
+                 x => 0.6 * Math.max(strength * usual(x), least * behind(x)));
             context.fillRect(0, 0, width, height);
             context.globalCompositeOperation = "destination-in";
             fill(context.createLinearGradient(0, 0, 0, height * full), smooth);

@@ -304,7 +304,8 @@ Item {
 
     Shade {
         visible: shelf.count > 0 || shelf.empty
-        width: shelf.height > shelf.width ? shelf.width : Math.round(shelf.width * 0.62)
+        plainWidth: shelf.height > shelf.width ? shelf.width : Math.round(shelf.width * 0.62)
+        mostWidth: shelf.width
         height: shelf.height
         solidFrom: play.y - shelf.unit * 0.18
         textRight: info.x + info.width
