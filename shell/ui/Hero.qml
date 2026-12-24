@@ -37,7 +37,16 @@ Item {
     function swap(): void {
         fading = true;
         front = back;
-        done.restart();
+        // Without a fade there is nothing to wait for, and a timer which fires
+        // may draw two more frames.
+        if (Theme.fade > 0) done.restart();
+        else Qt.callLater(hero.faded);
+    }
+
+    function faded(): void {
+        fading = false;
+        back.game = null;
+        show();
     }
 
     onGameChanged: show()
@@ -46,11 +55,7 @@ Item {
     Timer {
         id: done
         interval: Theme.fade + 30
-        onTriggered: {
-            hero.fading = false;
-            hero.back.game = null;
-            hero.show();
-        }
+        onTriggered: hero.faded()
     }
 
     // Runs to the top, and off the right edge of a wide window; fades to
