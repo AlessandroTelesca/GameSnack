@@ -75,7 +75,7 @@ What a key does is one function of `Session.qml`; `KeyGrabber.qml` only maps.
   cursor, selection and what an input method is composing. Its cursor is kept
   invisible, so that nothing blinks there, and the shown one does not blink.
 
-For a controller, call these; they work at rest too:
+A controller calls these (see [Gamepads](#gamepads)); they work at rest too:
 
 | Function of `Session` | As the key |
 |---|---|
@@ -174,7 +174,7 @@ condition of the mode, and it does the rest by itself:
 | switch to an empty workspace | focus moves to another output | you come back |
 | coming back to the output | output gone or changed in the settings | it is there and empty |
 | setting switched on, event stream back | setting switched off, event stream lost | the reverse |
-| | Escape, `nav off` | the desktop has been left and is empty again, or `gamesnack nav` |
+| | Escape, `nav off` | the desktop has been left and is empty again, `gamesnack nav`, or guide or start of a [gamepad](#gamepads) |
 | | a launch (Enter, pressing a cover or the play button) | the desktop has been left, the launch has failed, or 15 s without a new window |
 
 A start waits 120 ms, so that passing over an empty workspace, or a window
@@ -194,6 +194,100 @@ longer than 15 s the mode comes back while there is nothing to see yet. That
 cannot take the keyboard from the game: niri honours `exclusive` focus on the
 bottom layer only while no window has the focus, so the window gets the keys
 when it opens (tested).
+
+## Gamepads
+
+`Controller.qml` runs `build/gamesnack-pad` (protocol: the head of
+`native/gamesnack-pad.c`; `GAMESNACK_PAD` names another program) and turns its
+lines into the functions of `Session`. The helper reads the pads during games as
+well, so it is guarded twice.
+
+### When it runs: the gate
+
+All of these, or the helper is not running and whatever it still says is
+dropped, checked again for every line:
+
+- GameSnack's surface is shown (the configured output is there);
+- niri's event stream is connected;
+- no window has the focus, or navigation mode is on;
+- no launch is on its way (`launchingId`).
+
+It is started 150 ms after the gate has opened, so that windows opening and
+closing in series start nothing, and stopped at once (TERM, KILL after 2 s).
+What is held when it starts does nothing until let go.
+
+### When a button acts
+
+No focused window is not enough: that is also so on a lock screen and while a
+launcher holds the keyboard. A button acts only while the gate is open, **and**
+navigation mode is on, **and** GameSnack's key surface has the keyboard
+(`Window.active` in `KeyGrabber.qml`), **and** no window has the focus.
+
+Outside navigation mode `guide` and `start` alone ask for it, as
+`gamesnack nav on` does, and the press is used up. That also needs the focused
+output to show no window: with a window there, no focused window means that
+another surface has the keyboard. From the empty desktop of another output the
+focus moves over, as `nav` moves it; no other button ever does that. Asking
+lifts the hold of Escape or `nav off`. If the keyboard never comes (a lock
+screen, an exclusive popup) the mode ends after 1 s and the hold is back.
+
+`repeat` acts only while the `press` that began it has acted: a direction held
+since before the keyboard came back does nothing until pressed again.
+
+niri's news of a new window and a line of the helper come by different pipes.
+What starts a game or takes the keyboard (A on the covers, guide, start)
+therefore waits 100 ms and looks again.
+
+### Buttons
+
+`Controller.buttons` maps a button to the name of an action, `actions` says what
+each does; a settings page replaces the former.
+
+| Button | Action | Covers | With the facts open | Search field | Results of a search |
+|---|---|---|---|---|---|
+| D-pad, left stick: left, right | `left`, `right` | previous, next game | same | previous, next result | previous, next game |
+| up, down | `up`, `down` | previous, next category | same | previous, next result | category, ends the search |
+| LB, RB | `previousCategory`, `nextCategory` | previous, next category | same | nothing | category, ends the search |
+| A | `accept` | play | play | keep the results | play |
+| B | `back` | see below | close the panel | clear and close | clear the search |
+| X | `details` | open the facts | close them | nothing | open the facts |
+| Y | `favorite` | favorite on, off | same | nothing | favorite on, off |
+| Start | `settings` | nothing yet; asks for navigation mode | | | |
+| Guide | `nav` | asks for navigation mode | | | |
+| Back (Select) | none | nothing | | | |
+
+Only directions repeat. There is no button for hiding a game.
+
+**B with nothing open** leaves navigation mode, like Escape, if the mode was
+asked for, by the pad or otherwise. In automatic mode it does nothing: the
+desktop is empty, there is nothing to go back to, and leaving would only make
+the pad dead until guide or start.
+
+Keys and hints are the keyboard's. `Session.padActive` (the last input came from
+a pad; a key or a moving pointer ends that) and `Session.padCount` (as last
+heard; the helper does not run during games) are there for hints for pads.
+
+### When the helper fails
+
+| Situation | What happens |
+|---|---|
+| not built, or cannot be run (exit status 126, 127) | one info line, no further attempt until GameSnack restarts |
+| ends, is not ready within 10 s, or says more than 200 lines a second or 200 characters without a line break | killed if need be, started again after 1, 2, 5 and then every 30 s while the gate is open; one line until it has lasted 30 s |
+
+It runs under `setpriv --pdeathsig`, as it inherits the lock of
+`gamesnack run`. `gamesnack-debug pad` tells `running`, `ready`, `gate`,
+`mayAct`, `keyboard`, `count`, `active` and more.
+
+### Limits
+
+- A pad does not count as input for the compositor: an idle daemon may blank or
+  lock the screen while one browses, and A still acts while the monitors are
+  merely powered off.
+- "The desktop has the focus" is niri's word. A game which reads the pad without
+  having the focus (on another monitor, with the pointer or keyboard moved to the
+  empty desktop) also moves GameSnack, and A there starts a game.
+- GameSnack only reads the pad; whatever else listens to it, such as Steam on
+  its guide button, reacts too.
 
 ## The library: scanning and launching
 
@@ -427,6 +521,11 @@ adapter of its own and `GAMESNACK_SCAN_INTERVAL_MS` and
 window, with `GAMESNACK_LAUNCH_WAIT_MS`. The pointer is `tests/nested/vpointer.c`
 (`zwlr_virtual_pointer_v1`); `tests/shell/probe` is a window that logs what it
 gets, and `tests/shell/floor` a background surface that proves click-through.
+`controller.test.sh` stands a script in for `gamesnack-pad`, which prints what
+is written into a fifo, and locks the nested session with `tests/shell/lock`;
+`controller-pad.test.sh` builds the real one and hides every device from it.
+`lib.sh` points `GAMESNACK_PAD` at nothing, so that no pad which is plugged in
+reaches another test.
 The nested niri has one output, so `output.test.sh` and `auto.test.sh` stand a
 fake `niri` in GameSnack's `PATH`.
 
