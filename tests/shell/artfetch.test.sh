@@ -175,6 +175,19 @@ wait_calls 3
 (($(gap 2) >= 1900000 && $(gap 3) >= 1900000)) || die "too often: $(cat "$calls")"
 end
 
+# A game shown again, which lacks art: due at once, not in an hour.
+begin nothing GAMESNACK_DEBUG=1
+wait_calls 1
+debug setHidden fake:0 true >/dev/null
+scans 2
+calls_are 1 "after hiding"
+debug setHidden fake:0 false >/dev/null
+wait_calls 2
+scans 2
+calls_are 2 "after showing again"
+end
+unset GAMESNACK_DEBUG
+
 # Downloads: a scan right after, which puts them into the library, and no fetch
 # for that scan.
 begin got GAMESNACK_SCAN_INTERVAL_MS=600000

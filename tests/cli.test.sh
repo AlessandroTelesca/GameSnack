@@ -34,13 +34,14 @@ for cli in "$root/bin/gamesnack" "$tmp/gamesnack"; do
         check 0 "usage: gamesnack*files: $root" "" "$cli" $args
     done
     check 0 "gamesnack [0-9]*" "" "$cli" version
-    for cmd in run nav status; do
+    for cmd in run nav status settings; do
         check 1 "" "*$cmd: no Wayland session*" env -u WAYLAND_DISPLAY "$cli" "$cmd"
     done
     check 64 "" "*expected on, off or toggle*" "$cli" nav sideways
     check 64 "" "*unknown command: bogus*usage:*" "$cli" bogus
     check 64 "" "*unknown command: *usage:*" "$cli" ""
     check 64 "" "*refresh: takes no arguments" "$cli" refresh now
+    check 64 "" "*settings: takes no arguments" "$cli" settings now
 done
 
 # refresh, without any session, with an adapter made here: never the real
