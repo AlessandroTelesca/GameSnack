@@ -482,7 +482,7 @@ expect_shown "gone with a window" '.playText == "Play" and (.cards | all(.starti
 stop_probe
 
 # Automatic mode keeps the keys whatever is clicked.
-printf '{"output":"winit"}\n' >"$settings"
+printf '{"output":"winit"%s}\n' "${GAMESNACK_TEST_SETTINGS:+,$GAMESNACK_TEST_SETTINGS}" >"$settings"
 wait_for "automatic mode" status_is '.nav'
 auto_surface() {
     [[ $(layers gamesnack-keys) == *'"keyboard_interactivity":"Exclusive"'* ]]
@@ -509,7 +509,7 @@ status_is '.nav' || die "a click ended automatic mode"
 (($(keyboards) == seen)) || die "automatic mode was remapped"
 press Right
 expect_view "keys work" '.selected == 1'
-printf '{"output":"winit","autoNavigation":false}\n' >"$settings"
+printf '{"output":"winit","autoNavigation":false%s}\n' "${GAMESNACK_TEST_SETTINGS:+,$GAMESNACK_TEST_SETTINGS}" >"$settings"
 nav_ended setting
 
 # One source which holds everything is no choice: no categories, the search stays.

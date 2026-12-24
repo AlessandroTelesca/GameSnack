@@ -31,7 +31,7 @@ at start-up, or when the list changes.
 
 From the bottom: the row of covers, above it the category bar, then the play
 button with the button for the facts, then logo or title and one line of facts.
-Sizes follow the window.
+Sizes follow the window, those of the covers also `cardSize`.
 
 | Control | |
 |---|---|
@@ -241,7 +241,11 @@ therefore waits 100 ms and looks again.
 ### Buttons
 
 `Controller.buttons` maps a button to the name of an action, `actions` says what
-each does; a settings page replaces the former.
+each does. The map is the defaults below with the differences of `buttons` in
+[`settings.json`](#settings-settingsjson); a change releases what is held. The
+d-pad (and with it the left stick) is fixed, and at least one button each has
+to do `accept`, `back` and `settings`: without them nothing could be started or
+left, or the mapping undone, with the pad. `""` makes a button do nothing.
 
 | Button | Action | Covers | With the facts open | Search field | Results of a search |
 |---|---|---|---|---|---|
@@ -301,6 +305,8 @@ changed; `Library.qml` reads the file. Scans run
 | every 5 minutes | |
 | `gamesnack refresh` | the command runs `scan.sh` itself, also without a running GameSnack; its exit status is the scan's |
 
+A change of [`sources`](#settings-settingsjson) starts one as well.
+
 Never two of them at once: a reason that comes up during a scan causes one more
 after it. A scan that takes longer than 60 s is stopped, and killed 5 s later.
 Its warnings are logged when they differ from those of the scan before, so a
@@ -326,6 +332,99 @@ by the activation, `""` again when any new window opens (that of the game cannot
 be told apart), the launch fails, or 15 s have passed. niri does not report
 whether the program could be run at all: a command that does not exist looks
 like a game without a window.
+
+## Settings: `settings.json`
+
+`${XDG_CONFIG_HOME:-~/.config}/gamesnack/settings.json`. Every key may be left
+out. The shell reads it (`Settings.qml`), as do `scan.sh` (`sources`) and
+`artwork.sh` (the key); `backend/settings.sh` is its only writer.
+
+| Key | Value | Default | Effect, at once |
+|---|---|---|---|
+| `output` | name of an output, not empty | `"DP-2"` | the surface moves; navigation mode ends and, on an empty desktop, starts there |
+| `autoNavigation` | `true`, `false` | `true` | see [Automatic mode](#automatic-mode) |
+| `steamGridDbKey` | letters, digits, `._~+/=-`, up to 200 | none | see [Art fetch](#art-fetch) |
+| `onlineArtwork` | `true`, `false` | `true` | the same |
+| `cardSize` | 0.8 to 1.3 | `1` | factor for the covers, see below |
+| `backdrop` | 0 to 1 | `1` | how strongly art and shade cover the wallpaper |
+| `animations` | `true`, `false` | `true` | `false`: nothing moves or fades |
+| `sources` | `{"<adapter>": false}` | all on | a launcher which is off is not scanned and its games are not listed; a change starts a scan |
+| `buttons` | `{"<button>": "<action>"}`, only what differs | see [Buttons](#buttons) | what the gamepad's buttons do |
+
+**One bad value costs only itself**: that key takes its default and one line in
+the log names it, never its value. `onlineArtwork` is the exception: anything
+but `true` or nothing counts as `false`, as `artwork.sh` reads it. A map with one
+bad entry is bad as a whole. A file which is not a JSON object, or cannot be
+read, gives all defaults and one line; for the scan it means every launcher.
+
+- **`cardSize`**. Covers, ring and row follow; so does the number of places in
+  the row. Above 1 the covers grow only as far as the facts panel still fits
+  above the row, so in a low window a large value does little: at 800 x 450 the
+  widest cover is 89 instead of 84 pixels, not 109.
+- **`backdrop`** is the opacity of the hero art and, with it, the strength of
+  the shade. At 0 there is no art and none is read. Behind the facts, title and
+  empty-library line a shade of black at 0.6 stays whatever the value, which
+  leaves about 5.3:1 over a white wallpaper (4.5:1 is needed). At 1 it is
+  exactly the shade without this setting; from 0.9 to 1 the least shade fades
+  into it.
+- **`sources`**. The adapters are `steam`, `heroic`, `lutris`, `shortcuts` and
+  `manual`. An entry of one which is off is dropped, unlike that of a failing
+  one, so that a game of another launcher which was joined with it shows again,
+  and no art is fetched for it. Favorites, hidden marks and history stay in
+  `state.json` and are back with the game. All off is an empty library, not an
+  error.
+
+### Writing: `backend/settings.sh`
+
+```
+settings.sh [--json] set        a JSON object on stdin: the keys to change
+settings.sh [--json] check      whether "set" could write the file
+settings.sh [--json] defaults   every key with its default, ranges, actions
+```
+
+`set` merges: `null` removes a key; in `sources` and `buttons` the entries are
+merged into those stored, and one with `null` or its default is removed. So
+`{"sources": {"heroic": false}}` switches one launcher off and `{"sources": {"heroic": true}}` on
+again. `""` removes the key for SteamGridDB, which is stored trimmed. The change
+comes on stdin, so that the key is in no argument list; no message or temporary
+file holds it that others could read.
+
+- Every value given is checked by the rules above; one bad one and nothing is
+  changed. So is the map of buttons which results.
+- Unknown keys in the file and the user's additions are kept. No write if
+  nothing changes.
+- The file is replaced atomically under a lock and is 0600 after every write,
+  its directory 0700 if made here. A symlink is written through to its target,
+  which keeps the link; a target which is read-only (NixOS) is left alone.
+- A file which is not a JSON object is not overwritten: a copy
+  `settings.json.corrupt-<time>` is made beside it (0600).
+
+Exit status, with `{"ok": false, "warnings": [], "error": {"status", "message",
+"key"}}` under `--json`: 1 cannot read or write, 64 usage, 65 bad input, 75
+another change is still running, 78 the file is not valid. Success:
+`{"ok": true, "warnings": [], "changed": true}`.
+
+### For the settings page: `Settings.qml`
+
+| Member | |
+|---|---|
+| `output`, `autoNavigation`, `onlineArtwork`, `cardSize`, `backdrop`, `animations` | the values in effect |
+| `sources`, `sourceOn(name)` | launchers which are off are `false`; names and titles are `Session.sourceNames` |
+| `buttons` | every button with its action |
+| `hasArtworkKey`, `artworkAllowed` | the key itself is not there |
+| `defaults`, `ranges`, `buttonDefaults`, `actionNames`, `fixedButtons`, `requiredActions` | the rules |
+| `outputs` | `[{name, model}]` of the connected outputs |
+| `ignored`, `fileError` | keys whose values are not used; why the file as a whole is not |
+| `writable`, `writeProblem`, `check()` | whether a change could be saved; call `check()` when opening the page |
+| `change(patch)` | as `set` above. `false`, and `failed`, for a value which is bad by itself |
+| `busy`, `error` | changes on their way; what the last one failed with |
+| `saved(keys)`, `failed(keys, message)` | the changes of `change()` are in the file and in effect, or are not |
+
+`change()` writes one at a time, and what comes within 100 ms or while a write
+runs goes out together, so a slider may call it at every step. Since they go out
+together, one refusal by `settings.sh` (a map of buttons with nothing to leave
+with) takes the whole lot with it: send what belongs together, such as a swap
+of two buttons, in one patch.
 
 ## State: `state.json`
 
@@ -526,6 +625,13 @@ is written into a fifo, and locks the nested session with `tests/shell/lock`;
 `controller-pad.test.sh` builds the real one and hides every device from it.
 `lib.sh` points `GAMESNACK_PAD` at nothing, so that no pad which is plugged in
 reaches another test.
+The settings are covered by `tests/backend/settings.test.sh` (the script) and
+`sources.test.sh` (the scan), `tests/shell/settings.test.sh` (every one changed
+while running; `GAMESNACK_SETTINGS_SCRIPT` stands in another writer, and the
+debug target `gamesnack-settings` has `get`, `rules` and `change`) and
+`tests/ui/settings.test.sh` (what is drawn). `tests/ui/cards-small.test.sh` and
+`cards-large.test.sh` run the layout checks of `controls.test.sh` at both ends
+of `cardSize`, through `GAMESNACK_TEST_SETTINGS`.
 The nested niri has one output, so `output.test.sh` and `auto.test.sh` stand a
 fake `niri` in GameSnack's `PATH`.
 

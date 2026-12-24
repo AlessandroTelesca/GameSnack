@@ -218,8 +218,11 @@ Scope {
     // emits "failed", if a value is bad. Otherwise "saved" or "failed" follows.
     // Changes in quick succession are written as one.
     function change(patch: var): bool {
-        if (!isObject(patch) || Object.keys(patch).length === 0) return false;
-        const copy = JSON.parse(JSON.stringify(patch));
+        if (!isObject(patch)) return false;
+        // JSON would make null of NaN, which removes the key.
+        const copy = JSON.parse(JSON.stringify(patch,
+            (name, value) => typeof value === "number" && !isFinite(value) ? "not a number" : value));
+        if (Object.keys(copy).length === 0) return false;
         for (const key of Object.keys(copy)) {
             const value = copy[key];
             const known = Object.prototype.hasOwnProperty.call(defaults, key);
