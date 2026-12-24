@@ -364,9 +364,9 @@ read, gives all defaults and one line; for the scan it means every launcher.
 - **`backdrop`** is the opacity of the hero art and, with it, the strength of
   the shade. At 0 there is no art and none is read. Behind the facts, title and
   empty-library line a shade of black at 0.6 stays whatever the value, which
-  leaves about 5.3:1 over a white wallpaper (4.5:1 is needed). At 1 it is
-  exactly the shade without this setting; from 0.9 to 1 the least shade fades
-  into it.
+  leaves about 5.3:1 over a white wallpaper (4.5:1 is needed); it fades out to
+  the right over as much room as the text takes. At 1 it is exactly the shade
+  without this setting; from 0.9 to 1 the least shade fades into it.
 - **`sources`**. The adapters are `steam`, `heroic`, `lutris`, `shortcuts` and
   `manual`. An entry of one which is off is dropped, unlike that of a failing
   one, so that a game of another launcher which was joined with it shows again,
