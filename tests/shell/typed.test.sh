@@ -34,7 +34,7 @@ ShellRoot {
     }
 
     Component.onCompleted: {
-        const home = "/home/someone";
+        const home = "/the/home";
         const split = line => Typed.split(line, home);
         const args = (line, want) => same("split " + JSON.stringify(line), split(line), { args: want });
         const refused = line => same("refused " + JSON.stringify(line), split(line).error !== undefined, true);

@@ -719,6 +719,18 @@ marker=MaRkEr-of-a-command
 opened_on_games
 press Return
 at name
+# Undo in one field brings nothing back from another, though both are empty.
+enter "abc"
+chord ctrl a
+press BackSpace
+holds name ""
+press Down
+at command
+chord ctrl z
+enter "x"
+holds command "x"
+fill command ""
+to name
 enter "hello world"
 press Home
 press Right Right
