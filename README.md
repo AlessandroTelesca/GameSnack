@@ -388,11 +388,13 @@ A test file whose tools are missing is reported as `SKIP`.
 
 | Tests | Need |
 |---|---|
-| with nested niri windows | a Wayland session, niri, `qs`, `ccorral`; most also `wtype`, some `pgrep` |
+| with nested niri windows | a Wayland session, niri, `qs`, `ccorral`; most also `wtype`, some `pgrep`, `prlimit` or `gcc` |
 | clicking in those windows | `gcc`, `wayland-scanner`, `pkg-config`, the wayland-client headers |
 | building the native programs | a C compiler, meson and ninja |
 | the controller helper | a C compiler, `pkg-config`, SDL3 development files |
 | Lutris | `sqlite3` |
+| moving to another monitor | `sway`, `qs`, `grim`, `gcc`, `wayland-scanner`, `pkg-config`, the wayland-client headers; opens no window in your session |
+| left alone (takes over a minute) | as for the nested niri windows; a virtual gamepad if SDL3 development files are present |
 
 Do not use the nested windows while they run.
 
