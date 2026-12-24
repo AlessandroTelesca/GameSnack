@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Effects
 import "ui"
+import "ui/Pads.js" as Pads
 
 // Everything that is drawn: the art and the facts of the selected game, the play
 // button, the categories and the carousel. Whatever takes the pointer is a direct
@@ -10,6 +11,8 @@ Item {
     id: shelf
 
     required property Session session
+    // What the gamepad's buttons do, for the hints.
+    required property var buttons
     // Items that must receive pointer input.
     property var hitItems: []
 
@@ -73,6 +76,7 @@ Item {
     readonly property var keyHints: {
         if (!session.navActive) return [];
         const hint = (key, label, rank) => ({ key: key, label: label, rank: rank });
+        if (session.padActive) return padHints(hint);
         const found = [];
         // Without a game there is nothing to choose, play or mark.
         const games = count > 0;
@@ -99,8 +103,48 @@ Item {
             }
             if (games && session.category === "favorites" && session.search === "")
                 found.splice(2, 0, hint("Shift ←→", "Move", 3));
+            // Without games it is the way to get some.
+            found.splice(found.length - 1, 0, hint("S", "Settings", games ? 2 : 8));
         }
         if (session.undoTitle !== "" && !session.searching) found.unshift(hint("U", "Undo", 9));
+        return found;
+    }
+
+    // The same for the buttons of a pad, as the settings have them.
+    function padHints(hint: var): var {
+        const found = [];
+        const games = count > 0;
+        const add = (action, label, rank) => {
+            const name = Pads.button(buttons, action);
+            if (name !== "") found.push(hint(name, label, rank));
+        };
+        const favorite = selectedGame?.favorite ? "Unfavorite" : "Favorite";
+        if (session.searching) {
+            add("accept", "Done", 9);
+            if (games) found.push(hint("D-pad", "Choose", 8));
+            add("back", session.search === "" ? "Close" : "Clear", 10);
+            return found;
+        }
+        if (games) {
+            found.push(hint("←→", "Choose", 6));
+            add("accept", "Play", 9);
+        }
+        if (session.detailsOpen) {
+            if (games) add("favorite", favorite, 8);
+            add("back", "Close details", 10);
+            return found;
+        }
+        if (games) {
+            const category = [Pads.button(buttons, "previousCategory"), Pads.button(buttons, "nextCategory")]
+                .filter(name => name !== "").join("/");
+            if (session.search === "" && category !== "") found.push(hint(category, "Category", 5));
+            add("details", "Details", 4);
+            add("favorite", favorite, 3);
+        }
+        // With nothing open, a mode which came by itself has nothing to leave.
+        if (session.search !== "") add("back", "Clear", 10);
+        else if (!session.navAutomatic) add("back", "Leave", 7);
+        add("settings", "Settings", games ? 2 : 8);
         return found;
     }
 
@@ -150,6 +194,7 @@ Item {
         }
         if (play.visible) items.push(play);
         if (more.visible) items.push(more);
+        if (gear.visible) items.push(gear);
         items.push(...bar.hitItems);
         if (details.visible) items.push(details);
         if (toast.visible) items.push(toast);
@@ -207,6 +252,7 @@ Item {
             info: rect({ width: info.width, height: info.used }, info.x, info.y + info.height - info.used),
             infoShown: info.visible, favorite: info.favorite, playText: play.text,
             more: more.visible ? rect(more, more.x, more.y) : null,
+            settings: gear.visible ? rect(gear, gear.x, gear.y) : null,
             bar: bar.report(),
             details: details.visible ? details.report() : null,
             toast: toast.visible ? toast.report() : null,
@@ -272,6 +318,9 @@ Item {
             // The keys and the wheel win over a pointer on its way.
             if (!shelf.pointing) hover.stop();
             shelf.update();
+        }
+        function onSettingsOpenChanged(): void {
+            hover.stop();
         }
     }
 
@@ -395,7 +444,7 @@ Item {
         textSize: shelf.barText
         closeSize: shelf.closeSize
         start: shelf.margin
-        end: shelf.width - shelf.margin
+        end: gear.x - gap
         middle: shelf.rowTop - Math.round(shelf.shelfSpace / 2)
         onTouched: shelf.session.keysTaken()
         onChosen: key => shelf.session.setCategory(key)
@@ -403,6 +452,23 @@ Item {
         onSearchAsked: shelf.session.openSearch()
         onSearchCleared: shelf.session.closeSearch()
         onHitItemsChanged: shelf.collectHitItems()
+    }
+
+    // Opens the settings page. At the end of the row of the categories, and
+    // there without them as well: an empty library may need a setting.
+    Chip {
+        id: gear
+        visible: shelf.session.library.ready
+        x: shelf.width - shelf.margin - width
+        y: bar.middle - Math.round(height / 2)
+        width: bar.chipHeight
+        height: bar.chipHeight
+        textSize: bar.textSize
+        icon: "gear"
+        activateOnPress: shelf.session.navActive
+        onTouched: shelf.session.keysTaken()
+        onActivated: shelf.session.openSettings("")
+        onVisibleChanged: Qt.callLater(shelf.collectHitItems)
     }
 
     // The rounded outline of a cover, for all cards.
@@ -447,7 +513,7 @@ Item {
             starting: shelf.session.launchingId === gameId
             interactive: gameIndex >= 0 && column >= 0 && column < shelf.places
             peek: gameIndex >= 0 && column === shelf.places
-            navActive: shelf.session.navActive
+            navActive: shelf.session.navActive && !shelf.session.settingsOpen
             searching: shelf.session.searching
             grown: Qt.size(shelf.grownWidth, shelf.grownHeight)
             mask: outline
@@ -499,7 +565,8 @@ Item {
 
     Details {
         id: details
-        visible: shelf.session.detailsOpen && shelf.selectedGame !== null
+        // The settings page lies over it.
+        visible: shelf.session.detailsOpen && shelf.selectedGame !== null && !shelf.session.settingsOpen
         game: shelf.selectedGame
         source: shelf.selectedGame ? shelf.session.sourceName(shelf.selectedGame.source) : ""
         textSize: shelf.detailsText
@@ -523,8 +590,9 @@ Item {
     Toast {
         id: toast
         // In the row of the categories if there is room, else at the top.
-        readonly property bool beside: shelf.width - shelf.margin - implicitWidth >= bar.used + 2 * bar.gap
-        visible: shelf.session.undoTitle !== ""
+        readonly property int limit: gear.x - bar.gap
+        readonly property bool beside: limit - implicitWidth >= bar.used + 2 * bar.gap
+        visible: shelf.session.undoTitle !== "" && !shelf.session.settingsOpen
         title: shelf.session.undoTitle
         textSize: bar.textSize
         closeSize: shelf.closeSize
@@ -532,18 +600,20 @@ Item {
         activateOnPress: shelf.session.navActive
         width: implicitWidth
         height: implicitHeight
-        x: beside ? shelf.width - shelf.margin - width : Math.round((shelf.width - width) / 2)
+        x: beside ? limit - width : Math.round((shelf.width - width) / 2)
         y: beside ? bar.middle - Math.round(height / 2) : Math.round(shelf.margin * 0.4)
         onTouched: shelf.session.keysTaken()
         onUndone: shelf.session.undoHide()
         onDismissed: shelf.session.forgetHidden()
+        onListed: shelf.session.openSettings("hidden")
         onVisibleChanged: Qt.callLater(shelf.collectHitItems)
     }
 
     // Under the row, only while the keys are GameSnack's. Takes no pointer.
     Hints {
         id: hints
-        visible: shelf.session.navActive
+        // The settings page shows its own.
+        visible: shelf.session.navActive && !shelf.session.settingsOpen
         keys: shelf.keyHints
         textSize: Math.max(11, Math.round(shelf.unit * 0.0142))
         room: shelf.width - 2 * shelf.margin

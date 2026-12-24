@@ -35,6 +35,17 @@ Scope {
     property int selectionEnd: 0
     // The panel with the facts of the selected game.
     property bool detailsOpen: false
+    // The settings page is open, always in navigation mode. While it is, the
+    // functions of the keys and the pad below are its own, and nothing happens
+    // on the shelf.
+    property bool settingsOpen: false
+    // The section it was asked to open on, "" for the first one.
+    property string settingsSection: ""
+    // Navigation mode turned itself on (see AutoNav).
+    property bool navAutomatic: false
+    // What is typed into a text field of the settings page. It may be a key, so
+    // no report or log may hold "text".
+    readonly property alias entry: entryState
     // The last input came from a gamepad, and how many there are, as far as is
     // known (see Controller).
     property bool padActive: false
@@ -76,6 +87,11 @@ Scope {
     signal keysTaken
     // "entries", "selected" or both changed; emitted once they agree.
     signal changed
+    // For the settings page: "up", "down", "left", "right", "first", "last",
+    // "page", "section", "accept", "back", "close" or "reset".
+    signal pageInput(name: string, step: int)
+    // A hidden game is shown again, and lacks some of its art.
+    signal artWanted
 
     function startNav(): void {
         if (navActive) return;
@@ -96,6 +112,7 @@ Scope {
         console.info("gamesnack: nav off: " + reason);
         searching = false;
         detailsOpen = false;
+        settingsOpen = false;
         // Without the keyboard nothing can edit a search, and a shelf which shows
         // only its results would look as if games were gone. After a launch they
         // stay until it is over, so that nothing moves meanwhile.
@@ -115,7 +132,7 @@ Scope {
     // Launching ends navigation mode, so that the window of the game gets the
     // keyboard. An entry without a command leaves everything as it is.
     function activate(index: int): void {
-        if (entries.length === 0) return;
+        if (entries.length === 0 || settingsOpen) return;
         select(index);
         console.info("gamesnack: activate " + selected);
         if (!launcher.launch(entries[selected])) return;
@@ -131,47 +148,71 @@ Scope {
         refresh(true);
     }
 
+    // The page needs the keyboard, so this turns navigation mode on.
+    function openSettings(section: string): void {
+        startNav();
+        settingsSection = section;
+        settingsOpen = true;
+    }
+
+    // Through the page, which may have something to undo first.
+    function closeSettings(): void {
+        if (settingsOpen) pageInput("close", 0);
+    }
+
+    // True if the settings page takes it.
+    function toPage(name: string, step: int): bool {
+        if (!settingsOpen) return false;
+        // Which may close the page.
+        pageInput(name, step);
+        return true;
+    }
+
     // What the keys do, one function each, for a controller to call as well.
     // They work at rest too.
     function left(): void {
-        select(selected - 1);
+        if (!toPage("left", 0)) select(selected - 1);
     }
 
     function right(): void {
-        select(selected + 1);
+        if (!toPage("right", 0)) select(selected + 1);
     }
 
     // In the search field: along the results, so that nothing typed is lost.
     function up(): void {
+        if (toPage("up", 0)) return;
         if (searching) left();
         else nextCategory(-1);
     }
 
     function down(): void {
+        if (toPage("down", 0)) return;
         if (searching) right();
         else nextCategory(1);
     }
 
     function first(): void {
-        select(0);
+        if (!toPage("first", 0)) select(0);
     }
 
     function last(): void {
-        select(entries.length - 1);
+        if (!toPage("last", 0)) select(entries.length - 1);
     }
 
     function page(step: int): void {
-        select(selected + step * pageSize);
+        if (!toPage("page", step)) select(selected + step * pageSize);
     }
 
     // Enter: leaves the search field and keeps the results, or plays.
     function accept(): void {
+        if (toPage("accept", 0)) return;
         if (searching) searching = false;
         else activate(selected);
     }
 
     // Escape: closes one thing at a time, navigation mode last.
     function back(): void {
+        if (toPage("back", 0)) return;
         if (searching) closeSearch();
         else if (detailsOpen) detailsOpen = false;
         else if (search !== "") setSearch("");
@@ -180,6 +221,7 @@ Scope {
 
     // The field needs the keyboard, so this turns navigation mode on.
     function openSearch(): void {
+        if (settingsOpen) return;
         startNav();
         searching = true;
     }
@@ -189,16 +231,18 @@ Scope {
         setSearch("");
     }
 
+    // On the page: puts the focused setting back to its default.
     function toggleDetails(): void {
-        detailsOpen = !detailsOpen && entries.length > 0;
+        if (!toPage("reset", 0)) detailsOpen = !detailsOpen && entries.length > 0;
     }
 
     function favorite(): void {
-        if (entries.length > 0) toggleFavorite(entries[selected].id);
+        if (!settingsOpen && entries.length > 0) toggleFavorite(entries[selected].id);
     }
 
     // Moves the selected game in Favorites; elsewhere it is left or right.
     function reorder(step: int): void {
+        if (settingsOpen) return;
         if (category === "favorites" && search === "") move(selectedId, step);
         else select(selected + step);
     }
@@ -206,7 +250,7 @@ Scope {
     // Hides the selected game, or brings it back if it is a hidden one.
     function hide(): void {
         const game = entries[selected];
-        if (game === undefined) return;
+        if (game === undefined || settingsOpen) return;
         const id = game.id;
         const hidden = game.hidden;
         setHidden(id, !hidden);
@@ -216,7 +260,7 @@ Scope {
     }
 
     function undoHide(): void {
-        if (undoable.length === 0) return;
+        if (undoable.length === 0 || settingsOpen) return;
         const id = undoable[undoable.length - 1];
         undoable = undoable.slice(0, -1);
         forgetting.restart();
@@ -253,6 +297,7 @@ Scope {
     }
 
     function nextCategory(step: int): void {
+        if (toPage("section", step)) return;
         const at = categories.findIndex(other => other.key === category);
         const count = categories.length;
         setCategory(categories[(((at < 0 ? 0 : at + step) % count) + count) % count].key);
@@ -277,7 +322,9 @@ Scope {
     }
 
     function setHidden(id: string, hidden: bool): void {
+        const game = !hidden && isHidden(id) ? byId.get(id) : undefined;
         userState.setHidden(id, hidden);
+        if (game !== undefined && !(game.cover && game.hero && game.logo)) artWanted();
     }
 
     // Moves a favorite by "step" places among those shown in Favorites. The first
@@ -436,6 +483,30 @@ Scope {
         selectedId = list[index]?.id ?? "";
         if (list.length === 0) detailsOpen = false;
         changed();
+    }
+
+    QtObject {
+        id: entryState
+
+        property bool active: false
+        property string text
+        property int cursor
+        property int selectionStart
+        property int selectionEnd
+    }
+
+    function beginEntry(): void {
+        endEntry();
+        entryState.active = true;
+    }
+
+    // Forgets what was typed.
+    function endEntry(): void {
+        entryState.active = false;
+        entryState.text = "";
+        entryState.cursor = 0;
+        entryState.selectionStart = 0;
+        entryState.selectionEnd = 0;
     }
 
     Library {

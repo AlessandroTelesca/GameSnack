@@ -1,0 +1,596 @@
+import QtQuick
+import Quickshell
+import "Pads.js" as Pads
+
+// The settings page: a panel beside the shelf, or above its covers in a tall
+// window, so that a change shows behind it. It gets its keys and buttons from
+// Session.pageInput and exists only while it is open. What the sections hold is
+// in their Panes.
+Item {
+    id: sheet
+
+    required property var session
+    // The Settings.
+    required property var prefs
+    // The MonitorTrial.
+    required property var trial
+    // Where the row of covers begins.
+    required property real rowTop
+    // Takes the pointer; a direct child of the window's origin, for the mask.
+    readonly property alias panel: box
+
+    readonly property int unit: Math.min(width, height)
+    readonly property bool upright: height > width
+    // Not smaller than on the panel with the facts.
+    readonly property int smallSize: Math.max(12, Math.round(unit * 0.0165))
+    readonly property int textSize: Math.max(13, Math.round(unit * 0.018))
+    readonly property int margin: Math.max(8, Math.round(unit * 0.03))
+    readonly property int padding: Math.round(textSize * 0.9)
+
+    // The sections, in the order of the tabs. A new one is a Pane here.
+    readonly property var sections: [display, behaviour, launchers, hidden, artwork]
+    property int section: 0
+    // A page opened from a row of the section, or null.
+    property Pane sub: null
+    readonly property Pane pane: trial.active ? confirm : sub ?? sections[section]
+    readonly property bool tabbed: !trial.active && sub === null
+    // What Up and Down step through; "@tabs" is the strip of sections.
+    readonly property var stops: (tabbed ? ["@tabs"] : []).concat(pane.ids.filter(id => !id.startsWith("note:")))
+    property string focusId: ""
+    // Its place in "stops", for when its row goes.
+    property int focusAt: 0
+    // Of the row a sub-page was opened from.
+    property string returnTo: ""
+    readonly property bool revealed: sub !== null && sub.key === "key" && sub.revealed
+
+    // Changes which are on their way to the file, so that a second step goes on
+    // from the first.
+    property var pending: ({})
+    // What the last change did.
+    property string status: ""
+    property bool failed: false
+    // Where the pointer was last seen.
+    property point lastPointer: Qt.point(-1, -1)
+
+    readonly property var names: ({
+        output: "Monitor", autoNavigation: "Ready on an empty desktop", onlineArtwork: "Download missing art",
+        steamGridDbKey: "API key", cardSize: "Cover size", backdrop: "Wallpaper", animations: "Animations",
+        sources: "Launchers", buttons: "Gamepad buttons"
+    })
+    readonly property string banner: {
+        if (prefs.fileError !== "")
+            return "The settings file " + prefs.fileError + ", so the defaults are used and nothing can be "
+                + "saved. Repair or delete " + short(prefs.path) + ".";
+        if (!prefs.writable) return "Nothing can be saved: " + short(prefs.writeProblem) + ".";
+        if (prefs.ignored.length > 0)
+            return "Not understood in the settings file, so the default is used: "
+                + prefs.ignored.map(key => names[key] ?? key).join(", ") + ".";
+        return "";
+    }
+
+    readonly property var keyHints: {
+        const hint = (key, label, rank) => ({ key: key, label: label, rank: rank });
+        const found = [];
+        const spec = focusId === "@tabs" ? null : pane.row(focusId);
+        const usable = spec !== null && (spec.enabled ?? true);
+        const verb = spec === null ? "" : spec.kind === "switch" ? "Toggle" : spec.kind === "field" ? "Save"
+            : spec.kind === "button" ? (spec.action || "Choose") : "";
+        const changes = focusId === "@tabs" || (usable && (spec.kind === "slider" || spec.kind === "switch"));
+        const leave = tabbed ? "Close" : trial.active ? "Go back" : "Back";
+        const resets = usable && spec.reset !== undefined;
+        if (session.padActive) {
+            const add = (action, label, rank) => {
+                const name = Pads.button(prefs.buttons, action);
+                if (name !== "") found.push(hint(name, label, rank));
+            };
+            if (changes) found.push(hint("←→", "Change", 7));
+            if (usable && verb !== "" && spec.kind !== "field") add("accept", verb, 8);
+            if (resets) add("details", "Default", 5);
+            const sectionKeys = [Pads.button(prefs.buttons, "previousCategory"),
+                Pads.button(prefs.buttons, "nextCategory")].filter(name => name !== "").join("/");
+            if (tabbed && sectionKeys !== "") found.push(hint(sectionKeys, "Section", 6));
+            add("back", leave, 10);
+            if (tabbed) add("settings", "Close", 4);
+        } else {
+            found.push(hint("↑↓", "Move", 6));
+            if (changes) found.push(hint("←→", "Change", 7));
+            if (usable && verb !== "") found.push(hint("Enter", verb, 8));
+            if (resets) found.push(hint("Del", "Default", 5));
+            found.push(hint("Esc", leave, 10));
+        }
+        return found;
+    }
+
+    // With "~" for the home directory, as the user knows the file.
+    function short(text: string): string {
+        const home = Quickshell.env("HOME");
+        return home ? text.split(home + "/").join("~/") : text;
+    }
+
+    function value(key: string): var {
+        return pending[key] !== undefined ? pending[key] : prefs[key];
+    }
+
+    function put(key: string, value: var): void {
+        if (!prefs.writable) return;
+        pending = Object.assign({}, pending, { [key]: value });
+        prefs.change({ [key]: value });
+    }
+
+    // The default, by leaving the key out of the file.
+    function restore(key: string): void {
+        if (!prefs.writable) return;
+        pending = Object.assign({}, pending, { [key]: prefs.defaults[key] });
+        prefs.change({ [key]: null });
+    }
+
+    function sourceOn(name: string): bool {
+        return pending["source:" + name] ?? prefs.sourceOn(name);
+    }
+
+    function putSource(name: string, on: bool): void {
+        if (!prefs.writable) return;
+        pending = Object.assign({}, pending, { ["source:" + name]: on });
+        prefs.change({ sources: { [name]: on } });
+    }
+
+    // Opens a sub-page.
+    function open(next: Pane): void {
+        returnTo = focusId;
+        sub = next;
+        next.opened();
+        enter();
+    }
+
+    function close(): void {
+        if (sub === null) return;
+        const last = sub;
+        sub = null;
+        last.closed();
+        select(returnTo, true);
+    }
+
+    // To the row where a pane starts.
+    function enter(): void {
+        view.contentY = 0;
+        const rows = stops.filter(id => id !== "@tabs");
+        select(pane.start !== "" ? pane.start : rows[0] ?? "@tabs", true);
+    }
+
+    // Scrolled into sight if the keys or the pad brought the focus there; a
+    // row under the pointer must not move away from it.
+    function select(id: string, scroll: bool): void {
+        focusId = id;
+        focusAt = Math.max(0, stops.indexOf(id));
+        if (scroll) Qt.callLater(reveal);
+    }
+
+    function show(index: int): void {
+        const onTabs = focusId === "@tabs";
+        section = (index + sections.length) % sections.length;
+        view.contentY = 0;
+        if (onTabs) select("@tabs", true);
+        else enter();
+    }
+
+    function move(step: int): void {
+        const at = Math.max(0, Math.min(stops.length - 1, stops.indexOf(focusId) + step));
+        select(stops[at], true);
+    }
+
+    // As many rows as fit, more or less.
+    function movePage(step: int): void {
+        move(step * Math.max(1, Math.floor(view.height / (textSize * 4)) - 1));
+    }
+
+    function reveal(): void {
+        const at = pane.ids.indexOf(focusId);
+        if (at < 0) {
+            view.contentY = 0;
+            return;
+        }
+        let top = 0;
+        for (let i = 0; i < at; i++)
+            top += (rows.itemAt(i)?.height ?? 0) + list.spacing;
+        const bottom = top + (rows.itemAt(at)?.height ?? 0);
+        const most = Math.max(0, list.height - view.height);
+        const stopped = stops.indexOf(focusId);
+        // At the ends, with the notes before and after them.
+        const low = stopped === (tabbed ? 1 : 0) ? 0 : top;
+        const high = stopped === stops.length - 1 ? list.height : bottom;
+        if (low < view.contentY) view.contentY = low;
+        if (high > view.contentY + view.height) view.contentY = Math.min(top, high - view.height);
+        view.contentY = Math.max(0, Math.min(most, view.contentY));
+    }
+
+    function scroll(by: real): void {
+        view.contentY = Math.max(0, Math.min(Math.max(0, list.height - view.height), view.contentY + by));
+    }
+
+    function activate(): void {
+        if (focusId === "@tabs") {
+            move(1);
+            return;
+        }
+        const spec = pane.row(focusId);
+        if (spec === null || !(spec.enabled ?? true)) return;
+        if (spec.kind === "switch") spec.set(!spec.on);
+        else if (spec.activate !== undefined) spec.activate();
+    }
+
+    function change(step: int): void {
+        if (focusId === "@tabs") {
+            show(section + step);
+            return;
+        }
+        const spec = pane.row(focusId);
+        if (spec === null || !(spec.enabled ?? true)) return;
+        if (spec.kind === "switch") {
+            if (spec.on !== step > 0) spec.set(step > 0);
+        } else if (spec.kind === "slider") {
+            const value = Math.max(spec.from, Math.min(spec.to, Math.round((spec.value + step * spec.step) * 100) / 100));
+            if (value !== spec.value) spec.set(value);
+        }
+    }
+
+    function reset(): void {
+        const spec = focusId === "@tabs" ? null : pane.row(focusId);
+        if (spec !== null && (spec.enabled ?? true) && spec.reset !== undefined) spec.reset();
+    }
+
+    // Escape and B close one thing at a time; Start and the sign close the page.
+    // Neither leaves a monitor on trial behind.
+    function leave(all: bool): void {
+        if (trial.active) trial.revert();
+        else if (sub !== null && !all) close();
+        else session.settingsOpen = false;
+    }
+
+    function input(name: string, step: int): void {
+        switch (name) {
+        case "up": move(-1); break;
+        case "down": move(1); break;
+        case "left": change(-1); break;
+        case "right": change(1); break;
+        case "first": select(stops[tabbed && stops.length > 1 ? 1 : 0], true); break;
+        case "last": select(stops[stops.length - 1], true); break;
+        case "page": movePage(step); break;
+        case "section": if (tabbed) show(section + step); break;
+        case "accept": activate(); break;
+        case "reset": reset(); break;
+        case "back": leave(false); break;
+        case "close": leave(true); break;
+        }
+    }
+
+    // The pointer takes the focus once it has moved. Where it is first seen
+    // counts as where it rests, as the page may have opened under it.
+    function hovered(id: string, position: point): void {
+        const known = lastPointer.x >= 0;
+        const moved = position.x !== lastPointer.x || position.y !== lastPointer.y;
+        lastPointer = position;
+        if (known && moved && focusId !== id) select(id, false);
+    }
+
+    function report(): var {
+        const rect = item => {
+            const at = item.mapToItem(null, 0, 0);
+            return { x: at.x, y: at.y, w: item.width, h: item.height };
+        };
+        const shown = [];
+        for (let i = 0; i < rows.count; i++) {
+            const item = rows.itemAt(i);
+            if (item) shown.push(item.report());
+        }
+        const strip = [];
+        for (let i = 0; i < tabs.count; i++) {
+            const chip = tabs.itemAt(i);
+            if (chip && tabStrip.visible)
+                strip.push({ key: sections[i].key, text: chip.text, note: chip.note, marked: chip.marked,
+                    rect: rect(chip) });
+        }
+        return {
+            section: sections[section].key, sub: pane === sections[section] ? "" : pane.key,
+            title: title.text, focus: focusId, rect: rect(box), close: rect(cross), sign: cross.sign,
+            back: back.visible ? rect(back) : null, tabs: strip, rows: shown, view: rect(view),
+            contentY: view.contentY, contentHeight: list.height,
+            banner: notice.visible ? { text: notice.text, rect: rect(notice), cut: notice.truncated } : null,
+            status: status, failed: failed,
+            hints: { rect: rect(hints), text: hints.text },
+            textSize: textSize, smallSize: smallSize
+        };
+    }
+
+    onStopsChanged: {
+        if (focusId === "") return;
+        const at = stops.indexOf(focusId);
+        if (at >= 0) focusAt = at;
+        else select(stops[Math.max(0, Math.min(stops.length - 1, focusAt))] ?? "@tabs", true);
+    }
+    onWidthChanged: Qt.callLater(reveal)
+    onHeightChanged: Qt.callLater(reveal)
+
+    Component.onCompleted: {
+        prefs.check();
+        const at = sections.findIndex(other => other.key === session.settingsSection);
+        section = Math.max(0, at);
+        enter();
+    }
+    Component.onDestruction: {
+        if (sub !== null) sub.closed();
+        session.endEntry();
+    }
+
+    Connections {
+        target: sheet.session
+        function onPageInput(name: string, step: int): void {
+            sheet.input(name, step);
+        }
+        // Asked for again while open.
+        function onSettingsSectionChanged(): void {
+            const at = sheet.sections.findIndex(other => other.key === sheet.session.settingsSection);
+            if (at < 0 || !sheet.tabbed) return;
+            sheet.focusId = "";
+            sheet.show(at);
+        }
+    }
+
+    Connections {
+        target: sheet.trial
+        function onActiveChanged(): void {
+            if (sheet.trial.active) {
+                if (sheet.sub !== null) sheet.close();
+                sheet.enter();
+            } else {
+                sheet.section = 0;
+                sheet.select("monitor", true);
+            }
+        }
+    }
+
+    Connections {
+        target: sheet.prefs
+        function onBusyChanged(): void {
+            if (!sheet.prefs.busy) sheet.pending = {};
+        }
+        function onSaved(keys: var): void {
+            sheet.status = "Saved";
+            sheet.failed = false;
+            brief.restart();
+        }
+        function onFailed(keys: var, message: string): void {
+            brief.stop();
+            sheet.status = "Not saved: " + message;
+            sheet.failed = true;
+        }
+    }
+
+    Timer {
+        id: brief
+        interval: 2000
+        onTriggered: sheet.status = ""
+    }
+
+    PaneDisplay { id: display; page: sheet }
+    PaneBehaviour { id: behaviour; page: sheet }
+    PaneLaunchers { id: launchers; page: sheet }
+    PaneHidden { id: hidden; page: sheet }
+    PaneArtwork { id: artwork; page: sheet }
+    PaneConfirm { id: confirm; page: sheet }
+
+    Rectangle {
+        id: box
+        width: sheet.upright ? sheet.width - 2 * sheet.margin
+            : Math.round(Math.min(sheet.width - 2 * sheet.margin, Math.max(sheet.textSize * 30, sheet.unit * 0.66)))
+        // In a tall window it stands on the covers and leaves the art above it.
+        height: sheet.upright
+            ? Math.round(Math.min(sheet.textSize * 40,
+                                  Math.max(sheet.textSize * 30, sheet.rowTop - 2 * sheet.margin),
+                                  sheet.height - 2 * sheet.margin))
+            : sheet.height - 2 * sheet.margin
+        x: sheet.upright ? sheet.margin : sheet.width - width - sheet.margin
+        y: sheet.upright ? Math.max(sheet.margin, Math.round(sheet.rowTop) - sheet.margin - height) : sheet.margin
+        radius: Math.round(sheet.textSize * 0.9)
+        // Nearly opaque: covers showing through a panel this large distract.
+        color: "#f8121216"
+        border.width: 1
+        border.color: Theme.edge
+
+        // Takes what misses the controls, so that it does not go through.
+        Press {
+            anchors.fill: parent
+            hoverEnabled: false
+            onTouched: sheet.session.keysTaken()
+        }
+
+        Item {
+            id: header
+            x: sheet.padding
+            y: sheet.padding
+            width: box.width - 2 * sheet.padding
+            height: Math.round(sheet.textSize * 2.1)
+
+            Chip {
+                id: back
+                visible: sheet.sub !== null && !sheet.trial.active
+                anchors.verticalCenter: parent.verticalCenter
+                textSize: sheet.smallSize
+                text: "‹ Back"
+                activateOnPress: true
+                onTouched: sheet.session.keysTaken()
+                onActivated: sheet.close()
+            }
+
+            Text {
+                id: title
+                x: back.visible ? back.width + Math.round(sheet.textSize * 0.7) : Math.round(sheet.textSize * 0.4)
+                width: cross.x - x - sheet.padding / 2
+                anchors.verticalCenter: parent.verticalCenter
+                text: sheet.tabbed ? "Settings" : sheet.pane.title
+                textFormat: Text.PlainText
+                color: Theme.text
+                font.family: Theme.font
+                font.pixelSize: Math.round(sheet.textSize * 1.4)
+                font.weight: Font.Bold
+                elide: Text.ElideRight
+            }
+
+            CloseButton {
+                id: cross
+                x: parent.width - width
+                width: parent.height
+                height: parent.height
+                sign: Math.round(sheet.textSize * 0.75)
+                activateOnPress: true
+                onTouched: sheet.session.keysTaken()
+                onActivated: sheet.session.closeSettings()
+            }
+        }
+
+        // The sections, on as many lines as they take.
+        Rectangle {
+            id: tabStrip
+            readonly property int inset: Math.round(sheet.textSize * 0.3)
+            visible: sheet.tabbed
+            x: sheet.padding
+            y: header.y + header.height + Math.round(sheet.textSize * 0.4)
+            width: header.width
+            height: visible ? flow.height + 2 * inset : 0
+            radius: Math.round(sheet.textSize * 0.9)
+            color: sheet.focusId === "@tabs" ? "#24ffffff" : "transparent"
+            border.width: sheet.focusId === "@tabs" ? Math.max(2, Math.round(sheet.textSize * 0.13)) : 0
+            border.color: Theme.accent
+
+            Flow {
+                id: flow
+                x: tabStrip.inset
+                y: tabStrip.inset
+                width: parent.width - 2 * x
+                spacing: Math.round(sheet.smallSize * 0.35)
+
+                Repeater {
+                    id: tabs
+                    model: sheet.sections.length
+
+                    Chip {
+                        required property int index
+                        textSize: sheet.smallSize
+                        text: sheet.sections[index].title
+                        note: sheet.sections[index].note
+                        marked: index === sheet.section
+                        activateOnPress: true
+                        onTouched: sheet.session.keysTaken()
+                        onActivated: {
+                            sheet.show(index);
+                            sheet.select("@tabs", false);
+                        }
+                        onWheeled: delta => sheet.show(sheet.section + (delta > 0 ? -1 : 1))
+                    }
+                }
+            }
+        }
+
+        Text {
+            id: notice
+            visible: sheet.banner !== ""
+            x: sheet.padding + Math.round(sheet.textSize * 0.55)
+            y: (tabStrip.visible ? tabStrip.y + tabStrip.height : header.y + header.height)
+                + Math.round(sheet.textSize * 0.5)
+            width: box.width - 2 * x
+            text: sheet.banner
+            textFormat: Text.PlainText
+            color: Theme.accentBright
+            font.family: Theme.font
+            font.pixelSize: sheet.smallSize
+            wrapMode: Text.Wrap
+            maximumLineCount: 5
+            elide: Text.ElideRight
+        }
+
+        Item {
+            id: view
+
+            property real contentY: 0
+
+            x: sheet.padding
+            y: notice.y + (notice.visible ? notice.height : 0) + Math.round(sheet.textSize * (notice.visible ? 0.5 : 0))
+            width: header.width
+            height: Math.max(0, footer.y - y - Math.round(sheet.textSize * 0.4))
+            clip: true
+            onHeightChanged: Qt.callLater(sheet.reveal)
+
+            Column {
+                id: list
+                y: -view.contentY
+                width: parent.width - (marker.visible ? marker.width + 4 : 0)
+                spacing: Math.round(sheet.textSize * 0.2)
+                onHeightChanged: sheet.scroll(0)
+
+                Repeater {
+                    id: rows
+                    model: sheet.pane.ids
+
+                    SettingsRow {
+                        page: box.parent
+                        width: list.width
+                    }
+                }
+            }
+
+            // Where the rows are within a longer list.
+            Rectangle {
+                id: marker
+                visible: list.height > view.height
+                x: view.width - width
+                width: Math.max(3, Math.round(sheet.textSize * 0.22))
+                height: Math.max(width * 4, view.height * view.height / Math.max(1, list.height))
+                y: (view.height - height) * view.contentY / Math.max(1, list.height - view.height)
+                radius: width / 2
+                color: "#90ffffff"
+            }
+
+            // Over the rows, which would take the wheel; it takes no clicks.
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.NoButton
+                onWheel: wheel => sheet.scroll(-(wheel.angleDelta.y / 120) * sheet.textSize * 3.5)
+            }
+        }
+
+        Column {
+            id: footer
+            x: sheet.padding
+            y: box.height - height - Math.round(sheet.padding * 0.7)
+            width: header.width
+            spacing: Math.round(sheet.textSize * 0.3)
+
+            // Keeps its height, so that nothing moves when it appears.
+            Text {
+                width: parent.width
+                height: Math.round(sheet.smallSize * 1.4)
+                text: sheet.status
+                textFormat: Text.PlainText
+                color: sheet.failed ? Theme.accentBright : Theme.textDim
+                horizontalAlignment: Text.AlignHCenter
+                font.family: Theme.font
+                font.pixelSize: sheet.smallSize
+                elide: Text.ElideRight
+            }
+
+            Item {
+                width: parent.width
+                height: hints.height
+
+                Hints {
+                    id: hints
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    keys: sheet.keyHints
+                    textSize: sheet.smallSize
+                    room: parent.width
+                    width: implicitWidth
+                    height: implicitHeight
+                }
+            }
+        }
+    }
+}

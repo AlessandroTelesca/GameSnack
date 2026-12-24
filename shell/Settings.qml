@@ -54,6 +54,12 @@ Scope {
     property string fileError: ""
     // The connected outputs, for choosing one.
     readonly property var outputs: Quickshell.screens.map(screen => ({ name: screen.name, model: screen.model }))
+        .concat(Object.keys(standIns).map(name => ({ name: name, model: "Test monitor" })))
+    // For the tests, which have one output only: more names to choose from,
+    // each drawn on the screen named after its "=", or nowhere.
+    readonly property var standIns: (Quickshell.env("GAMESNACK_TEST_OUTPUTS") ?? "").split(",")
+        .filter(entry => entry.includes("="))
+        .reduce((map, entry) => Object.assign(map, { [entry.split("=")[0]]: entry.split("=")[1] }), {})
 
     // Whether settings.sh could write the file, and why not.
     property bool writable: true
@@ -91,6 +97,11 @@ Scope {
     property var queue: []
     property var writing: null
     property int status: -1
+
+    // The name of the screen which shows that output.
+    function screenOf(name: string): string {
+        return Object.prototype.hasOwnProperty.call(standIns, name) ? standIns[name] : name;
+    }
 
     function sourceOn(name: string): bool {
         return !Object.prototype.hasOwnProperty.call(sources, name) || sources[name] !== false;

@@ -8,14 +8,20 @@ ShellRoot {
 
     // Empty while the configured output is missing: never fall back to another one.
     readonly property var targetScreens: settings.ready
-        ? Quickshell.screens.filter(screen => screen.name === settings.output)
+        ? Quickshell.screens.filter(screen => screen.name === settings.screenOf(settings.output))
         : []
     readonly property bool shown: layers.instances.length > 0
     // How many changes of the settings have worked and failed, for the tests.
     property int savedCount: 0
     property int failedCount: 0
-    // The windows have a property called "session", which hides the id there.
+    // The windows and others have properties called "session", "settings" and
+    // "trial", which hide the ids there.
     readonly property Session sessionState: session
+    readonly property Settings settingsState: settings
+    readonly property MonitorTrial trialState: trial
+    // The settings page is to open again once GameSnack is back on the monitor
+    // it was on.
+    property bool comeBack: false
 
     onShownChanged: {
         if (!shown) autoNav.drop("output gone");
@@ -30,6 +36,19 @@ ShellRoot {
         }
     }
 
+    // GameSnack has moved. While the new monitor is on trial the settings page
+    // asks about it there, with the keys and the pointer brought along.
+    function followMonitor(): void {
+        if (!shown) return;
+        if (trial.active && settings.output === trial.to) {
+            session.openSettings("");
+        } else if (comeBack) {
+            comeBack = false;
+            // Not over a window which has been given the focus meanwhile.
+            if (niriState.focusedWindowId === null) session.openSettings("");
+        }
+    }
+
     function statusJson(): string {
         return JSON.stringify({
             nav: session.navActive,
@@ -39,15 +58,33 @@ ShellRoot {
             output: settings.output,
             visible: shown,
             category: session.category,
-            search: session.search
+            search: session.search,
+            settings: session.settingsOpen
         });
     }
 
     Settings {
         id: settings
         // The key surface and the way back belong to the old output.
-        onOutputChanged: autoNav.drop("output gone")
+        onOutputChanged: {
+            autoNav.drop("output gone");
+            Qt.callLater(root.followMonitor);
+        }
         onSourcesEdited: scanner.scan()
+    }
+
+    MonitorTrial {
+        id: trial
+        settings: root.settingsState
+        // To where the user was: on the page, or before a monitor which shows
+        // nothing.
+        onReturning: root.comeBack = session.settingsOpen || !root.shown
+    }
+
+    Binding {
+        target: session
+        property: "navAutomatic"
+        value: autoNav.auto
     }
 
     // What is drawn reads these from the theme.
@@ -74,6 +111,7 @@ ShellRoot {
         // move it, not even if the user leaves while niri is being asked.
         onNavStarted: if (!autoNav.auto) outputFocus.acquire(settings.output)
         onNavEnded: goBack => outputFocus.release(goBack)
+        onArtWanted: artFetch.shownAgain()
     }
 
     OutputFocus { id: outputFocus }
@@ -138,9 +176,10 @@ ShellRoot {
         keyboard: grabbers.instances.some(window => window.focused && window.round === session.navRound)
         onKeyboardChanged: if (keyboard) autoNav.holdIfUnheard = false
         automatic: autoNav.auto
-        onNavRequested: {
+        onNavRequested: page => {
             const held = autoNav.held;
             root.setNav(true);
+            if (page) session.openSettings("");
             // Starting the mode has lifted the hold.
             autoNav.holdIfUnheard = held;
         }
@@ -155,6 +194,8 @@ ShellRoot {
             screen: modelData
             session: root.sessionState
             controller: padController
+            settings: root.settingsState
+            trial: root.trialState
         }
     }
 
@@ -241,6 +282,12 @@ ShellRoot {
 
         function navToggle(): string {
             root.setNav(!session.navActive);
+            return root.statusJson();
+        }
+
+        // The settings page, with the navigation mode it needs.
+        function openSettings(): string {
+            if (root.shown) session.openSettings("");
             return root.statusJson();
         }
     }

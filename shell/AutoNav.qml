@@ -46,6 +46,14 @@ Scope {
         launched = false;
     }
 
+    // Switched off on the settings page, the mode stays until that is closed, or
+    // the page would take itself away.
+    function leave(): void {
+        // Not for "held" or "launched", which are set just before the mode is
+        // ended anyway.
+        if (auto && !((enabled || session.settingsOpen) && desktop)) drop(enabled ? "desktop left" : "setting");
+    }
+
     function forget(): void {
         held = false;
         launched = false;
@@ -60,9 +68,7 @@ Scope {
             return;
         }
         settle.stop();
-        // Not for "held" or "launched", which are set just before the mode is
-        // ended anyway.
-        if (auto && !(enabled && desktop)) drop(enabled ? "desktop left" : "setting");
+        leave();
     }
 
     Connections {
@@ -70,6 +76,10 @@ Scope {
 
         function onNavStarted(): void {
             root.forget();
+        }
+
+        function onSettingsOpenChanged(): void {
+            if (!root.session.settingsOpen) root.leave();
         }
 
         // Also without navigation mode: a click at rest may come first.

@@ -45,6 +45,13 @@ Scope {
         decide.start();
     }
 
+    // A game is shown again and lacks art, which was not asked for while it was
+    // hidden: due now rather than in up to an hour.
+    function shownAgain(): void {
+        last = 0;
+        decide.restart();
+    }
+
     function due(): void {
         if (!allowed || rejected || process.running) return;
         const now = Date.now();

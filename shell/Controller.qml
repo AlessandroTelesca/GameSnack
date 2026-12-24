@@ -18,15 +18,17 @@ Scope {
     // Navigation mode turned itself on.
     required property bool automatic
 
-    // Navigation mode is wanted, as by "gamesnack nav on".
-    signal navRequested
+    // Navigation mode is wanted, as by "gamesnack nav on", and with it the
+    // settings page if so.
+    signal navRequested(settings: bool)
 
     // What a button does, by the name of an action below. "" is nothing. The
     // defaults and what may be changed are in Settings.qml.
     required property var buttons
 
     // repeats: goes on while the button is held. inSearch: also while the search
-    // field is open. wakes: outside navigation mode, asks for it.
+    // field is open. wakes: outside navigation mode, asks for it. On the
+    // settings page every button goes to the page, by way of Session.
     readonly property var actions: ({
         up: { repeats: true, inSearch: true, run: () => root.session.up() },
         down: { repeats: true, inSearch: true, run: () => root.session.down() },
@@ -38,8 +40,7 @@ Scope {
         back: { inSearch: true, run: () => root.back() },
         details: { run: () => root.session.toggleDetails() },
         favorite: { run: () => root.session.favorite() },
-        // The settings page, once there is one, is opened here.
-        settings: { wakes: true, inSearch: true, run: () => {} },
+        settings: { wakes: true, page: true, inSearch: true, run: () => root.settings() },
         nav: { wakes: true, inSearch: true, run: () => {} }
     })
 
@@ -108,16 +109,22 @@ Scope {
         confirm.restart();
     }
 
+    function settings(): void {
+        if (session.settingsOpen) session.closeSettings();
+        else session.openSettings("");
+    }
+
     function accept(): void {
-        // Only keeps the results.
-        if (session.searching) {
+        // Nothing is started there. Only keeps the results in the field.
+        if (session.settingsOpen || session.searching) {
             session.accept();
             return;
         }
         const game = session.selectedId;
         const round = session.navRound;
         later(() => {
-            if (root.mayAct && !root.session.searching && root.session.navRound === round
+            if (root.mayAct && !root.session.searching && !root.session.settingsOpen
+                    && root.session.navRound === round
                     && root.session.selectedId === game)
                 root.session.accept();
         });
@@ -126,7 +133,9 @@ Scope {
     // In automatic mode there is nothing to go back to from the covers: leaving
     // would only make the pad dead until the mode is asked for again.
     function back(): void {
-        if (session.searching || session.detailsOpen || session.search !== "" || !automatic) session.back();
+        if (session.settingsOpen || session.searching || session.detailsOpen || session.search !== ""
+                || !automatic)
+            session.back();
     }
 
     function press(key: string): void {
@@ -138,13 +147,13 @@ Scope {
                 later(() => {
                     if (!root.mayWake) return;
                     root.session.padActive = true;
-                    root.navRequested();
+                    root.navRequested(action.page ?? false);
                 });
             return;
         }
         if (!mayAct) return;
         session.padActive = true;
-        if (session.searching && !action.inSearch) return;
+        if (session.searching && !session.settingsOpen && !action.inSearch) return;
         held.add(key);
         action.run();
     }

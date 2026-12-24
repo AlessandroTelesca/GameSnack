@@ -16,6 +16,7 @@ commands:
   version              print the version
   run                  run the desktop layer in the foreground
   nav [on|off|toggle]  switch navigation mode (default: toggle)
+  settings             open the settings page
   status               print the state of the running layer as JSON
   refresh              rescan the library, also while nothing runs
   add --title T [--cover F] [--hero F] [--logo F] -- COMMAND [ARGS...]
@@ -125,12 +126,21 @@ manage() {
         "$sub" "$reason" >&2
 }
 
+settings() {
+    local reply
+    (($# == 0)) || fail "takes no arguments" 64
+    need_session
+    reply=$(ipc openSettings)
+    [[ $reply != *'"visible":false'* ]] || fail "nothing is shown (is the configured output connected?)"
+}
+
 command=${1-help}
 case $command in
     help | -h | --help) usage ;;
     version) printf 'gamesnack %s\n' "$version" ;;
     run) run ;;
     nav) nav "${@:2}" ;;
+    settings) settings "${@:2}" ;;
     status)
         need_session
         ipc status

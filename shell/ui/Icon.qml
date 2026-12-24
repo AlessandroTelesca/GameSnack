@@ -5,7 +5,7 @@ import QtQuick.Shapes
 Item {
     id: icon
 
-    // "star", "star-outline", "search" or "close".
+    // "star", "star-outline", "search", "close" or "gear".
     property string name
     readonly property bool outlined: name === "star-outline"
     property color color: Theme.text
@@ -69,6 +69,44 @@ Item {
             startX: icon.size * 0.66
             startY: icon.size * 0.66
             PathLine { x: icon.size * 0.92; y: icon.size * 0.92 }
+        }
+    }
+
+    // Eight teeth around a hole.
+    Shape {
+        anchors.fill: parent
+        visible: icon.name === "gear"
+        preferredRendererType: Shape.CurveRenderer
+
+        ShapePath {
+            strokeWidth: -1
+            fillColor: icon.color
+            fillRule: ShapePath.OddEvenFill
+
+            PathPolyline {
+                path: {
+                    const points = [];
+                    for (let tooth = 0; tooth <= 8; tooth++) {
+                        // Up the flank, along the tip and down to the next gap.
+                        for (const [turn, radius] of [[-0.3, 0.36], [-0.17, 0.5], [0.17, 0.5], [0.3, 0.36]]) {
+                            if (tooth === 8 && turn > -0.3) break;
+                            const angle = (tooth + turn) * Math.PI / 4;
+                            points.push(Qt.point(icon.size * (0.5 + radius * Math.sin(angle)),
+                                                 icon.size * (0.5 - radius * Math.cos(angle))));
+                        }
+                    }
+                    return points;
+                }
+            }
+
+            PathAngleArc {
+                centerX: icon.size * 0.5
+                centerY: icon.size * 0.5
+                radiusX: icon.size * 0.15
+                radiusY: icon.size * 0.15
+                startAngle: 0
+                sweepAngle: 360
+            }
         }
     }
 

@@ -18,6 +18,12 @@ Rectangle {
     signal touched
     signal undone
     signal dismissed
+    // The list of all hidden games was asked for.
+    signal listed
+
+    // The link to that list, left out where it would crowd out the title.
+    readonly property bool linked: room >= textSize * 24
+    readonly property real linkWidth: linked ? list.width + padding : 0
 
     function report(): var {
         const rect = item => {
@@ -26,12 +32,12 @@ Rectangle {
         };
         return {
             rect: rect(toast), message: rect(message), undo: rect(undo), close: rect(cross), sign: cross.sign,
-            text: message.text
+            list: linked ? rect(list) : null, text: message.text
         };
     }
 
     implicitWidth: Math.min(room, Math.ceil(message.implicitWidth + message.x) + textGap + undo.width
-                                  + cross.width + 2 * padding)
+                                  + linkWidth + cross.width + 2 * padding)
     implicitHeight: undo.height + 2 * padding
     radius: height / 2
     color: Theme.panel
@@ -58,8 +64,20 @@ Rectangle {
     }
 
     Chip {
-        id: undo
+        id: list
+        visible: toast.linked
         x: cross.x - width - toast.padding
+        anchors.verticalCenter: parent.verticalCenter
+        textSize: toast.textSize
+        text: "All hidden"
+        activateOnPress: toast.activateOnPress
+        onTouched: toast.touched()
+        onActivated: toast.listed()
+    }
+
+    Chip {
+        id: undo
+        x: cross.x - toast.linkWidth - width - toast.padding
         anchors.verticalCenter: parent.verticalCenter
         textSize: toast.textSize
         text: "Undo"

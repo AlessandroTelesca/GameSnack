@@ -5,7 +5,8 @@ import Quickshell.Wayland
 // Holds the keyboard during navigation mode, and exists only then. niri gives
 // on-demand focus to a newly mapped surface, not to one that merely changes its
 // keyboard interactivity, and remapping the cards would make them blink. What
-// the keys do is in Session; the search field is shown by the shelf.
+// the keys do is in Session; the search field is shown by the shelf, and the
+// text fields of the settings page by the page.
 //
 // Automatic mode asks for exclusive focus instead. On the bottom layer niri
 // honours it only while no window has the focus, any other surface that wants
@@ -36,9 +37,19 @@ PanelWindow {
         visible = true;
     }
 
-    // Gives the keys to the search field or to the commands.
+    // Gives the keys to a text field of the settings page, the search field or
+    // the commands.
     function aim(): void {
-        if (!session.searching) {
+        if (session.entry.active) {
+            typing.text = session.entry.text;
+            typing.cursorPosition = typing.length;
+            typing.forceActiveFocus();
+            reportEntry();
+            return;
+        }
+        // Nothing typed stays behind.
+        typing.text = "";
+        if (!session.searching || session.settingsOpen) {
             commands.forceActiveFocus();
             return;
         }
@@ -52,6 +63,64 @@ PanelWindow {
         session.cursor = field.cursorPosition;
         session.selectionStart = field.selectionStart;
         session.selectionEnd = field.selectionEnd;
+    }
+
+    function reportEntry(): void {
+        const entry = session.entry;
+        if (!entry.active) return;
+        entry.cursor = typing.cursorPosition;
+        entry.selectionStart = typing.selectionStart;
+        entry.selectionEnd = typing.selectionEnd;
+    }
+
+    // Ctrl+, opens the settings page and closes it.
+    function settingsChord(event: var): bool {
+        if (event.key !== Qt.Key_Comma || !(event.modifiers & Qt.ControlModifier)
+                || (event.modifiers & (Qt.AltModifier | Qt.MetaModifier)))
+            return false;
+        if (!event.isAutoRepeat) {
+            if (session.settingsOpen) session.closeSettings();
+            else session.openSettings("");
+        }
+        return true;
+    }
+
+    // Keys of the settings page which mean the same with and without one of its
+    // text fields. True if it was one.
+    function pageCommon(event: var): bool {
+        switch (event.key) {
+        case Qt.Key_Tab:
+            session.down();
+            return true;
+        case Qt.Key_Backtab:
+            session.up();
+            return true;
+        }
+        return settingsChord(event) || common(event);
+    }
+
+    // All keys of the settings page without a text field.
+    function pageCommand(event: var): bool {
+        if (pageCommon(event)) return true;
+        switch (event.key) {
+        case Qt.Key_Left:
+            session.left();
+            break;
+        case Qt.Key_Right:
+            session.right();
+            break;
+        case Qt.Key_Home:
+            session.first();
+            break;
+        case Qt.Key_End:
+            session.last();
+            break;
+        case Qt.Key_Delete:
+        case Qt.Key_Backspace:
+            if (!event.isAutoRepeat) session.pageInput("reset", 0);
+            break;
+        }
+        return true;
     }
 
     // Keys which mean the same with and without the field. True if it was one.
@@ -84,7 +153,8 @@ PanelWindow {
     }
 
     function command(event: var): bool {
-        if (common(event)) return true;
+        if (session.settingsOpen) return pageCommand(event);
+        if (common(event) || settingsChord(event)) return true;
         const once = !event.isAutoRepeat;
         const shift = event.modifiers & Qt.ShiftModifier;
         switch (event.key) {
@@ -120,6 +190,9 @@ PanelWindow {
             return true;
         case Qt.Key_I:
             if (once) session.toggleDetails();
+            return true;
+        case Qt.Key_S:
+            if (once) session.openSettings("");
             return true;
         // Only with the facts of the game in sight.
         case Qt.Key_H:
@@ -163,8 +236,20 @@ PanelWindow {
             if (field.text !== window.session.search) field.text = window.session.search;
         }
 
+        function onSettingsOpenChanged(): void {
+            window.aim();
+        }
+
         function onKeysTaken(): void {
             window.reclaim();
+        }
+    }
+
+    Connections {
+        target: window.session.entry
+
+        function onActiveChanged(): void {
+            window.aim();
         }
     }
 
@@ -214,7 +299,34 @@ PanelWindow {
                 window.session.padActive = false;
                 // Tab would be typed.
                 event.accepted = window.round === window.session.navRound
-                    && (window.common(event) || event.key === Qt.Key_Tab);
+                    && (window.common(event) || window.settingsChord(event) || event.key === Qt.Key_Tab);
+            }
+        }
+
+        // For a text field of the settings page, which may hold a key: it is
+        // drawn there, as dots, and cannot be copied out of here.
+        TextInput {
+            id: typing
+            opacity: 0
+            echoMode: TextInput.Password
+            inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
+            // Longer than a key may be, so that one which is too long is seen
+            // to be, rather than cut.
+            maximumLength: 512
+            onCursorVisibleChanged: if (cursorVisible) cursorVisible = false
+            // Also after a paste.
+            onTextChanged: {
+                if (window.session.entry.active) window.session.entry.text = text;
+            }
+            onTextEdited: window.session.padActive = false
+            onCursorPositionChanged: window.reportEntry()
+            onSelectionStartChanged: window.reportEntry()
+            onSelectionEndChanged: window.reportEntry()
+
+            Keys.priority: Keys.BeforeItem
+            Keys.onPressed: event => {
+                window.session.padActive = false;
+                event.accepted = window.round === window.session.navRound && window.pageCommon(event);
             }
         }
     }

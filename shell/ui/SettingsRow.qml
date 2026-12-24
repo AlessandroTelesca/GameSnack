@@ -1,0 +1,333 @@
+import QtQuick
+
+// One row of the settings page, drawn from its description (see Pane): the label
+// with its value or button at the right, then what it needs below, over the
+// whole width.
+Rectangle {
+    id: row
+
+    required property string modelData
+    // The SettingsPage.
+    required property var page
+
+    readonly property var spec: page.pane.row(modelData) ?? ({ kind: "note", text: "" })
+    readonly property string kind: spec.kind
+    readonly property bool note: kind === "note"
+    readonly property bool usable: spec.enabled ?? true
+    readonly property bool focused: page.focusId === modelData
+    readonly property int textSize: page.textSize
+    readonly property int smallSize: page.smallSize
+    readonly property int padding: Math.round(textSize * 0.55)
+    // Of the line with the label; it does not change with the focus.
+    readonly property int lineHeight: Math.round(smallSize * 2.05)
+
+    height: column.height + 2 * (note ? Math.round(padding * 0.6) : padding)
+    radius: Math.round(textSize * 0.6)
+    color: focused ? "#24ffffff" : "transparent"
+    border.width: focused ? Math.max(2, Math.round(textSize * 0.13)) : 0
+    border.color: Theme.accent
+
+    // What is where, for the tests. Never what a field holds.
+    function report(): var {
+        const rect = item => {
+            const at = item.mapToItem(null, 0, 0);
+            return { x: at.x, y: at.y, w: item.width, h: item.height };
+        };
+        const found = {
+            id: modelData, kind: kind, enabled: usable, focused: focused, rect: rect(row),
+            label: spec.label ?? "", detail: spec.detail ?? (note ? spec.text : ""),
+            labelCut: label.visible && label.truncated,
+            // Only a text that is meant to be on one line may be cut.
+            detailCut: (detail.visible && detail.truncated) && !(spec.elide ?? false),
+            value: kind === "slider" ? spec.text : "", mark: spec.mark ?? "", on: spec.on ?? null,
+            reset: reset.visible ? rect(reset) : null,
+            chip: action.visible ? rect(action) : null,
+            action: action.visible ? action.text : "",
+            track: slider.visible ? rect(slider) : null
+        };
+        if (kind === "field") {
+            const entry = page.session.entry;
+            found.field = { length: entry.text.length, revealed: page.revealed, caret: caret.visible,
+                shown: page.revealed ? "" : typed.text };
+        }
+        return found;
+    }
+
+    Press {
+        anchors.fill: parent
+        visible: !row.note
+        activateOnPress: true
+        onTouched: row.page.session.keysTaken()
+        onActivated: {
+            row.page.select(row.modelData, false);
+            row.page.activate();
+        }
+        onPositionChanged: mouse => row.page.hovered(row.modelData, mapToItem(null, mouse.x, mouse.y))
+    }
+
+    Column {
+        id: column
+        x: row.padding + (row.note ? 0 : Math.round(row.textSize * 0.15))
+        anchors.verticalCenter: parent.verticalCenter
+        width: parent.width - 2 * x
+        spacing: Math.round(row.textSize * 0.25)
+
+        Text {
+            visible: row.note
+            width: parent.width
+            text: row.spec.text ?? ""
+            textFormat: Text.PlainText
+            color: row.spec.warning ? Theme.accentBright : Theme.textDim
+            opacity: row.spec.warning ? 1 : 0.8
+            font.family: Theme.font
+            font.pixelSize: row.smallSize
+            wrapMode: Text.Wrap
+        }
+
+        Item {
+            visible: !row.note && row.kind !== "field"
+            width: parent.width
+            height: row.lineHeight
+
+            Text {
+                id: label
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.max(0, right.x - Math.round(row.textSize * 0.6))
+                text: row.spec.label ?? ""
+                textFormat: Text.PlainText
+                color: Theme.text
+                opacity: row.usable ? 1 : 0.55
+                font.family: Theme.font
+                font.pixelSize: row.textSize
+                font.weight: Font.DemiBold
+                elide: Text.ElideRight
+            }
+
+            Row {
+                id: right
+                x: parent.width - width
+                height: parent.height
+                spacing: Math.round(row.textSize * 0.6)
+
+                Chip {
+                    id: reset
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: row.focused && row.usable && row.spec.reset !== undefined
+                    textSize: row.smallSize
+                    text: "Default"
+                    activateOnPress: true
+                    onTouched: row.page.session.keysTaken()
+                    onActivated: row.spec.reset()
+                }
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: text !== ""
+                    width: Math.min(implicitWidth, Math.round(column.width * 0.4))
+                    text: row.kind === "slider" ? row.spec.text : row.spec.mark ?? ""
+                    textFormat: Text.PlainText
+                    color: row.spec.mark === "Current" ? Theme.accent : Theme.textDim
+                    opacity: row.usable ? 1 : 0.55
+                    font.family: Theme.font
+                    font.pixelSize: row.smallSize
+                    font.weight: Font.Medium
+                    elide: Text.ElideRight
+                }
+
+                Chip {
+                    id: action
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: (row.spec.action ?? "") !== ""
+                    opacity: row.usable ? 1 : 0.45
+                    textSize: row.smallSize
+                    text: row.spec.action ?? ""
+                    marked: row.focused && row.usable
+                    activateOnPress: true
+                    onTouched: row.page.session.keysTaken()
+                    onActivated: {
+                        row.page.select(row.modelData, false);
+                        row.page.activate();
+                    }
+                }
+
+                // A switch: a knob which is at the right and lit when on.
+                Rectangle {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: row.kind === "switch"
+                    opacity: row.usable ? 1 : 0.45
+                    width: Math.round(row.textSize * 2.6)
+                    height: Math.round(row.textSize * 1.4)
+                    radius: height / 2
+                    color: row.spec.on ? Theme.accent : "#40ffffff"
+                    border.width: 1
+                    border.color: row.spec.on ? Theme.accent : "#70ffffff"
+
+                    Rectangle {
+                        width: parent.height - 6
+                        height: width
+                        radius: width / 2
+                        y: 3
+                        x: row.spec.on ? parent.width - width - 3 : 3
+                        color: row.spec.on ? Theme.accentText : Theme.text
+                    }
+                }
+            }
+        }
+
+        Item {
+            id: slider
+            visible: row.kind === "slider"
+            width: parent.width
+            height: Math.round(row.textSize * 1.5)
+
+            readonly property real ratio: row.kind === "slider"
+                ? Math.max(0, Math.min(1, (row.spec.value - row.spec.from) / (row.spec.to - row.spec.from))) : 0
+            readonly property int knob: Math.round(row.textSize * 1.15)
+
+            function setAt(x: real): void {
+                const spec = row.spec;
+                if (!row.usable) return;
+                const at = Math.max(0, Math.min(1, (x - knob / 2) / (width - knob)));
+                const steps = Math.round(at * (spec.to - spec.from) / spec.step);
+                const value = Math.round((spec.from + steps * spec.step) * 100) / 100;
+                if (value !== spec.value) spec.set(value);
+            }
+
+            Rectangle {
+                x: slider.knob / 2
+                anchors.verticalCenter: parent.verticalCenter
+                width: parent.width - slider.knob
+                height: Math.max(4, Math.round(row.textSize * 0.3))
+                radius: height / 2
+                color: "#40ffffff"
+
+                Rectangle {
+                    width: parent.width * slider.ratio
+                    height: parent.height
+                    radius: height / 2
+                    color: row.usable ? Theme.accent : "#80ffffff"
+                }
+            }
+
+            Rectangle {
+                x: (parent.width - width) * slider.ratio
+                anchors.verticalCenter: parent.verticalCenter
+                width: slider.knob
+                height: width
+                radius: width / 2
+                color: row.usable ? Theme.text : "#909090"
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                preventStealing: true
+                hoverEnabled: true
+                onPressed: mouse => {
+                    row.page.session.keysTaken();
+                    row.page.select(row.modelData, false);
+                    slider.setAt(mouse.x);
+                }
+                onPositionChanged: mouse => {
+                    if (pressed) slider.setAt(mouse.x);
+                    else row.page.hovered(row.modelData, mapToItem(null, mouse.x, mouse.y));
+                }
+            }
+        }
+
+        // The text field. What is typed comes from the key surface.
+        Rectangle {
+            id: field
+            visible: row.kind === "field"
+            width: parent.width
+            height: Math.round(row.textSize * 2.3)
+            radius: Math.round(row.textSize * 0.5)
+            color: "#60000000"
+            border.width: 1
+            border.color: row.focused ? Theme.accent : "#60ffffff"
+
+            readonly property var entry: row.page.session.entry
+            readonly property string shown: row.kind !== "field" ? ""
+                : row.page.revealed ? entry.text : "•".repeat(entry.text.length)
+
+            function widthTo(length: int): real {
+                return letters.advanceWidth(shown.slice(0, length));
+            }
+
+            FontMetrics {
+                id: letters
+                font: typed.font
+            }
+
+            Item {
+                id: line
+                x: Math.round(row.textSize * 0.6)
+                width: parent.width - 2 * x
+                height: parent.height
+                clip: true
+
+                // Scrolled so that the cursor is in sight.
+                Item {
+                    x: Math.min(0, line.width - field.widthTo(field.entry.cursor) - 2)
+                    height: parent.height
+
+                    Rectangle {
+                        visible: field.entry.selectionEnd > field.entry.selectionStart
+                        x: field.widthTo(field.entry.selectionStart)
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: field.widthTo(field.entry.selectionEnd) - x
+                        height: Math.round(row.textSize * 1.35)
+                        color: "#60f2b25c"
+                    }
+
+                    Text {
+                        id: typed
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: field.shown
+                        textFormat: Text.PlainText
+                        color: Theme.text
+                        font.family: Theme.font
+                        font.pixelSize: row.textSize
+                    }
+
+                    // Does not blink: that would draw for as long as it is there.
+                    Rectangle {
+                        id: caret
+                        visible: row.kind === "field" && field.entry.active
+                        x: field.widthTo(field.entry.cursor)
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Math.max(1, Math.round(row.textSize * 0.1))
+                        height: Math.round(row.textSize * 1.25)
+                        color: Theme.accent
+                    }
+                }
+
+                Text {
+                    visible: field.shown === ""
+                    anchors.verticalCenter: parent.verticalCenter
+                    x: Math.round(row.textSize * 0.4)
+                    width: parent.width - x
+                    text: "Paste your key"
+                    textFormat: Text.PlainText
+                    color: Theme.textDim
+                    opacity: 0.6
+                    font: typed.font
+                    elide: Text.ElideRight
+                }
+            }
+        }
+
+        Text {
+            id: detail
+            visible: !row.note && text !== ""
+            width: parent.width
+            text: row.spec.detail ?? ""
+            textFormat: Text.PlainText
+            color: Theme.textDim
+            opacity: 0.75
+            font.family: Theme.font
+            font.pixelSize: row.smallSize
+            wrapMode: (row.spec.elide ?? false) ? Text.NoWrap : Text.Wrap
+            elide: (row.spec.elide ?? false) ? Text.ElideRight : Text.ElideNone
+        }
+    }
+}

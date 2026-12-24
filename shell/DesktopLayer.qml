@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import "ui"
 
 // The visible surface and its input region. What is drawn lives in Shelf, and
 // the keyboard in KeyGrabber: this surface never takes it.
@@ -10,6 +11,8 @@ PanelWindow {
 
     required property Session session
     required property Controller controller
+    required property Settings settings
+    required property MonitorTrial trial
 
     anchors {
         top: true
@@ -27,13 +30,14 @@ PanelWindow {
 
     // Input reaches only the hit items; everything else clicks through. A Region
     // follows its item's own x, y, width and height, not those of its parents.
+    // With the settings page open it is the page alone.
     mask: Region {
         regions: hitRegions.instances
     }
 
     Variants {
         id: hitRegions
-        model: shelf.hitItems
+        model: settingsPage.item ? [settingsPage.item.panel] : shelf.hitItems
 
         Region {
             required property Item modelData
@@ -41,11 +45,29 @@ PanelWindow {
         }
     }
 
-    Shelf {
-        id: shelf
-        // Must stay at the window origin, see the mask.
+    Item {
+        // Must stay at the window origin, as must what fills it, see the mask.
         anchors.fill: parent
-        session: window.session
+
+        Shelf {
+            id: shelf
+            anchors.fill: parent
+            session: window.session
+            buttons: window.settings.buttons
+        }
+
+        // Nothing of the settings page exists while it is closed.
+        Loader {
+            id: settingsPage
+            anchors.fill: parent
+            active: window.session.settingsOpen
+            sourceComponent: SettingsPage {
+                session: window.session
+                prefs: window.settings
+                trial: window.trial
+                rowTop: shelf.rowTop
+            }
+        }
 
         // A pointer that moves has the last word over the pad. Where it rests,
         // events come as well, when something moves under it.
@@ -71,6 +93,11 @@ PanelWindow {
 
         function select(index: int): void {
             window.session.select(index);
+        }
+
+        // The settings page, "null" while it is closed. Never what is typed.
+        function page(): string {
+            return JSON.stringify(settingsPage.item ? settingsPage.item.report() : null);
         }
 
         function view(): string {
@@ -130,7 +157,7 @@ PanelWindow {
                 nav: session.navActive, searching: session.searching, search: session.search,
                 cursor: session.cursor, details: session.detailsOpen, undoable: session.undoable,
                 launching: session.launchingId, category: session.category, selectedId: session.selectedId,
-                pageSize: session.pageSize
+                pageSize: session.pageSize, settings: session.settingsOpen
             });
         }
     }
