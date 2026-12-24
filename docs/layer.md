@@ -41,6 +41,7 @@ Sizes follow the window, those of the covers also `cardSize`.
 | Facts (`i`, or `I`) | title, source, last played (date), playtime, starts from GameSnack if any, and buttons for favorite and hide (D16). It follows the selection. Right of the facts line; in a narrow or portrait window in its place |
 | Favorite mark | a star on the cover and before the facts line |
 | Hidden | a message with `Undo`, `All hidden` (if there is room) and `×`, in the row of the bar if there is room, else at the top, for 20 s after the last change to it. Several hidden games come back one by one. `All hidden` opens the list in the [settings page](#the-settings-page), which afterwards is the only way to bring a game back |
+| Could not start | after a [start which failed](#the-library-scanning-and-launching): `Could not start <title>`, the reason under it and `×`, where the message about hiding goes, for 10 s |
 | Settings | the gear at the right end of the row of the bar, also with no games |
 | Starting | while `launchingId` is set, its cover is dimmed and says `Starting…`, and so does the play button while that game is selected. Nothing moves |
 | Hints | one line under the row with the main keys of the state, only in navigation mode; with the buttons of a pad instead while the last input came from one (`Session.padActive`), named by the map in effect. What does not fit is left out. It takes no pointer |
@@ -532,8 +533,28 @@ and nothing is drawn.
 
 `Launcher.qml` starts the `launch` array of an entry with
 `niri msg action spawn -- ...`, so the game is a child of niri and outlives
-GameSnack. The arguments are untrusted and pass through no shell; niri itself
-expands a `~/` at the start of the first one, the program.
+GameSnack. The arguments are untrusted: a short bash script gets them as its
+arguments, never as code, and hands them on as they are. niri itself expands a
+`~/` at the start of the first one, the program.
+
+niri answers success whether or not there is such a program, so the script looks
+for it first. Only the program is looked at, the first word: what `env`,
+`flatpak run` or `steam` are given is not.
+
+| The program | Is refused when |
+|---|---|
+| a path from `/` or `~/` | there is no such file (`is not installed`), or it is not an executable regular file (`cannot be run`) |
+| a name or a relative path | GameSnack's `PATH` does not have it **and** niri does not either (`is not installed`) |
+
+For the second kind niri is asked through a `sh` which it spawns itself, so that
+the answer is by the `PATH` (also one set in `environment {}` of niri's
+configuration) and the working directory that the game would have. The `sh`
+writes it into a file under `XDG_RUNTIME_DIR`, for which the script waits about
+1 s. Without an answer the game is started: not finding out is no reason to
+refuse. A name in GameSnack's `PATH` is not asked about, so a start as usual is
+one `niri msg` call. (The service gets its `PATH` from the systemd user manager,
+as `niri.service` does; they differ when niri's configuration sets one, or the
+manager's changed since either started.)
 
 | Situation | What happens |
 |---|---|
@@ -541,13 +562,27 @@ expands a `~/` at the start of the first one, the program.
 | entry without a command | one warning, nothing else changes |
 | the same game again within 15 s, no new window since | `gamesnack: already starting <id>`, nothing is started; navigation mode ends all the same |
 | another game meanwhile | started |
-| niri missing, failing, or silent for 3 s | one warning, `gamesnack: cannot launch <id>: ...`; the same game may be tried again at once |
+| no such program, or niri missing, failing, or silent for 3 s | the start has failed: one warning, `gamesnack: cannot launch <id>: ...`, and a message |
+
+A start which has **failed** records nothing: no `history`, no place kept, no
+move into Recent. `launchingId` is cleared, so the same game may be tried again
+at once, automatic mode and the pad come back as after any launch, and a search
+kept for the launch ends. The message is `Could not start <title>` with
+`<program> is not installed`, `<program> cannot be run` or, for every trouble
+with niri, `niri did not answer`; title and program name (without its
+directories) are shown as plain text, control characters replaced. It goes after
+10 s or with `×`. The settings page lies over it and stops its time, so it is
+there when the page closes. While it is shown it stands in the place of the
+message about a hidden game, which returns afterwards if its 20 s are not over;
+`U` works all along, and hiding another game replaces the failure. The next
+start takes it away.
 
 `Session.launchingId` is the id of the game on its way, for the UI to show: set
 by the activation, `""` again when any new window opens (that of the game cannot
 be told apart), the launch fails, or 15 s have passed. niri does not report
-whether the program could be run at all: a command that does not exist looks
-like a game without a window.
+what became of the program: one which starts and exits at once, or a script
+whose interpreter is missing, looks like a game without a window, and nothing is
+said about it.
 
 ## Settings: `settings.json`
 
@@ -680,7 +715,8 @@ it belongs to `backend/manual.sh`.
 ```
 
 - `order` is the own order of Favorites. It is empty until a favorite is moved.
-- `history` counts the launches from GameSnack which niri accepted, `last` in
+- `history` counts the launches from GameSnack which niri accepted, not the
+  [failed ones](#the-library-scanning-and-launching), `last` in
   seconds since 1970. Only the 500 latest games are kept.
 - Ids which are not in the library stay: a drive may just be away.
 - Unknown keys are written back as they were, so that the data of a newer
@@ -904,7 +940,8 @@ works.
   must go through `drop()`.
 - `gamesnack run` holds a lock on a file descriptor that children inherit. A
   `niri msg` call must be short-lived (there is a watchdog, 1 s for focus and
-  3 s for a launch); the event stream and the scan run under
+  3 s for a launch, and its question to niri is under `timeout`, as the
+  watchdog only reaches the script); the event stream and the scan run under
   `setpriv --pdeathsig` so that they cannot outlive a crash. Games are not
   affected, they are niri's children.
 - A time kept from `Date.now()` may lie in the future: the clock can be set
@@ -952,7 +989,9 @@ state file and the filters; `artfetch.test.sh` stands its own script in, with
 `GAMESNACK_ARTWORK_PAUSE_MS`. `scan.test.sh` uses an
 adapter of its own and `GAMESNACK_SCAN_INTERVAL_MS` and
 `GAMESNACK_SCAN_LIMIT_MS`; `launch.test.sh` starts a script which opens a probe
-window, with `GAMESNACK_LAUNCH_WAIT_MS`. The pointer is `tests/nested/vpointer.c`
+window, with `GAMESNACK_LAUNCH_WAIT_MS`, and has the programs which cannot be
+run and the message about them, with `GAMESNACK_NOTICE_MS`; it adds a `PATH` to
+the configuration of its nested niri. The pointer is `tests/nested/vpointer.c`
 (`zwlr_virtual_pointer_v1`); `tests/shell/probe` is a window that logs what it
 gets, and `tests/shell/floor` a background surface that proves click-through.
 `controller.test.sh` stands a script in for `gamesnack-pad`, which prints what

@@ -76,7 +76,8 @@ full path that `install.sh` prints.
 
 Click a cover or the play button, or press Enter in navigation mode. Games are
 started by niri, so they keep running when GameSnack is restarted. A second
-click within 15 s does not start the same game again.
+click within 15 s does not start the same game again, as long as no new window
+has opened since.
 
 The categories above the covers are All, Favorites, Recent (the 20 played last)
 and one for each source; your own games are under "Your games". Search shows the

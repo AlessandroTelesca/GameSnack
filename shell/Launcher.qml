@@ -13,15 +13,51 @@ Scope {
 
     // niri has taken the command.
     signal accepted(id: string)
+    // The game was not started. "reason" is for the user.
+    signal failed(id: string, reason: string)
 
     // How long a start counts as on its way. The variable is for the tests.
     readonly property int wait: Number(Quickshell.env("GAMESNACK_LAUNCH_WAIT_MS")) || 15000
     // id -> when it was started. These are not started a second time yet.
     property var starts: new Map()
 
-    // Ids come from a file and go into log lines.
-    function printable(id: string): string {
-        return id.replace(/[\x00-\x1f\x7f]/g, " ");
+    // Run by bash with the launch command as its arguments, which are never read
+    // as code: looks for the program, then hands the command to niri. niri
+    // starts it, and niri's PATH and working directory may differ from ours, so
+    // a child of niri is asked before a program is called missing. In doubt it
+    // is started. Exit status: 96 not installed, 97 not a program, else niri's.
+    readonly property string script: `
+        p=$1
+        case $p in
+            /*) f=$p ;;
+            "~/"*) f=$HOME/\${p#??} ;;  # niri expands this
+            *) f= ;;
+        esac
+        if [[ $f ]]; then
+            [[ -e $f ]] || exit 96
+            [[ -f $f && -x $f ]] || exit 97
+        else
+            f=$(type -P -- "$p")
+            if [[ $p == */* || $f != /* || ! -f $f || ! -x $f ]] &&
+                answer=$(mktemp "\${XDG_RUNTIME_DIR:-/tmp}/gamesnack-found.XXXXXX"); then
+                if timeout 2 niri msg action spawn -- /bin/sh -c 'command -v -- "$1" >/dev/null; echo $? >"$2"' \
+                    sh "$p" "$answer" >/dev/null 2>&1; then
+                    for ((i = 0; i < 50; i++)); do
+                        [[ -s $answer ]] && break
+                        sleep 0.02
+                    done
+                fi
+                read -r found <"$answer"
+                rm -f -- "$answer"
+                # No answer is not a "no".
+                [[ $found != [1-9]* ]] || exit 96
+            fi
+        fi
+        exec niri msg action spawn -- "$@"`
+
+    // Ids, titles and program names come from a file.
+    function printable(text: string): string {
+        return text.replace(/[\x00-\x1f\x7f-\x9f\u2028\u2029]/g, " ");
     }
 
     // False if the entry has no command: then nothing at all happens. The
@@ -43,8 +79,10 @@ Scope {
         expiry.restart();
         const call = spawn.createObject(root, {
             gameId: game.id,
-            // Through env, so that a missing niri is just another failed command.
-            command: ["env", "niri", "msg", "action", "spawn", "--", ...game.launch]
+            // The name alone: the message needs no path.
+            program: printable(game.launch[0].replace(/\/+$/, "").split("/").pop() || game.launch[0]),
+            // Through env, so that a missing bash is just another failed command.
+            command: ["env", "bash", "-c", script, "gamesnack-launch", ...game.launch]
         });
         call.running = true;
         return true;
@@ -57,7 +95,7 @@ Scope {
         launchingId = "";
     }
 
-    function finished(id: string, problem: string): void {
+    function finished(id: string, problem: string, reason: string): void {
         if (problem === "") {
             console.info("gamesnack: launch " + printable(id));
             accepted(id);
@@ -65,6 +103,7 @@ Scope {
         }
         console.warn("gamesnack: cannot launch " + printable(id) + ": " + problem);
         starts.delete(id);
+        failed(id, reason);
         if (launchingId !== id) return;
         expiry.stop();
         launchingId = "";
@@ -85,6 +124,7 @@ Scope {
             id: call
 
             required property string gameId
+            required property string program
             property int status: -1
             property bool hung: false
             property Timer watchdog: Timer {
@@ -102,10 +142,13 @@ Scope {
             onRunningChanged: {
                 if (running) return;
                 let problem = "";
-                if (hung) problem = "niri did not answer";
+                let reason = "niri did not answer";
+                if (hung) problem = reason;
+                else if (status === 96) problem = reason = program + " is not installed";
+                else if (status === 97) problem = reason = program + " cannot be run";
                 else if (status === 127) problem = "niri not found";
                 else if (status !== 0) problem = "niri msg failed: " + (errors.text.trim().split("\n")[0] || "no message");
-                root.finished(gameId, problem);
+                root.finished(gameId, problem, reason);
                 destroy();
             }
         }
