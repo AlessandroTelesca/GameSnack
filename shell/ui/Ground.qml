@@ -41,6 +41,15 @@ Item {
             asynchronous: true
             cache: false
         }
+
+        // Darkens towards the plain ground, dark enough for text whatever the
+        // picture, and never to black. Under the blur, so that it is one with
+        // it in a crossfade.
+        Rectangle {
+            anchors.fill: parent
+            color: Theme.ground
+            opacity: 0.6
+        }
     }
 
     MultiEffect {
@@ -50,9 +59,8 @@ Item {
         autoPaddingEnabled: false
         blurEnabled: true
         blur: 1
-        blurMax: 24
-        // Towards black: dark enough for text, whatever the picture.
-        colorization: 0.6
-        colorizationColor: "black"
+        // No shape is left of the picture, which the sharp art shows elsewhere and
+        // larger: only soft areas of colour.
+        blurMax: 64
     }
 }

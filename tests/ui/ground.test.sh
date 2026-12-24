@@ -3,13 +3,14 @@
 # pixel of the surface depends on it, in every state and also in the middle of a
 # crossfade; at the default the art fades into the bare wallpaper; half way the
 # ground takes half of it; at 0 it is bare. Nothing is drawn at rest, the text
-# stays readable over bright art, and the sharp picture stays through steps,
-# slow and fast, and changes of the output. Exit code 77: skipped.
+# stays readable over bright art, dark art does not leave the ground black, the
+# facts keep their buttons in a low window, and the sharp picture stays through
+# steps, slow and fast, and changes of the output. Exit code 77: skipped.
 set -euo pipefail
 
 self=$(readlink -f -- "${BASH_SOURCE[0]}")
 source "${self%/*}/../shell/lib.sh"
-needs="grim magick"
+needs="grim magick wtype"
 enter_nested "$@"
 
 export GAMESNACK_DEBUG=1
@@ -34,7 +35,8 @@ mv "$library.tmp" "$library"
 cp "$library" "$work/library.json"
 
 # A wallpaper whose colour the test sets. A bar of no colour reserves a strip at
-# the top, in which it is always seen, and another can narrow GameSnack's window.
+# the top, in which it is always seen, and others can narrow GameSnack's window
+# and make it lower.
 top=20
 mkdir "$work/wall"
 cat >"$work/wall/shell.qml" <<QML
@@ -47,6 +49,7 @@ ShellRoot {
     id: root
     property color shade: "#ff00ff"
     property int side: 0
+    property int under: 0
 
     PanelWindow {
         anchors { top: true; left: true; right: true }
@@ -68,6 +71,16 @@ ShellRoot {
     }
 
     PanelWindow {
+        visible: root.under > 0
+        anchors { bottom: true; left: true; right: true }
+        implicitHeight: Math.max(1, root.under)
+        exclusiveZone: root.under
+        color: "transparent"
+        WlrLayershell.layer: WlrLayer.Top
+        WlrLayershell.namespace: "test-under"
+    }
+
+    PanelWindow {
         anchors { top: true; bottom: true; left: true; right: true }
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.layer: WlrLayer.Background
@@ -84,6 +97,10 @@ ShellRoot {
 
         function reserve(width: int): void {
             root.side = width;
+        }
+
+        function lower(height: int): void {
+            root.under = height;
         }
     }
 }
@@ -253,6 +270,8 @@ choose 0 hero
 settled
 [[ $(corner) == "255 0 255" ]] || die "at the default the corner is not bare: $(corner)"
 [[ $(art_point) != "255 0 255" ]] || die "no art at the default"
+# The shade fades out towards the top, over a wallpaper.
+[[ $(pixel 4 $((top + 1))) == "255 0 255" ]] || die "at the default the upper left is shaded: $(pixel 4 $((top + 1)))"
 (($(dependence) > 200)) || die "the wallpaper should show at the default"
 idle "default"
 
@@ -365,7 +384,7 @@ choose 0 hero
 set_to '{"backdrop": 0.75}' '.backdrop == 0.75'
 settled
 read -r r g b <<<"$(corner)"
-((r >= 115 && r <= 140 && b >= 115 && b <= 140 && g <= 40)) || die "half way: the corner is $r $g $b"
+((r >= 115 && r <= 140 && b >= 115 && b <= 150 && g <= 40)) || die "half way: the corner is $r $g $b"
 fade "half way, one hero to another" 140 debug select 1
 fade "half way, a hero to nothing" 140 debug setSearch zzzz
 fade "half way, nothing to a hero" 140 debug setSearch ""
@@ -451,9 +470,60 @@ for backdrop in 0.25 0.5 0.75 1; do
     readable "bright art on white, backdrop $backdrop"
 done
 
+# ------------------------------------------------------------------ dark art, and the upper left
+
+stop
+# Black art, with a title of two lines and facts of four, and white art.
+magick -size 1920x620 xc:black -quality 100 "$art/black.jpg"
+jq -c --arg art "$art" 'map(if .id == "sample:0"
+    then .hero = "\($art)/black.jpg" | .title = "A Title Long Enough That It Takes Two Lines"
+    elif .id == "sample:1" then .hero = "\($art)/4-hero.jpg" else . end)' "$work/library.json" >"$library"
+mkdir -p "${state%/*}"
+jq -nc '{version: 1, history: {"sample:0": {last: 1700000000, count: 3}}}' >"$state"
+run
+set_to '{"backdrop": 1}' '.backdrop == 1'
+magenta
+choose 0 hero
+opaque "black art"
+# Six tenths of the plain ground, 16 16 20, at the least.
+read -r r g b <<<"$(corner)"
+printf 'the ground of black art is %s %s %s\n' "$r" "$g" "$b"
+((r >= 9 && g >= 9 && b >= 11)) || die "black art leaves the ground black: $r $g $b"
+# Over the ground the shade reaches up to the top, or the upper left would stay
+# pale beside it with bright art.
+choose 1 hero
+settled
+read -r r g b <<<"$(pixel 4 $((top + 1)))"
+read -r r2 g2 b2 <<<"$(pixel 4 $((top + height * 3 / 5)))"
+printf 'bright art at the left edge: %s at the top, %s further down\n' "$r $g $b" "$r2 $g2 $b2"
+((r - r2 <= 4 && g - g2 <= 4 && b - b2 <= 4)) || die "a pale patch at the upper left: $r $g $b, below $r2 $g2 $b2"
+
+# ------------------------------------------------------------------ the facts in a low window
+
+qs ipc --path "$work/wall" call wall reserve $((out_width - 640)) >/dev/null 2>&1
+qs ipc --path "$work/wall" call wall lower $((out_height - top - 360)) >/dev/null 2>&1
+expect_shown "a low window" '.window == {w: 640, h: 360}'
+choose 0 hero
+nav_on
+press i
+expect_shown "the facts" '.details != null and (.details.lines | length) == 4'
+settled
+printf '640 x 360: %s\n' "$(report | jq -c '.details | {rect, favorite, hide}')"
+shows '.details | .rect as $panel | [.favorite, .hide]
+    | all(.y >= $panel.y and .y + .h <= $panel.y + $panel.h and .x + .w <= $panel.x + $panel.w)' ||
+    die "the buttons of the facts are cut off: $(report)"
+# Higher again while they are open: all has its room, without a loop.
+qs ipc --path "$work/wall" call wall reserve 0 >/dev/null 2>&1
+qs ipc --path "$work/wall" call wall lower 0 >/dev/null 2>&1
+expect_shown "the whole window again" ".window == {w: $width, h: $height} and .details != null"
+press Escape
+expect_shown "closed" '.details == null'
+expect 0 "" nav off
+
 # ------------------------------------------------------------------ the sharp picture stays
 
 stop
+rm -f -- "$state"
 # Eight games with art of wide stripes, which neither the blurred ground nor the
 # wallpaper can show.
 n=0

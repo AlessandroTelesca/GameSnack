@@ -90,10 +90,12 @@ Item {
         easing.type: Easing.InOutQuad
     }
 
-    // An eighth of the size and stretched: that is all there is in it, and it
-    // costs next to nothing. As one layer, so that its opacity is that of the
-    // whole. It exists only while the settings ask for it: a layer switched off
-    // and on again out of sight would stay empty.
+    // Small and stretched: that is all there is in it, and it costs next to
+    // nothing. An eighth of the size, but never more than 240 across: it is
+    // blurred by so many of its own pixels, and in a larger one shapes would
+    // show again. As one layer, so that its opacity is that of the whole. It
+    // exists only while the settings ask for it: a layer switched off and on
+    // again out of sight would stay empty.
     Loader {
         id: floor
         active: hero.grounded
@@ -104,8 +106,10 @@ Item {
             readonly property alias one: pictureOne
             readonly property alias two: pictureTwo
 
-            width: Math.ceil(hero.width / 8)
-            height: Math.ceil(hero.height / 8)
+            readonly property real shrink: Math.max(8, Math.max(hero.width, hero.height) / 240)
+
+            width: Math.ceil(hero.width / shrink)
+            height: Math.ceil(hero.height / shrink)
             transform: Scale {
                 xScale: hero.width / Math.max(1, small.width)
                 yScale: hero.height / Math.max(1, small.height)

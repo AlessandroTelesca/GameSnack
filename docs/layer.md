@@ -39,7 +39,7 @@ Sizes follow the window, those of the covers also `cardSize`.
 |---|---|
 | Category bar | the search button, then one chip for each entry of `Session.categories` with its count, the current one marked. A click selects, the wheel over it steps. If not all fit, two arrows step round and the bar scrolls so that the current one is in sight. Without a real choice (`All` alone, or `All` and one source with the same games) only the search button is shown |
 | Search field | takes the place of the bar while the field is open or a search is on; `×` clears and closes. Its text comes from the key surface |
-| Facts (`i`, or `I`) | title, source, last played (date), playtime, starts from GameSnack if any, and buttons for favorite and hide (D16). It follows the selection. Right of the facts line; in a narrow or portrait window in its place |
+| Facts (`i`, or `I`) | title, source, last played (date), playtime, starts from GameSnack if any, and buttons for favorite and hide (D16). It follows the selection. Right of the facts line; in a narrow or portrait window in its place. Where a low window cuts its height, the title takes one line and all moves closer, so that the buttons stay whole |
 | Favorite mark | a star on the cover and before the facts line |
 | Hidden | a message with `Undo`, `All hidden` (if there is room) and `×`, in the row of the bar if there is room, else at the top, for 20 s after the last change to it. Several hidden games come back one by one. `All hidden` opens the list in the [settings page](#the-settings-page), which afterwards is the only way to bring a game back |
 | Could not start | after a [start which failed](#the-library-scanning-and-launching): `Could not start <title>`, the reason under it and `×`, where the message about hiding goes, for 10 s |
@@ -678,19 +678,22 @@ read, gives all defaults and one line; for the scan it means every launcher.
   The sharp art is where it is at every value, and fades out to the left and
   downwards. The **ground** (`ui/Ground.qml`) is what it fades into, over the
   whole surface: the same picture (hero, else cover), read at an eighth of the
-  window's size, blurred and darkened; for a game without either its gradient;
-  without a game (empty library, a search without a match, the first start) a
-  plain `#101014`. It is one layer of that small size, so that its opacity is
-  that of the whole, and in a crossfade the new picture comes in over the old
-  one, which stays opaque. It exists only above 0.5, so the default costs
-  nothing more. The surface ends where bars reserve room: behind a translucent
-  bar the wallpaper stays.
+  window's size, but at most 240 across, so that no shape of it shows again,
+  then mixed 0.6 towards `#101014`, which keeps dark art from turning black,
+  and blurred; for a game without either its gradient; without a game (empty
+  library, a search without a match, the first start) a plain `#101014`. It is
+  one layer of that small size, so that its opacity is that of the whole, and
+  in a crossfade the new picture comes in over the old one, which stays opaque.
+  It exists only above 0.5, so the default costs nothing more. The surface ends
+  where bars reserve room: behind a translucent bar the wallpaper stays.
 
   Behind the facts, title and empty-library line a shade of black at 0.6 stays
   whatever the value, which leaves about 5.3:1 over a white wallpaper (4.5:1 is
   needed); it fades out to the right over as much room as the text takes. From
   0.5 up it is the shade of the default, which fades out sooner; from 0.45 to
-  0.5 the least shade fades into it.
+  0.5 the least shade fades into it. It fades out towards the top, but over the
+  ground less and less, and at 1 not at all: there the upper left would stay
+  pale beside it with bright art.
 - **`sources`**. The adapters are `steam`, `heroic`, `lutris`, `shortcuts` and
   `manual`. An entry of one which is off is dropped, unlike that of a failing
   one, so that a game of another launcher which was joined with it shows again,

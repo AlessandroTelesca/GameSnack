@@ -12,6 +12,12 @@ Rectangle {
     property bool activateOnPress
 
     readonly property int padding: Math.round(textSize * 1.2)
+    // Between the title, the lines and the buttons, and above the buttons.
+    readonly property int apart: Math.round(textSize * 0.95)
+    readonly property int lift: Math.round(textSize * 0.2)
+    // Cut lower than it would be, as in a low window: the title takes one line
+    // and all moves closer, so that the buttons are whole.
+    readonly property bool tight: visible && height < implicitHeight
     // [label, value] of each line.
     readonly property var lines: {
         if (game === null) return [];
@@ -39,7 +45,10 @@ Rectangle {
         };
     }
 
-    implicitHeight: column.height + 2 * padding
+    // With all its room, also while it is tight: nothing here may follow from
+    // the height.
+    implicitHeight: whole.height + facts.height + lift + favorite.height
+        + 2 * apart + 2 * padding
     radius: Math.round(textSize * 0.9)
     color: Theme.panel
     border.width: 1
@@ -56,9 +65,9 @@ Rectangle {
     Column {
         id: column
         x: panel.padding
-        y: panel.padding
+        y: panel.tight ? Math.round(panel.textSize * 0.75) : panel.padding
         width: parent.width - 2 * panel.padding
-        spacing: Math.round(panel.textSize * 0.95)
+        spacing: panel.tight ? Math.round(panel.textSize * 0.25) : panel.apart
 
         Text {
             id: title
@@ -70,11 +79,12 @@ Rectangle {
             font.pixelSize: Math.round(panel.textSize * 1.35)
             font.weight: Font.Bold
             wrapMode: Text.Wrap
-            maximumLineCount: 2
+            maximumLineCount: panel.tight ? 1 : 2
             elide: Text.ElideRight
         }
 
         Column {
+            id: facts
             width: parent.width
             spacing: Math.round(panel.textSize * 0.45)
 
@@ -115,7 +125,7 @@ Rectangle {
         Flow {
             width: parent.width
             spacing: Math.round(panel.textSize * 0.5)
-            topPadding: Math.round(panel.textSize * 0.2)
+            topPadding: panel.tight ? 0 : panel.lift
 
             Chip {
                 id: favorite
@@ -138,6 +148,19 @@ Rectangle {
                 onActivated: panel.hid()
             }
         }
+    }
+
+    // The title as it is with room, for the height.
+    Text {
+        id: whole
+        visible: false
+        width: title.width
+        text: title.text
+        textFormat: Text.PlainText
+        font: title.font
+        wrapMode: Text.Wrap
+        maximumLineCount: 2
+        elide: Text.ElideRight
     }
 
     CloseButton {

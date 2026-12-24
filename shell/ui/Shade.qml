@@ -3,6 +3,8 @@ import QtQuick
 // Darkens the wallpaper behind the text so that it stays readable on a bright
 // one. Attached to the left edge and fading out to the right and towards the
 // top, it has no edge of its own, and on a dark wallpaper it hardly shows.
+// Over the ground it fades out less towards the top, and at last not at all:
+// there the upper left would stay pale beside it.
 //
 // With the art weaker it takes less of the wallpaper, but never behind the
 // text: black at 0.6 over white leaves 5.3:1 for the light text.
@@ -34,6 +36,8 @@ Item {
             ? Math.max(0, Math.min(1, shade.textRight / Math.max(1, shade.width))) : 0
         // The usual shade keeps its width within the wider one.
         readonly property real plain: least > 0 ? shade.plainWidth / Math.max(1, shade.width) : 1
+        // What is left of it at the top.
+        readonly property real atTop: Theme.groundCover
         width: 256
         height: 256
         transform: Scale { xScale: shade.width / paint.width; yScale: shade.height / paint.height }
@@ -41,6 +45,7 @@ Item {
         onStrengthChanged: requestPaint()
         onReachChanged: requestPaint()
         onPlainChanged: requestPaint()
+        onAtTopChanged: requestPaint()
         onPaint: {
             const context = getContext("2d");
             context.reset();
@@ -57,7 +62,7 @@ Item {
                  x => 0.6 * Math.max(strength * usual(x), least * behind(x)));
             context.fillRect(0, 0, width, height);
             context.globalCompositeOperation = "destination-in";
-            fill(context.createLinearGradient(0, 0, 0, height * full), smooth);
+            fill(context.createLinearGradient(0, 0, 0, height * full), t => atTop + (1 - atTop) * smooth(t));
             context.fillRect(0, 0, width, height);
         }
     }
