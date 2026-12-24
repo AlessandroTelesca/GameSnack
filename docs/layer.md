@@ -788,7 +788,7 @@ A one-shot QML `Timer` which fires draws two frames, of nothing new, unless
 another timer is running (Qt wakes its animation driver to stop it). The 5
 minute timer of the scanner is always there, so this does not happen in use; it
 does in tests with `GAMESNACK_NO_SCAN=1`. With `animations` off a step still
-draws 6 to 7 frames: the selection, then 120 ms later the art and the facts,
+draws 6 to 9 frames: the selection, then 120 ms later the art and the facts,
 each change twice because of the layered items.
 
 ### After a crash
