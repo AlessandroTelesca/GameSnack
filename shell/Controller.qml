@@ -21,13 +21,9 @@ Scope {
     // Navigation mode is wanted, as by "gamesnack nav on".
     signal navRequested
 
-    // What a button does, by the name of an action below. "" is nothing.
-    property var buttons: ({
-        up: "up", down: "down", left: "left", right: "right",
-        lb: "previousCategory", rb: "nextCategory",
-        a: "accept", b: "back", x: "details", y: "favorite",
-        start: "settings", guide: "nav", back: ""
-    })
+    // What a button does, by the name of an action below. "" is nothing. The
+    // defaults and what may be changed are in Settings.qml.
+    required property var buttons
 
     // repeats: goes on while the button is held. inSearch: also while the search
     // field is open. wakes: outside navigation mode, asks for it.
@@ -96,6 +92,8 @@ Scope {
 
     onWantedChanged: wanted ? plan() : stop()
     onGateChanged: if (!gate) cancel()
+    // What is held was pressed for what it did before.
+    onButtonsChanged: cancel()
     onMayActChanged: if (!mayAct) cancel()
 
     function cancel(): void {
