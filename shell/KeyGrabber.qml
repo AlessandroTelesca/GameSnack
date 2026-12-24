@@ -37,6 +37,17 @@ PanelWindow {
         visible = true;
     }
 
+    // The press which took the keyboard may reach its control only after Qt has
+    // seen the keyboard go: QtWayland holds back a press which it reads within
+    // 100 us of the motion before it, as when the pointer moves and presses at
+    // once, or the shell was busy. So the loss is judged once that press has had
+    // the chance to take the keyboard back.
+    Timer {
+        id: loss
+        interval: 100
+        onTriggered: if (window.hadFocus && !keys.focused && !window.automatic) window.drop("focus lost")
+    }
+
     // Gives the keys to a text field of the settings page, the search field or
     // the commands.
     function aim(): void {
@@ -272,7 +283,7 @@ PanelWindow {
                 window.hadFocus = true;
                 console.info("gamesnack: nav has the keyboard");
             } else if (window.hadFocus && !window.automatic) {
-                window.drop("focus lost");
+                loss.restart();
             }
         }
 
