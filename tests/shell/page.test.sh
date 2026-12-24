@@ -929,6 +929,17 @@ to remove
 press Return
 filed 'has("steamGridDbKey") | not'
 expect_page "removed" "$(row key).mark == \"None\" and ([.rows[].id] | index(\"remove\")) == null"
+# And by pointer and pad.
+change '{"steamGridDbKey": "abc"}'
+expect_page "a key again" "$(row remove) != null"
+click "$(row remove).rect"
+filed 'has("steamGridDbKey") | not'
+keys_there
+change '{"steamGridDbKey": "abc"}'
+expect_page "a key again" "$(row remove) != null"
+to remove
+tap a
+filed 'has("steamGridDbKey") | not'
 close_page
 press Escape
 nav_ended escape
@@ -1074,6 +1085,33 @@ asked
 press Down Return
 filed '.output == "winit"'
 expect_page "kept" '.sub == ""'
+# Chosen and kept by pointer.
+click "$(row monitor).chip"
+expect_page "the monitors" '.sub == "monitors"'
+keys_there
+click "$(row output:TWIN-1).rect"
+wait_for "GameSnack on TWIN-1" status_is '.output == "TWIN-1"'
+asked
+click "$(row keep).rect"
+filed '.output == "TWIN-1"'
+expect_page "kept by the pointer" '.sub == ""'
+keys_there
+# And back, by pad.
+tap a
+expect_page "the monitors" '.sub == "monitors" and .focus == "output:TWIN-1"'
+tap up
+expect_page "the other one" '.focus != "output:TWIN-1"'
+while [[ $(focused) != output:winit ]]; do
+    before=$(focused)
+    tap up
+    expect_page "a monitor up" ".focus != \"$before\""
+done
+tap a
+wait_for "GameSnack on winit" status_is '.output == "winit"'
+asked
+tap down a
+filed '.output == "winit"'
+expect_page "kept by the pad" '.sub == ""'
 close_page
 press Escape
 nav_ended escape
