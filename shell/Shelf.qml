@@ -35,8 +35,7 @@ Item {
     readonly property int rowTop: floorY - grownHeight
     readonly property int barText: Math.max(12, Math.round(unit * 0.0172))
     // Kept free above the row for the categories, with room around them also in
-    // a low window.
-    // A tall window has its room from the height.
+    // a low window. A tall window has its room from its height.
     readonly property int shelfSpace: Math.max(Math.round(unit * 0.085), Math.round(height * 0.065),
         Math.round(barText * 2.05) + 2 * Math.max(6, Math.round(unit * 0.02)))
     // The size of the sign which closes the facts, the message and the field.
