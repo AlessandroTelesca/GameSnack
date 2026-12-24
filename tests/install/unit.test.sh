@@ -46,7 +46,7 @@ export WAYLAND_DISPLAY=wayland-test
 condition
 check "free" [ "$status" = 0 ]
 # The real "gamesnack run", with a qs that stays.
-fake qs 'exec sleep 30'
+fake qs 'echo "crash handler off: ${QS_DISABLE_CRASH_HANDLER-no}" >>"$LOG"; exec sleep 30'
 PATH=$tmp/bin bash "$repo/bin/gamesnack" run >/dev/null 2>&1 &
 running=$!
 for ((i = 0; i < 100; i++)); do
@@ -55,6 +55,8 @@ for ((i = 0; i < 100; i++)); do
 done
 condition
 check "held: skipped" [ "$status" = 1 ]
+# A crash has to end it, whatever Quickshell was built with.
+check "no crash handler" logged "crash handler off: 1"
 WAYLAND_DISPLAY=$XDG_RUNTIME_DIR/wayland-test condition
 check "held, full display path" [ "$status" = 1 ]
 WAYLAND_DISPLAY=wayland-other condition
