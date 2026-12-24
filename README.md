@@ -10,8 +10,10 @@ list.
 Early development.
 
 - Works: Steam, Lutris, Heroic and non-Steam games, games and pictures you add
-  yourself, launching, keyboard navigation, starting at login.
-- In progress: categories, search, favorites, controller, settings page.
+  yourself, launching, keyboard navigation, starting at login, categories,
+  search, favorites, game details and hiding games, automatic artwork.
+- Works, but tested with simulated input only: gamepads.
+- In progress: settings page.
 
 ## Requirements
 
@@ -23,13 +25,14 @@ Optional:
 | Package or tool | Without it |
 |---|---|
 | `sqlite3` | no Lutris games |
-| a C compiler, meson and ninja | no non-Steam games, no controller |
+| a C compiler, meson (1.1 or later) and ninja | no non-Steam games, no controller |
+| SDL3 development files (`SDL3-devel` on Fedora) | no controller |
 | `curl` | no online artwork |
 | `qt6-qtimageformats` | WebP artwork is not shown |
 | `gio` (glib2) | games added with `--desktop` do not start |
 
-The controller helper, not used yet, is also built only if `sdl3-devel` is
-there.
+`install.sh` builds the native programs. After installing what was missing, run
+it again.
 
 ## Install
 
@@ -72,25 +75,58 @@ full path that `install.sh` prints.
 
 Click a cover or the play button, or press Enter in navigation mode. Games are
 started by niri, so they keep running when GameSnack is restarted. A second
-click within 15 s does not start the same game again. Hovering a cover or using
-the mouse wheel over the row browses; clicks outside the covers and the button
-go through to the desktop.
+click within 15 s does not start the same game again.
 
-**Navigation mode** gives GameSnack the keyboard: Left and Right move, Enter
-launches, Escape leaves. `gamesnack nav` switches it, and if the focus is on
-another monitor, moves it to GameSnack's first (the pointer goes along).
+The categories above the covers are All, Favorites, Recent (the 20 played last)
+and one for each source. Search shows the games, of any category, whose title
+has all the words you type; case, accents and apostrophes do not count. The
+details of a game show its source, when it was last played, the playtime and how
+often GameSnack started it, with buttons for favorite and hide.
 
-It also turns on by itself (setting `autoNavigation`, on by default) when
-GameSnack's monitor is the focused one and shows no window. It never pulls the
-focus over from another monitor. It ends when a window opens or you go
-elsewhere. After `nav off` or Escape it stays off until you have left that empty
-desktop.
+**Mouse:** hovering a cover or turning the wheel over the row browses. Click a
+category, or turn the wheel over the categories. The magnifier opens the search,
+"i" opens the details, and after hiding a game a message offers Undo. Clicks
+beside the covers and controls go through to the desktop.
+
+**Navigation mode** gives GameSnack the keyboard. `gamesnack nav` switches it,
+and if the focus is on another monitor, moves it to GameSnack's first (the
+pointer goes along).
+
+| Key | Does |
+|---|---|
+| Left, Right | previous, next game; in the search field: move the cursor |
+| Up, Down | previous, next category; in the search field: choose among the results |
+| Home, End | first, last game; in the search field: start, end of the text |
+| Page Up, Page Down | a row back, on |
+| Enter | play; in the search field: close it and keep the results |
+| Escape | close the search field, the details or the results, one at a time; then leave navigation mode |
+| `F` | favorite on, off |
+| `I` | open, close the details |
+| `H` | hide the game, only while the details are open |
+| `U`, Ctrl+Z | bring back the game hidden last, for 20 s |
+| `/` | search |
+| Shift+Left, Right | in Favorites: move the game |
+
+In the search field, letters and `/` are typed as text, and Ctrl+Z undoes
+typing. Leaving navigation mode clears the search.
+
+A hidden game can for now be brought back only within those 20 seconds, and not
+after you close the message or GameSnack is restarted. After that, stop
+GameSnack (`systemctl --user stop gamesnack`), remove the game's id from the
+`hidden` list in [`state.json`](#files) and start it again
+(`systemctl --user start gamesnack`).
+
+Navigation mode also turns on by itself (setting `autoNavigation`, on by
+default) when GameSnack's monitor is the focused one and shows no window. It
+never pulls the focus over from another monitor. It ends when a window opens or
+you go elsewhere. After `nav off` or Escape it stays off until you have left that
+empty desktop, or ask for it again.
 
 | Command | What it does |
 |---|---|
 | `gamesnack run` | runs GameSnack in the foreground; one per Wayland session |
 | `gamesnack nav [on\|off\|toggle]` | switches navigation mode (default: toggle) |
-| `gamesnack status` | prints the state of the running GameSnack as JSON |
+| `gamesnack status` | prints the state of the running GameSnack as JSON, with its `category` and `search` |
 | `gamesnack refresh` | scans the library now |
 | `gamesnack add`, `edit`, `remove` | [your own games](#your-own-games) |
 | `gamesnack art` | sets or clears a picture of any game |
@@ -99,6 +135,43 @@ desktop.
 
 `nav` and `status` reach the GameSnack started from the same checkout in the
 current Wayland session.
+
+## Controller
+
+With `build/gamesnack-pad` built (needs SDL3), a gamepad drives GameSnack in
+navigation mode, while the desktop has the focus.
+
+| Button | Does |
+|---|---|
+| D-pad, left stick: left, right | previous, next game |
+| D-pad, left stick: up, down | previous, next category |
+| LB, RB | previous, next category |
+| A | play |
+| B | close what is open, like Escape |
+| X | open, close the details |
+| Y | favorite on, off |
+| Guide, Start | turn navigation mode on |
+
+While the search field is open, the directions choose among the results, and X,
+Y, LB and RB do nothing. The pad cannot open the search or hide a game. If
+navigation mode turned on by itself, B with nothing open does nothing.
+
+Guide or Start brings navigation mode back after Escape or `nav off`, also from
+another monitor which shows no window; the focus then moves to GameSnack. While
+a game or any window has the focus, or the screen is locked, GameSnack ignores
+the pad.
+
+- A, B, X and Y are the buttons with these labels. On a pad with other labels
+  (PlayStation) they are the bottom, right, left and top one.
+- Steering wheels, flight sticks and the like are not used.
+- GameSnack only reads the pad, so Steam and others may react to the same
+  buttons.
+- A game on another monitor which reads the pad without having the focus reacts
+  together with GameSnack, if GameSnack's empty desktop is the focused one.
+- Using the pad does not count as activity for niri: the screen may blank or
+  lock while you browse.
+- So far this has been tested with simulated input only, not with a real
+  gamepad.
 
 ## Settings
 
@@ -117,7 +190,8 @@ optional and never written by GameSnack.
 | `onlineArtwork` | `true` | `false` switches online artwork off |
 
 Changes apply without a restart. If the file cannot be parsed, or `output` or
-`autoNavigation` has a wrong type, this is logged and both use their defaults.
+`autoNavigation` has a wrong type, this is logged, both use their defaults and
+no artwork is downloaded automatically.
 
 ## Library
 
@@ -189,22 +263,37 @@ key (from your SteamGridDB preferences page) to
 Set `"onlineArtwork": false` to switch it off. Art already downloaded stays in
 use. Pictures from your launchers, or set with `gamesnack art`, come first.
 
-For now you run the download by hand, from the checkout:
+While GameSnack runs, it downloads what is missing after a library scan: at
+most once an hour, sooner when there are new games, the settings have changed or
+games are left over (one run handles up to 50). The art then appears by itself.
+
+To download at once, run this from the checkout, then `gamesnack refresh`:
 
 ```sh
 backend/artwork.sh fetch
 ```
 
-The art is stored in `~/.local/share/gamesnack/artwork/steamgriddb/`. Every scan
-adds it to the library, so `gamesnack refresh` shows it at once. Downloading
-automatically after scans is still being built.
+The art is stored in `~/.local/share/gamesnack/artwork/steamgriddb/` (see
+[Files](#files)).
 
 **Privacy:** without a key, or switched off, nothing is sent. Otherwise
-SteamGridDB receives your key and, for each game lacking art, its Steam appid,
-or for other games its title, followed by SteamGridDB's own id for the match.
-Images are downloaded from SteamGridDB's image servers without the key. As with
-any web request, they see your IP address; the User-Agent is just `gamesnack`.
-Keep the settings file readable by you alone (`chmod 600`).
+SteamGridDB receives your key and, for each game lacking art (hidden games too),
+its Steam appid, or for other games its title, followed by SteamGridDB's own id
+for the match. Images are downloaded from SteamGridDB's image servers without
+the key. As with any web request, they see your IP address; the User-Agent is
+just `gamesnack`. Keep the settings file readable by you alone (`chmod 600`).
+
+## Files
+
+| File | What it holds | Written by |
+|---|---|---|
+| `~/.config/gamesnack/settings.json` | [settings](#settings) | you |
+| `~/.local/share/gamesnack/state.json` | favorites, hidden games, order of the favorites, launches from GameSnack | the running GameSnack |
+| `~/.local/share/gamesnack/games.json` | [your own games](#your-own-games) and pictures set by hand | `gamesnack add`, `edit`, `remove`, `art` |
+| `~/.local/share/gamesnack/artwork/` | copies of your pictures, downloaded art | those commands, the artwork download |
+| `~/.cache/gamesnack/library.json` | the scanned library; safe to delete | the scan |
+
+`XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_CACHE_HOME` move these, if set.
 
 ## Logs and troubleshooting
 
@@ -224,10 +313,17 @@ tests/run.sh          # all tests
 tests/run.sh cli      # only test files whose path contains "cli"
 ```
 
-Tests which open nested niri windows are reported as `SKIP` when there is no
-Wayland session. They also need `wtype`, `pgrep` and, for the pointer test,
-`gcc`, `wayland-scanner` and the wayland-client headers. Do not use the nested
-windows while they run.
+A test file whose tools are missing is reported as `SKIP`.
+
+| Tests | Need |
+|---|---|
+| with nested niri windows | a Wayland session, niri, `qs`, `ccorral`; most also `wtype`, some `pgrep` |
+| clicking in those windows | `gcc`, `wayland-scanner`, `pkg-config`, the wayland-client headers |
+| building the native programs | a C compiler, meson and ninja |
+| the controller helper | a C compiler, `pkg-config`, SDL3 development files |
+| Lutris | `sqlite3` |
+
+Do not use the nested windows while they run.
 
 ## Nested test session
 
@@ -244,5 +340,5 @@ exit code. It needs `ccorral` (a launcher that runs processes in the
 `claude.slice` cgroup) on `PATH`. The D-Bus session and `systemctl --user` are
 still those of your real session.
 
-Details of the surfaces, focus handling, scanning and launching:
+Details of the surfaces, keys, focus, gamepads, scanning, launching and state:
 [docs/layer.md](docs/layer.md).
