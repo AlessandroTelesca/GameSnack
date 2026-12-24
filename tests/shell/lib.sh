@@ -78,7 +78,8 @@ cleanup() {
 }
 
 die() {
-    printf 'FAILED: %s\n--- layers: %s\n--- log:\n' "$1" "$(niri msg --json layers 2>&1)"
+    printf 'FAILED: %s\n--- at lines: %s\n--- layers: %s\n--- log:\n' "$1" "${BASH_LINENO[*]}" \
+        "$(niri msg --json layers 2>&1)"
     cat "$log"
     printf -- '--- probe:\n'
     cat "$probe_log"

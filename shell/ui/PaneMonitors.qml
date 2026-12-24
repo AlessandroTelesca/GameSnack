@@ -16,7 +16,7 @@ Pane {
         const output = page.prefs.outputs.find(output => output.name === name);
         const current = name === page.prefs.output;
         return {
-            kind: "button", label: name, detail: output ? output.model : "Not connected", elide: true,
+            kind: "button", label: name, name: true, detail: output ? output.model : "Not connected", elide: true,
             mark: current ? "Current" : "", action: "", enabled: page.prefs.writable && output !== undefined,
             activate: () => {
                 page.close();

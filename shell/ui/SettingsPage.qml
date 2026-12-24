@@ -26,6 +26,10 @@ Item {
     readonly property int textSize: Math.max(13, Math.round(unit * 0.018))
     readonly property int margin: Math.max(8, Math.round(unit * 0.03))
     readonly property int padding: Math.round(textSize * 0.9)
+    // From the edge of a row to what is in it, and so the left edge of the title,
+    // the tabs and the banner as well.
+    readonly property int inset: Math.round(textSize * 0.55) + Math.round(textSize * 0.15)
+    readonly property color paper: "#121216"
 
     // The sections, in the order of the tabs. A new one is a Pane here.
     readonly property var sections: [display, behaviour, launchers, hidden, artwork]
@@ -53,8 +57,9 @@ Item {
     property point lastPointer: Qt.point(-1, -1)
 
     readonly property var names: ({
-        output: "Monitor", autoNavigation: "Ready on an empty desktop", onlineArtwork: "Download missing art",
-        steamGridDbKey: "API key", cardSize: "Cover size", backdrop: "Wallpaper", animations: "Animations",
+        output: "Monitor", autoNavigation: "Controls work on an empty desktop",
+        onlineArtwork: "Download missing art", steamGridDbKey: "API key", cardSize: "Cover size",
+        backdrop: "Wallpaper through the art", animations: "Animations",
         sources: "Launchers", buttons: "Gamepad buttons"
     })
     readonly property string banner: {
@@ -75,7 +80,8 @@ Item {
         const usable = spec !== null && (spec.enabled ?? true);
         const verb = spec === null ? "" : spec.kind === "switch" ? "Toggle" : spec.kind === "field" ? "Save"
             : spec.kind === "button" ? (spec.action || "Choose") : "";
-        const changes = focusId === "@tabs" || (usable && (spec.kind === "slider" || spec.kind === "switch"));
+        // A switch says it all with "Toggle".
+        const changes = focusId === "@tabs" || (usable && spec.kind === "slider");
         const leave = tabbed ? "Close" : trial.active ? "Go back" : "Back";
         const resets = usable && spec.reset !== undefined;
         if (session.padActive) {
@@ -85,7 +91,7 @@ Item {
             };
             if (changes) found.push(hint("←→", "Change", 7));
             if (usable && verb !== "" && spec.kind !== "field") add("accept", verb, 8);
-            if (resets) add("details", "Default", 5);
+            if (resets) add("details", "Reset", 5);
             const sectionKeys = [Pads.button(prefs.buttons, "previousCategory"),
                 Pads.button(prefs.buttons, "nextCategory")].filter(name => name !== "").join("/");
             if (tabbed && sectionKeys !== "") found.push(hint(sectionKeys, "Section", 6));
@@ -96,7 +102,7 @@ Item {
             found.push(hint("↑↓", "Move", 6));
             if (changes) found.push(hint("←→", "Change", 7));
             if (usable && verb !== "") found.push(hint("Enter", verb, 8));
-            if (resets) found.push(hint("Del", "Default", 5));
+            if (resets) found.push(hint("Del", "Reset", 5));
             found.push(hint("Esc", leave, 10));
         }
         return found;
@@ -200,7 +206,8 @@ Item {
         const stopped = stops.indexOf(focusId);
         // At the ends, with the notes before and after them.
         const low = stopped === (tabbed ? 1 : 0) ? 0 : top;
-        const high = stopped === stops.length - 1 ? list.height : bottom;
+        // Above the fade, which covers the end of the view while more follows.
+        const high = stopped === stops.length - 1 ? list.height : Math.min(list.height, bottom + fade.height);
         if (low < view.contentY) view.contentY = low;
         if (high > view.contentY + view.height) view.contentY = Math.min(top, high - view.height);
         view.contentY = Math.max(0, Math.min(most, view.contentY));
@@ -295,13 +302,13 @@ Item {
             const chip = tabs.itemAt(i);
             if (chip && tabStrip.visible)
                 strip.push({ key: sections[i].key, text: chip.text, note: chip.note, marked: chip.marked,
-                    rect: rect(chip) });
+                    filled: chip.filled, rect: rect(chip) });
         }
         return {
             section: sections[section].key, sub: pane === sections[section] ? "" : pane.key,
             title: title.text, focus: focusId, rect: rect(box), close: rect(cross), sign: cross.sign,
             back: back.visible ? rect(back) : null, tabs: strip, rows: shown, view: rect(view),
-            contentY: view.contentY, contentHeight: list.height,
+            contentY: view.contentY, contentHeight: list.height, fade: fade.visible ? rect(fade) : null,
             banner: notice.visible ? { text: notice.text, rect: rect(notice), cut: notice.truncated } : null,
             status: status, failed: failed,
             hints: { rect: rect(hints), text: hints.text },
@@ -400,7 +407,7 @@ Item {
         y: sheet.upright ? Math.max(sheet.margin, Math.round(sheet.rowTop) - sheet.margin - height) : sheet.margin
         radius: Math.round(sheet.textSize * 0.9)
         // Nearly opaque: covers showing through a panel this large distract.
-        color: "#121216"
+        color: sheet.paper
         border.width: 1
         border.color: Theme.edge
 
@@ -421,6 +428,7 @@ Item {
             Chip {
                 id: back
                 visible: sheet.sub !== null && !sheet.trial.active
+                x: sheet.inset
                 anchors.verticalCenter: parent.verticalCenter
                 textSize: sheet.smallSize
                 text: "‹ Back"
@@ -431,7 +439,7 @@ Item {
 
             Text {
                 id: title
-                x: back.visible ? back.width + Math.round(sheet.textSize * 0.7) : Math.round(sheet.textSize * 0.4)
+                x: back.visible ? back.x + back.width + Math.round(sheet.textSize * 0.7) : sheet.inset
                 width: cross.x - x - sheet.padding / 2
                 anchors.verticalCenter: parent.verticalCenter
                 text: sheet.tabbed ? "Settings" : sheet.pane.title
@@ -458,22 +466,22 @@ Item {
         // The sections, on as many lines as they take.
         Rectangle {
             id: tabStrip
-            readonly property int inset: Math.round(sheet.textSize * 0.3)
+            readonly property int edge: Math.round(sheet.textSize * 0.3)
             visible: sheet.tabbed
             x: sheet.padding
             y: header.y + header.height + Math.round(sheet.textSize * 0.4)
             width: header.width
-            height: visible ? flow.height + 2 * inset : 0
+            height: visible ? flow.height + 2 * edge : 0
             radius: Math.round(sheet.textSize * 0.9)
+            // With the focus the current tab is filled; a ring here would be a
+            // second one around it.
             color: sheet.focusId === "@tabs" ? "#24ffffff" : "transparent"
-            border.width: sheet.focusId === "@tabs" ? Math.max(2, Math.round(sheet.textSize * 0.13)) : 0
-            border.color: Theme.accent
 
             Flow {
                 id: flow
-                x: tabStrip.inset
-                y: tabStrip.inset
-                width: parent.width - 2 * x
+                x: sheet.inset
+                y: tabStrip.edge
+                width: parent.width - x - tabStrip.edge
                 spacing: Math.round(sheet.smallSize * 0.35)
 
                 Repeater {
@@ -486,6 +494,7 @@ Item {
                         text: sheet.sections[index].title
                         note: sheet.sections[index].note
                         marked: index === sheet.section
+                        filled: marked && sheet.focusId === "@tabs"
                         activateOnPress: true
                         onTouched: sheet.session.keysTaken()
                         onActivated: {
@@ -501,10 +510,10 @@ Item {
         Text {
             id: notice
             visible: sheet.banner !== ""
-            x: sheet.padding + Math.round(sheet.textSize * 0.55)
+            x: sheet.padding + sheet.inset
             y: (tabStrip.visible ? tabStrip.y + tabStrip.height : header.y + header.height)
                 + Math.round(sheet.textSize * 0.5)
-            width: box.width - 2 * x
+            width: box.width - x - sheet.padding
             text: sheet.banner
             textFormat: Text.PlainText
             color: Theme.accentBright
@@ -545,6 +554,26 @@ Item {
                     SettingsRow {
                         page: box.parent
                         width: list.width
+                    }
+                }
+            }
+
+            // Says that more follows, so that a row cut off does not look like a
+            // few specks. It is still while the list is.
+            Rectangle {
+                id: fade
+                visible: list.height - view.contentY - view.height > 1
+                width: parent.width
+                height: sheet.textSize
+                y: parent.height - height
+                gradient: Gradient {
+                    GradientStop {
+                        position: 0
+                        color: Qt.alpha(sheet.paper, 0)
+                    }
+                    GradientStop {
+                        position: 1
+                        color: sheet.paper
                     }
                 }
             }

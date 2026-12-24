@@ -21,11 +21,14 @@ Rectangle {
     // Of the line with the label; it does not change with the focus.
     readonly property int lineHeight: Math.round(smallSize * 2.05)
 
+    // A button which is the whole row looks like one without the focus, too.
+    readonly property bool plate: kind === "button" && (spec.action ?? "") === ""
+
     height: column.height + 2 * (note ? Math.round(padding * 0.6) : padding)
     radius: Math.round(textSize * 0.6)
-    color: focused ? "#24ffffff" : "transparent"
-    border.width: focused ? Math.max(2, Math.round(textSize * 0.13)) : 0
-    border.color: Theme.accent
+    color: focused ? "#24ffffff" : plate ? "#14ffffff" : "transparent"
+    border.width: focused ? Math.max(2, Math.round(textSize * 0.13)) : plate ? 1 : 0
+    border.color: focused ? Theme.accent : Theme.edge
 
     // What is where, for the tests. Never what a field holds.
     function report(): var {
@@ -67,7 +70,7 @@ Rectangle {
 
     Column {
         id: column
-        x: row.padding + (row.note ? 0 : Math.round(row.textSize * 0.15))
+        x: row.page.inset
         anchors.verticalCenter: parent.verticalCenter
         width: parent.width - 2 * x
         spacing: Math.round(row.textSize * 0.25)
@@ -77,26 +80,31 @@ Rectangle {
             width: parent.width
             text: row.spec.text ?? ""
             textFormat: Text.PlainText
-            color: row.spec.warning ? Theme.accentBright : Theme.textDim
-            opacity: row.spec.warning ? 1 : 0.8
+            color: row.spec.warning ? Theme.accentBright : row.spec.strong ? Theme.text : Theme.textDim
+            opacity: row.spec.warning || row.spec.strong ? 1 : 0.8
             font.family: Theme.font
-            font.pixelSize: row.smallSize
+            font.pixelSize: row.spec.strong ? row.textSize : row.smallSize
             wrapMode: Text.Wrap
         }
 
         Item {
             visible: !row.note && row.kind !== "field"
             width: parent.width
-            height: row.lineHeight
+            height: Math.max(row.lineHeight, label.height)
 
             Text {
                 id: label
                 anchors.verticalCenter: parent.verticalCenter
-                width: Math.max(0, right.x - Math.round(row.textSize * 0.6))
+                // A switch keeps the room for "Reset" also without it, so that
+                // its label does not break anew when the focus comes.
+                width: Math.max(0, right.x - Math.round(row.textSize * 0.6)
+                    - (row.kind === "switch" && !reset.visible ? reset.implicitWidth + right.spacing : 0))
+                // Names, of games and monitors, are cut; the page's own words are not.
+                wrapMode: row.spec.name ? Text.NoWrap : Text.Wrap
                 text: row.spec.label ?? ""
                 textFormat: Text.PlainText
                 color: Theme.text
-                opacity: row.usable ? 1 : 0.55
+                opacity: row.usable ? 1 : 0.65
                 font.family: Theme.font
                 font.pixelSize: row.textSize
                 font.weight: Font.DemiBold
@@ -114,7 +122,7 @@ Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: row.focused && row.usable && row.spec.reset !== undefined
                     textSize: row.smallSize
-                    text: "Default"
+                    text: "Reset"
                     activateOnPress: true
                     onTouched: row.page.session.keysTaken()
                     onActivated: row.spec.reset()
@@ -127,7 +135,7 @@ Rectangle {
                     text: row.kind === "slider" ? row.spec.text : row.spec.mark ?? ""
                     textFormat: Text.PlainText
                     color: row.spec.mark === "Current" ? Theme.accent : Theme.textDim
-                    opacity: row.usable ? 1 : 0.55
+                    opacity: row.usable ? 1 : 0.65
                     font.family: Theme.font
                     font.pixelSize: row.smallSize
                     font.weight: Font.Medium
@@ -138,7 +146,7 @@ Rectangle {
                     id: action
                     anchors.verticalCenter: parent.verticalCenter
                     visible: (row.spec.action ?? "") !== ""
-                    opacity: row.usable ? 1 : 0.45
+                    opacity: row.usable ? 1 : 0.6
                     textSize: row.smallSize
                     text: row.spec.action ?? ""
                     marked: row.focused && row.usable
@@ -154,7 +162,7 @@ Rectangle {
                 Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: row.kind === "switch"
-                    opacity: row.usable ? 1 : 0.45
+                    opacity: row.usable ? 1 : 0.6
                     width: Math.round(row.textSize * 2.6)
                     height: Math.round(row.textSize * 1.4)
                     radius: height / 2
@@ -199,7 +207,7 @@ Rectangle {
                 width: parent.width - slider.knob
                 height: Math.max(4, Math.round(row.textSize * 0.3))
                 radius: height / 2
-                color: "#40ffffff"
+                color: "#60ffffff"
 
                 Rectangle {
                     width: parent.width * slider.ratio
@@ -319,7 +327,8 @@ Rectangle {
             text: row.spec.detail ?? ""
             textFormat: Text.PlainText
             color: Theme.textDim
-            opacity: 0.75
+            // Never brighter than the label above it.
+            opacity: row.usable ? 0.75 : 0.62
             font.family: Theme.font
             font.pixelSize: row.smallSize
             wrapMode: (row.spec.elide ?? false) ? Text.NoWrap : Text.Wrap

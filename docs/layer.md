@@ -320,8 +320,8 @@ navigation mode (a window, a click elsewhere, `nav off`, the output gone) closes
 the page.
 
 Sections: **Display** (monitor, cover size, how much of the wallpaper shows,
-animations), **Behaviour** (`autoNavigation`), **Launchers** (on or off, with
-the number of games), **Hidden games** (`Show again`), **Online art** (on or
+animations), **Behavior** (`autoNavigation`), **Launchers** (on or off, with
+the number of games shown and hidden), **Hidden games** (`Show again`), **Online art** (on or
 off, and the key for SteamGridDB).
 
 | Key | Pad | On the page |
@@ -329,7 +329,7 @@ off, and the key for SteamGridDB).
 | Up, Down, Tab, Shift+Tab | d-pad, left stick | the row or the tabs above, below |
 | Left, Right | left, right | a step of a slider, a switch off or on, on the tabs another section |
 | Enter | A | toggle, choose, open; save in the key's field |
-| Delete, Backspace | X | the row's setting back to its default, as its `Default` button does |
+| Delete, Backspace | X | the row's setting back to its default, as its `Reset` button does |
 | | LB, RB | section before, after |
 | Home, End, Page Up, Page Down | | ends and pages of a long list |
 | Escape | B | one step back |
@@ -340,6 +340,11 @@ By pointer: click the tabs and rows, click or drag a slider, turn the wheel over
 the tabs (sections) or the list (scrolls). The pointer takes the focus only once
 it moves.
 
+A row which is a button as a whole has a plate and a border also without the
+focus. With the focus on the tabs the current one is filled, instead of the ring
+which a row gets. While more of a list follows below, the end of the view fades
+out; that is a still gradient and costs no frames.
+
 Changes go through `Settings.change()` at once and are in effect when written;
 the line at the foot says `Saved` or why not. With a file which cannot be
 written, or is not valid, a line says so and the controls are greyed out.
@@ -349,8 +354,8 @@ closed, then ends.
 
 **Another monitor** is on trial (`MonitorTrial.qml`): the page moves with
 GameSnack, keys and pointer are brought along, and it asks whether to keep it,
-with `Go back` in focus, so that pressing twice on the old monitor keeps
-nothing. Without an answer it goes back after 15 s, counted from the new monitor
+with `Go back to <monitor>` in focus, so that pressing twice on the old monitor
+keeps nothing. Without an answer it goes back after 15 s, counted from the new monitor
 being in effect; also if GameSnack shows nothing there, or if the question is
 left in any way. If the page was open then (or the new monitor showed nothing)
 and no window has the focus, it opens again on the old one. A GameSnack which

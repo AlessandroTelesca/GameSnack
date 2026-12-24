@@ -29,7 +29,7 @@ Pane {
             return {
                 kind: "slider", label: "Cover size", value: value,
                 from: prefs.ranges.cardSize[0], to: prefs.ranges.cardSize[1], step: 0.05,
-                text: Math.round(value * 100) + " %", enabled: prefs.writable,
+                text: Math.round(value * 100) + "%", enabled: prefs.writable,
                 set: size => page.put("cardSize", size),
                 reset: value !== prefs.defaults.cardSize ? () => page.restore("cardSize") : undefined
             };
@@ -38,9 +38,9 @@ Pane {
         case "backdrop": {
             const value = Math.round((1 - page.value("backdrop")) * 100) / 100;
             return {
-                kind: "slider", label: "Wallpaper shows", value: value, from: 0, to: 1, step: 0.1,
-                text: value === 0 ? "Behind the art" : value === 1 ? "All of it" : Math.round(value * 100) + " % through",
-                detail: "How much of your wallpaper shows behind the game art.",
+                kind: "slider", label: "Wallpaper through the art", value: value, from: 0, to: 1, step: 0.1,
+                text: Math.round(value * 100) + "%",
+                detail: "At 100% the large game picture is gone and only your wallpaper shows.",
                 enabled: prefs.writable,
                 set: shows => page.put("backdrop", Math.round((1 - shows) * 100) / 100),
                 reset: value !== 1 - prefs.defaults.backdrop ? () => page.restore("backdrop") : undefined

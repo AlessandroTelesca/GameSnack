@@ -18,7 +18,7 @@ Pane {
         const game = page.session.hiddenGames.find(game => "game:" + game.id === id);
         if (game === undefined) return null;
         return {
-            kind: "button", label: game.title, detail: page.session.sourceName(game.source),
+            kind: "button", label: game.title, name: true, detail: page.session.sourceName(game.source),
             action: "Show again", activate: () => page.session.setHidden(game.id, false)
         };
     }

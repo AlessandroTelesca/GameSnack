@@ -11,8 +11,10 @@ Rectangle {
     property int textSize
     // Marked as the current one.
     property bool marked: false
+    // Filled with the accent: the current one, with the focus.
+    property bool filled: false
     property alias activateOnPress: pointer.activateOnPress
-    readonly property color labelColor: marked ? Theme.accent : Theme.text
+    readonly property color labelColor: filled ? Theme.accentText : marked ? Theme.accent : Theme.text
 
     signal touched
     signal activated
@@ -22,7 +24,7 @@ Rectangle {
     implicitWidth: Math.max(implicitHeight, Math.ceil(row.implicitWidth + textSize * 1.5))
     implicitHeight: Math.round(textSize * 2.05)
     radius: height / 2
-    color: pointer.containsMouse ? Theme.chipHover : Theme.chip
+    color: filled ? Theme.accent : pointer.containsMouse ? Theme.chipHover : Theme.chip
     border.width: marked ? Math.max(1, Math.round(textSize * 0.09)) : 1
     border.color: marked ? Theme.accent : Theme.edge
 
@@ -58,7 +60,7 @@ Rectangle {
             visible: text !== ""
             text: chip.note
             textFormat: Text.PlainText
-            color: Theme.textDim
+            color: chip.filled ? Theme.accentText : Theme.textDim
             opacity: 0.8
             font.family: Theme.font
             font.pixelSize: Math.round(chip.textSize * 0.82)

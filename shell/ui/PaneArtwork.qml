@@ -17,7 +17,8 @@ Pane {
             const on = page.value("onlineArtwork");
             return {
                 kind: "switch", label: "Download missing art", on: on, enabled: prefs.writable,
-                detail: hasKey ? "From SteamGridDB." : "From SteamGridDB. Needs your own API key, below.",
+                detail: hasKey ? "From SteamGridDB."
+                    : "From SteamGridDB. Does nothing until you add an API key below.",
                 set: next => page.put("onlineArtwork", next),
                 reset: on !== prefs.defaults.onlineArtwork ? () => page.restore("onlineArtwork") : undefined
             };
@@ -25,7 +26,7 @@ Pane {
         case "key":
             return {
                 kind: "button", label: "SteamGridDB API key", mark: hasKey ? "Saved" : "None",
-                action: hasKey ? "Replace" : "Enter", enabled: prefs.writable,
+                action: hasKey ? "Replace" : "Add", enabled: prefs.writable,
                 detail: (hasKey ? "It is not shown again." : "From your preferences on steamgriddb.com.")
                     + " Entering it needs a keyboard.",
                 activate: () => page.open(entry)
@@ -36,9 +37,10 @@ Pane {
                 activate: () => page.restore("steamGridDbKey")
             };
         case "note:privacy":
-            return { kind: "note", text: "While this is on, SteamGridDB receives your key and, for each game "
-                + "lacking art, its Steam app ID or title; hidden games are left out. Like any website, it "
-                + "sees your IP address." };
+            return { kind: "note", text: (hasKey ? "" : "Nothing is sent without a key. ")
+                + "While downloading is on, SteamGridDB receives your key and the Steam app ID or title of "
+                + "each game that lacks art. Hidden games are left out. Like any website, it sees your IP "
+                + "address." };
         }
         return null;
     }

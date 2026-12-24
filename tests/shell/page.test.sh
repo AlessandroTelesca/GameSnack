@@ -447,7 +447,7 @@ filed '.cardSize == 1.05'
 press Right
 filed '.cardSize == 1.1'
 expect_shown "larger covers" ".cards[-1].hit.w > $plain"
-expect_page "it says so" "$(row cardSize).value == \"110 %\" and $(row cardSize).reset != null and .status == \"Saved\""
+expect_page "it says so" "$(row cardSize).value == \"110%\" and $(row cardSize).reset != null and .status == \"Saved\""
 press Left Left Left
 filed '.cardSize == 0.95'
 press Delete
@@ -473,14 +473,14 @@ at backdrop
 press Right
 filed '.backdrop == 0.9'
 expect_got "in effect" '.theme.backdrop == 0.9'
-expect_page "in words" "$(row backdrop).value == \"10 % through\""
+expect_page "in words" "$(row backdrop).value == \"10%\""
 for _ in {1..10}; do press Right; done
 filed '.backdrop == 0'
-expect_page "in words" "$(row backdrop).value == \"All of it\""
+expect_page "in words" "$(row backdrop).value == \"100%\""
 expect_shown "no art" '.art == ""'
 press Delete
 filed 'has("backdrop") | not'
-expect_page "in words" "$(row backdrop).value == \"Behind the art\""
+expect_page "in words" "$(row backdrop).value == \"0%\""
 
 to animations
 press Return
@@ -516,7 +516,7 @@ filed '.autoNavigation == false'
 tabs_to launchers
 press Down
 at source:steam
-expect_page "the counts" "$(row source:steam).detail == \"32 games\" and $(row source:heroic).detail == \"1 game\"
+expect_page "the counts" "$(row source:steam).detail == \"2 games, 30 hidden\" and $(row source:heroic).detail == \"1 game\"
     and $(row source:shortcuts).detail == \"No games found\""
 press Down Return
 filed '.sources == {heroic: false}'
@@ -565,11 +565,17 @@ open_page
 tabs_to hidden
 expect_page "thirty of them" '(.rows | length) == 30 and ([.tabs[] | select(.key == "hidden") | .note] == ["30"])
     and .contentHeight > .view.h and .rows[0].action == "Show again" and .rows[0].detail == "Steam"'
+expect_page "the current tab is filled" '[.tabs[] | select(.filled) | .key] == ["hidden"]'
 press Down
 in_sight "the first"
+expect_page "marked, not filled, without the focus" '([.tabs[] | select(.filled)] == [])
+    and ([.tabs[] | select(.marked) | .key] == ["hidden"])'
+# While more follows, the end of the view fades out, below the focused row.
+expect_page "a fade" '.fade != null and .fade.y + .fade.h == .view.y + .view.h'
 press End
 at game:steam:39
 in_sight "End"
+expect_page "no fade at the end" '.fade == null'
 press Home
 at game:steam:10
 in_sight "Home"
@@ -582,6 +588,7 @@ press Prior
 in_sight "Page Up"
 for _ in {1..14}; do press Down; done
 in_sight "step by step"
+expect_page "above the fade" '(.rows[] | select(.focused) | .rect) as $r | .fade == null or $r.y + $r.h <= .fade.y + 1'
 # The next one takes the place of one shown again.
 to game:steam:25
 at=$(focused)
@@ -678,7 +685,7 @@ filed '.cardSize == 1.3'
 keys_there
 press Left
 filed '.cardSize == 1.25'
-expect_page "the Default chip" "$(row cardSize).reset != null"
+expect_page "the Reset chip" "$(row cardSize).reset != null"
 click "$(row cardSize).reset"
 filed 'has("cardSize") | not'
 keys_there
@@ -742,7 +749,7 @@ expect_page "the pad's buttons in the hints" '(.hints.text | test("B Close")) an
     and (.hints.text | test("Esc") | not)'
 tap right
 filed '.cardSize == 1.05'
-expect_page "X in the hints" '.hints.text | test("X Default")'
+expect_page "X in the hints" '.hints.text | test("X Reset")'
 tap x
 filed 'has("cardSize") | not'
 # Held, a direction goes on.
@@ -830,7 +837,7 @@ entry() {
 open_page
 tabs_to artwork
 press Down
-expect_page "no key" "$(row key).mark == \"None\" and $(row key).action == \"Enter\""
+expect_page "no key" "$(row key).mark == \"None\" and $(row key).action == \"Add\""
 entry
 enter "$key"
 typed ${#key}
@@ -954,7 +961,7 @@ to cardSize
 echo refuse >"$FAKE_DIR/mode"
 press Right
 expect_page "not saved" '.failed and .status == "Not saved: the disk is made of cheese"'
-expect_page "as it was" "$(row cardSize).value == \"100 %\""
+expect_page "as it was" "$(row cardSize).value == \"100%\""
 echo real >"$FAKE_DIR/mode"
 press Right
 expect_page "saved" '.status == "Saved" and (.failed | not)'
@@ -1010,7 +1017,8 @@ choose() {
     wait_for "GameSnack on $1" status_is ".output == \"$1\""
 }
 asked() {
-    expect_page "asked about it" '.sub == "confirm" and .focus == "back" and .title == "Keep this monitor?"'
+    expect_page "asked about it" '.sub == "confirm" and .focus == "back" and .title == "Keep this monitor?"
+        and ([.rows[] | select(.kind == "button") | .label] | (.[0] | startswith("Go back to ")) and (.[1] | startswith("Stay on ")))'
     keys_there
 }
 returned() {
@@ -1026,7 +1034,8 @@ open_page
 choose TWIN-1
 filed '.output == "TWIN-1"'
 asked
-expect_page "it counts" '.rows[0].detail | test("TWIN-1. It goes back to winit in [1-5] s")'
+expect_page "the choices" '([.rows[] | select(.kind == "button") | .label] == ["Go back to winit", "Stay on TWIN-1"])'
+expect_page "it counts" '.rows[0].detail | test("now on TWIN-1. Without an answer it goes back to winit in [1-5] s")'
 grep -qx TWIN-1 "$FAKE_DIR/moves" || die "the focus did not go along: $(cat "$FAKE_DIR/moves")"
 # Enter goes back: twice on the old monitor must not keep the new one.
 press Return

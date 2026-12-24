@@ -12,12 +12,12 @@ Pane {
         const trial = page.trial;
         switch (id) {
         case "note:ask":
-            return { kind: "note", text: "GameSnack moves to " + trial.to + ". It goes back to " + trial.from
-                + " in " + trial.remaining + " s unless you keep it." };
+            return { kind: "note", strong: true, text: "GameSnack is now on " + trial.to
+                + ". Without an answer it goes back to " + trial.from + " in " + trial.remaining + " s." };
         case "back":
-            return { kind: "button", label: "Go back", action: "", activate: () => trial.revert() };
+            return { kind: "button", label: "Go back to " + trial.from, action: "", activate: () => trial.revert() };
         case "keep":
-            return { kind: "button", label: "Keep it on " + trial.to, action: "", activate: () => trial.keep() };
+            return { kind: "button", label: "Stay on " + trial.to, action: "", activate: () => trial.keep() };
         }
         return null;
     }
