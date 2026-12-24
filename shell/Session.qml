@@ -53,6 +53,9 @@ Scope {
     // Games hidden with hide(), the latest last, which undoHide() brings back.
     property var undoable: []
     readonly property string undoTitle: byId.get(undoable[undoable.length - 1])?.title ?? ""
+    // The game which could not be started and why, for the message; "" if none.
+    property string failedTitle: ""
+    property string failedReason: ""
     // How many games a page is; the shelf knows.
     property int pageSize: 5
     // The search ends as soon as the launch under way is over.
@@ -136,6 +139,7 @@ Scope {
         select(index);
         console.info("gamesnack: activate " + selected);
         if (!launcher.launch(entries[selected])) return;
+        forgetFailure();
         detailsOpen = false;
         endNav("activated");
     }
@@ -255,6 +259,8 @@ Scope {
         const hidden = game.hidden;
         setHidden(id, !hidden);
         if (hidden) return;
+        // The newer message.
+        forgetFailure();
         undoable = undoable.concat(id);
         forgetting.restart();
     }
@@ -271,6 +277,19 @@ Scope {
 
     function forgetHidden(): void {
         undoable = [];
+    }
+
+    // Nothing is recorded for it, and the game keeps its place.
+    function couldNotStart(id: string, reason: string): void {
+        // Anew, with all of its time.
+        forgetFailure();
+        failedReason = reason;
+        failedTitle = launcher.printable(byId.get(id)?.title ?? "").trim() || launcher.printable(id);
+    }
+
+    function forgetFailure(): void {
+        failedTitle = "";
+        failedReason = "";
     }
 
     function sourceName(source: string): string {
@@ -548,6 +567,7 @@ Scope {
     Launcher {
         id: launcher
         onAccepted: id => root.started(id)
+        onFailed: (id, reason) => root.couldNotStart(id, reason)
         onLaunchingIdChanged: if (launchingId === "") root.endSearch()
     }
 
@@ -556,5 +576,13 @@ Scope {
         id: forgetting
         interval: Number(Quickshell.env("GAMESNACK_UNDO_MS")) || 20000
         onTriggered: root.forgetHidden()
+    }
+
+    // How long the message of a failed start stays; the variable is for the
+    // tests. The time does not run while the settings page lies over it.
+    Timer {
+        interval: Number(Quickshell.env("GAMESNACK_NOTICE_MS")) || 10000
+        running: root.failedTitle !== "" && !root.settingsOpen
+        onTriggered: root.forgetFailure()
     }
 }

@@ -590,8 +590,12 @@ Item {
         // In the row of the categories if there is room, else at the top.
         readonly property int limit: gear.x - bar.gap
         readonly property bool beside: limit - implicitWidth >= bar.used + 2 * bar.gap
-        visible: shelf.session.undoTitle !== "" && !shelf.session.settingsOpen
-        title: shelf.session.undoTitle
+        // A failed start goes first. What was hidden shows again after it, and
+        // "U" works meanwhile.
+        readonly property bool failed: shelf.session.failedTitle !== ""
+        visible: (failed || shelf.session.undoTitle !== "") && !shelf.session.settingsOpen
+        title: failed ? shelf.session.failedTitle : shelf.session.undoTitle
+        reason: shelf.session.failedReason
         textSize: bar.textSize
         closeSize: shelf.closeSize
         room: shelf.width - 2 * shelf.margin
@@ -602,7 +606,7 @@ Item {
         y: beside ? bar.middle - Math.round(height / 2) : Math.round(shelf.margin * 0.4)
         onTouched: shelf.session.keysTaken()
         onUndone: shelf.session.undoHide()
-        onDismissed: shelf.session.forgetHidden()
+        onDismissed: failed ? shelf.session.forgetFailure() : shelf.session.forgetHidden()
         onListed: shelf.session.openSettings("hidden")
         onVisibleChanged: Qt.callLater(shelf.collectHitItems)
     }
