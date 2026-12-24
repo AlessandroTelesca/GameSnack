@@ -154,8 +154,16 @@ Item {
         prefs.change({ sources: { [name]: on } });
     }
 
+    // What was not saved is said of the page on which it was, not of the next one.
+    function turned(): void {
+        if (status !== "Not saved") return;
+        status = "";
+        failed = false;
+    }
+
     // Opens a sub-page.
     function open(next: Pane): void {
+        turned();
         pane.cancel();
         trail = trail.concat([{ pane: sub, focus: focusId }]);
         // Nothing of the next one is picked before it is ready.
@@ -167,6 +175,7 @@ Item {
 
     function close(): void {
         if (sub === null) return;
+        turned();
         const last = sub;
         const below = trail[trail.length - 1];
         trail = trail.slice(0, -1);
@@ -180,6 +189,7 @@ Item {
     function home(id: string): void {
         if (sub === null) return;
         const open = trail.map(below => below.pane).concat([sub]).filter(pane => pane !== null).reverse();
+        turned();
         trail = [];
         focusId = "";
         sub = null;
@@ -244,6 +254,7 @@ Item {
     // nowhere else to be, does not count as that for the next one.
     function show(index: int, stay: bool): void {
         const onTabs = stay || (focusId === "@tabs" && stops.length > 1);
+        turned();
         pane.cancel();
         caveat = "";
         focusId = "";

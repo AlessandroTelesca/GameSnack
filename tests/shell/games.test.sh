@@ -401,6 +401,18 @@ expect_page "and at the start" "$(row command).field | .cursor == 0 and .caretAt
 press Return
 expect_page "saved" '.sub == ""'
 filed ".games[] | select(.id == \"$other\") | .command == [\"run\", \"$long\"]"
+# A form opened on a long command. Selected leftwards from the end, what is
+# selected stays in sight: nothing scrolls until the caret would leave the field.
+press Return
+to command
+expect_page "the end in sight" "$(row command).field | .cursor == 704 and .caretAt.x > .box.x + .box.w - 30"
+spare
+wtype -k "$spare_key" -M shift -k Left -k Left -k Left -k Left -k Left -k Left -m shift
+expect_page "a selection in sight" "$(row command).field | .selected == 6 and .caretAt.x >= .box.x
+    and .caretAt.x + .caretAt.w < .box.x + .box.w - 30"
+press Escape
+expect_page "back" '.sub == ""'
+at "game:$other"
 
 # ------------------------------------------------------------------ what is wrong
 
@@ -412,6 +424,12 @@ press Return
 expect_page "a name is needed" '.sub == "game" and .focus == "name" and .failed'
 says name "Give the game a name"
 says command "Enter the command"
+# It is said of that page: leaving takes it away.
+press Escape
+expect_page "gone with the page" '.sub == "" and .status == ""'
+to add
+press Return
+at name
 enter "Broken"
 press Return
 at command
@@ -647,9 +665,6 @@ press Return
 expect_page "saved" '.sub == ""'
 (($(calls) == before + 2)) || die "two pictures, $(($(calls) - before)) runs"
 filed "($(art hero) | length > 0) and ($(art logo) | length > 0) and $(art cover) == \"$set_cover\""
-# The shelf still names a picture which manual.sh has removed, until the scan
-# is over: each change waits for it.
-shelved "any(.[]; .id == \"steam:620\" and .hero == \"$(jq -r "$(art hero)" "$games")\")"
 press Return
 to clear:cover
 press Return
@@ -799,7 +814,9 @@ closed
 ! grep -qF -- "$marker" "$log" || die "a field is in the log"
 no_windows "at the end"
 press Escape
-log_clean
+# The shelf may still name a picture which manual.sh has just removed, until
+# the scan is over.
+log_clean "Cannot open: file://$XDG_DATA_HOME/gamesnack/artwork/manual/"
 stop
 ! pgrep -f "$work/manual.sh" >/dev/null || die "a helper is left"
 

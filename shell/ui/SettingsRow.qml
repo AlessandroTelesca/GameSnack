@@ -286,11 +286,35 @@ Rectangle {
                 height: parent.height
                 clip: true
 
-                // Scrolled so that the cursor is in sight; from the start again
-                // without it.
+                // Scrolled only as far as it takes to keep the cursor in sight,
+                // so that what is selected behind it stays; from the start again
+                // without the focus.
                 Item {
-                    x: row.typed ? Math.min(0, line.width - field.widthTo(field.cursor) - 2) : 0
+                    id: scrolled
+
+                    readonly property real cursorAt: field.widthTo(field.cursor)
+                    // Not widthTo(), which a change of the font does not reach.
+                    readonly property real textWidth: letters.implicitWidth
+                    property real offset: 0
+
+                    function follow(): void {
+                        const room = line.width - 2;
+                        const kept = Math.max(offset, Math.min(0, room - textWidth));
+                        offset = Math.min(0, -cursorAt + Math.max(0, Math.min(room, kept + cursorAt)));
+                    }
+
+                    x: row.typed ? offset : 0
                     height: parent.height
+                    onCursorAtChanged: follow()
+                    onTextWidthChanged: follow()
+                    Component.onCompleted: follow()
+
+                    Connections {
+                        target: line
+                        function onWidthChanged(): void {
+                            scrolled.follow();
+                        }
+                    }
 
                     Rectangle {
                         visible: row.typed && field.entry.selectionEnd > field.entry.selectionStart
