@@ -325,6 +325,8 @@ tap up rb
 expect_view "rb with the facts" '.category == "recent"'
 tap lb
 expect_ui "still open" '.details'
+untouched "nothing with the facts" "press start" "release start" "press back" "release back" \
+    "press guide" "release guide"
 pick steam:one
 tap y
 expect_view "y with the facts" '.favorites == ["steam:one"]'
@@ -394,6 +396,14 @@ sleep 0.3
 # The results.
 tap right
 expect_view "right in the results" '.selectedId == "manual:six"'
+tap left
+expect_view "left in the results" '.selectedId == "lutris:four"'
+tap y
+expect_view "y in the results" '.favorites == ["lutris:four"]'
+tap y
+untouched "nothing in the results" "press start" "release start" "press back" "release back" \
+    "press guide" "release guide"
+tap right
 tap x
 expect_ui "details in the results" '.details'
 tap b
@@ -407,6 +417,13 @@ field
 tap a down
 expect_view "down ends the results" '.search == "" and .category != "all"'
 tap up
+for key in up lb rb; do
+    debug setCategory all >/dev/null
+    field
+    tap a "$key"
+    expect_view "$key ends the results" '.search == "" and .category != "all"'
+done
+debug setCategory all >/dev/null
 field
 tap a
 send "press a"
