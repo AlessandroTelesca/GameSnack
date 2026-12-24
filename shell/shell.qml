@@ -19,9 +19,9 @@ ShellRoot {
     readonly property Session sessionState: session
     readonly property Settings settingsState: settings
     readonly property MonitorTrial trialState: trial
-    // The settings page is to open again once GameSnack is back on the monitor
-    // it was on.
-    property bool comeBack: false
+    // The monitor on which the settings page is to open again once GameSnack is
+    // back on it, or "".
+    property string comeBack: ""
 
     onShownChanged: {
         if (!shown) autoNav.drop("output gone");
@@ -42,8 +42,8 @@ ShellRoot {
         if (!shown) return;
         if (trial.active && settings.output === trial.to) {
             session.openSettings("");
-        } else if (comeBack) {
-            comeBack = false;
+        } else if (settings.output === comeBack) {
+            comeBack = "";
             // Not over a window which has been given the focus meanwhile.
             if (niriState.focusedWindowId === null) session.openSettings("");
         }
@@ -71,6 +71,10 @@ ShellRoot {
             Qt.callLater(root.followMonitor);
         }
         onSourcesEdited: scanner.scan()
+        // Nothing is on its way any more, so there is no coming back left to wait
+        // for, such as when "Go back" was quicker than the change. After the
+        // above, which may still be due.
+        onBusyChanged: if (!busy) Qt.callLater(() => root.comeBack = "")
     }
 
     MonitorTrial {
@@ -78,7 +82,7 @@ ShellRoot {
         settings: root.settingsState
         // To where the user was: on the page, or before a monitor which shows
         // nothing.
-        onReturning: root.comeBack = session.settingsOpen || !root.shown
+        onReturning: root.comeBack = session.settingsOpen || !root.shown ? from : ""
     }
 
     Binding {

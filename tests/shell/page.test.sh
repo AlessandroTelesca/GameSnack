@@ -1032,6 +1032,14 @@ grep -qx TWIN-1 "$FAKE_DIR/moves" || die "the focus did not go along: $(cat "$FA
 press Return
 returned
 [[ $(tail -n 1 "$FAKE_DIR/moves") == winit ]] || die "the focus did not come back: $(cat "$FAKE_DIR/moves")"
+# Nor when the second press comes before GameSnack has moved.
+tabs_to display
+to monitor
+press Return
+to output:TWIN-1
+press Return Return
+wait_for "nothing left on its way" got '.output == "winit" and (.busy | not)'
+returned
 
 choose TWIN-1
 asked

@@ -35,8 +35,8 @@ Scope {
     function revert(): void {
         if (!active) return;
         const back = from;
-        clear();
         returning();
+        clear();
         settings.change({ output: back });
     }
 
