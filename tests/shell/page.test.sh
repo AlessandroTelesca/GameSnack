@@ -489,17 +489,21 @@ wtype -k "$spare_key" -M shift -k Tab -m shift
 at cardSize
 press Down
 at backdrop
-press Right
-filed '.backdrop == 0.9'
-expect_got "in effect" '.theme.backdrop == 0.9'
-expect_page "in words" "$(row backdrop).value == \"10%\""
+expect_page "the default in words" "$(row backdrop).value == \"50%\""
+press Left
+filed '.backdrop == 0.6'
+expect_page "in words" "$(row backdrop).value == \"40%\""
+press Right Right
+filed '.backdrop == 0.4'
+expect_got "in effect" '.theme.backdrop == 0.4'
+expect_page "in words" "$(row backdrop).value == \"60%\""
 for _ in {1..10}; do press Right; done
 filed '.backdrop == 0'
 expect_page "in words" "$(row backdrop).value == \"100%\""
 expect_shown "no art" '.art == ""'
 press Delete
 filed 'has("backdrop") | not'
-expect_page "in words" "$(row backdrop).value == \"0%\""
+expect_page "in words" "$(row backdrop).value == \"50%\""
 
 to animations
 press Return
@@ -712,8 +716,8 @@ expect_page "the Reset chip" "$(row cardSize).reset != null"
 click "$(row cardSize).reset"
 filed 'has("cardSize") | not'
 keys_there
-click_at "$(row backdrop).track" 0.5
-filed '.backdrop == 0.5'
+click_at "$(row backdrop).track" 0.3
+filed '.backdrop == 0.7'
 keys_there
 click_at "$(row backdrop).track" 0.001
 filed '.backdrop == 1'

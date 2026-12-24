@@ -22,7 +22,7 @@
 #   onlineArtwork   true or false                                     true
 #   steamGridDbKey  string; "" removes it                             ""
 #   cardSize        number from 0.8 to 1.3                            1
-#   backdrop        number from 0 to 1                                1
+#   backdrop        number from 0 to 1                                0.5
 #   animations      true or false                                     true
 #   sources         {launcher: true or false}                         all true
 #   buttons         {button: action}, "" does nothing                 see "defaults"
@@ -76,7 +76,7 @@ def fixed: ["up", "down", "left", "right"];
 def required: ["accept", "back", "settings"];
 def ranges: {cardSize: [0.8, 1.3], backdrop: [0, 1]};
 def defaults: {output: "DP-2", autoNavigation: true, onlineArtwork: true, steamGridDbKey: "",
-  cardSize: 1, backdrop: 1, animations: true, sources: {}, buttons: button_defaults};
+  cardSize: 1, backdrop: 0.5, animations: true, sources: {}, buttons: button_defaults};
 
 def trimmed: gsub("\\A\\s+|\\s+\\z"; "");
 def source_name: test("\\A[a-z0-9][a-z0-9_-]*\\z");

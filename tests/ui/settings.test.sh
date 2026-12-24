@@ -291,17 +291,21 @@ idle "backdrop 0"
 nav_on
 idle "backdrop 0 in navigation mode"
 # Any backdrop, on any wallpaper, leaves the text as readable.
-set_to '{"backdrop": 0.5}' '.backdrop == 0.5'
-expect_shown "art again" '.art == "hero"'
+for backdrop in 0.25 0.75 1; do
+    set_to "{\"backdrop\": $backdrop}" ".backdrop == $backdrop"
+    expect_shown "art again" '.art == "hero"'
+    sleep 1
+    readable "backdrop $backdrop"
+    idle "backdrop $backdrop"
+done
+set_to '{"backdrop": null}' '.backdrop == 0.5'
+expect_shown "the default" '.art == "hero"'
 sleep 1
-readable "backdrop 0.5"
-idle "backdrop 0.5"
-set_to '{"backdrop": null}' '.backdrop == 1'
-expect_shown "full" '.art == "hero"'
-sleep 1
+# There the shade is as it has always been: it fades out to the right, and only
+# the letters are sure of their contrast (tests/ui/ground.test.sh).
 [[ -z $with_art ]] || { debug select 3 >/dev/null && sleep 1 && [[ $(art_point) == "$with_art" ]]; } ||
     die "not as before: $(art_point) instead of $with_art"
-idle "backdrop 1"
+idle "the default backdrop"
 
 # ------------------------------------------------------------------ no animations
 

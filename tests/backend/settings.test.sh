@@ -412,7 +412,7 @@ eq "files which hold the key" "" "$left"
 
 run bash "$settings_sh" --json defaults
 eq "defaults: status" 0 "$status"
-eq "defaults" '["DP-2",true,true,"",1,1,true,{},"accept","back"]' \
+eq "defaults" '["DP-2",true,true,"",1,0.5,true,{},"accept","back"]' \
     "$(jq -c '.defaults | [.output, .autoNavigation, .onlineArtwork, .steamGridDbKey, .cardSize, .backdrop,
         .animations, .sources, .buttons.a, .buttons.b]' <<<"$out")"
 run bash "$settings_sh"

@@ -34,13 +34,13 @@ Pane {
                 reset: value !== prefs.defaults.cardSize ? () => page.restore("cardSize") : undefined
             };
         }
-        // The setting says how much the art covers; here it is what is left.
+        // The setting says how much the pictures cover; here it is what is left.
         case "backdrop": {
             const value = Math.round((1 - page.value("backdrop")) * 100) / 100;
             return {
                 kind: "slider", label: "Wallpaper through the pictures", value: value, from: 0, to: 1, step: 0.1,
                 text: Math.round(value * 100) + "%",
-                detail: "At 100% the large game picture is gone and only your wallpaper shows.",
+                detail: "0%: only the game's picture. 100%: only your wallpaper.",
                 enabled: prefs.writable,
                 set: shows => page.put("backdrop", Math.round((1 - shows) * 100) / 100),
                 reset: value !== 1 - prefs.defaults.backdrop ? () => page.restore("backdrop") : undefined

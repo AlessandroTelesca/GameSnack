@@ -339,16 +339,12 @@ Item {
         onTriggered: shelf.shown = shelf.entries[shelf.session.selected] ?? null
     }
 
+    // Over the whole window: the art, and the ground behind it.
     Hero {
         id: hero
-        readonly property bool portrait: shelf.height > shelf.width
-        x: portrait ? 0 : Math.round(shelf.width * 0.2)
-        width: shelf.width - x
-        height: Math.round(portrait ? Math.min(shelf.height * 0.5, shelf.width * 0.8) : shelf.height * 0.74)
-        upright: portrait
+        anchors.fill: parent
         // Without a backdrop the art is not even read.
         game: Theme.backdrop > 0 ? shelf.shown : null
-        opacity: Theme.backdrop
     }
 
     Shade {

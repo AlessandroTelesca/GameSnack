@@ -20,15 +20,24 @@ Singleton {
         return ["Inter", "Cantarell", "Noto Sans"].find(name => installed.includes(name)) ?? "sans-serif";
     }
 
+    // Behind everything, where the ground has no picture.
+    readonly property color ground: "#101014"
+
     // What settings.json says (see Settings.qml): the factor for the size of the
-    // covers, and how strongly art and shade cover the wallpaper.
+    // covers, and how much the pictures cover the wallpaper.
     property real cardSize: 1
-    property real backdrop: 1
+    property real backdrop: 0.5
+    // "backdrop" in its two halves. Up to the middle, which is the default, the
+    // art and the shade come up over the wallpaper; from there on the ground
+    // does behind them, until at 1 nothing of the wallpaper is left.
+    readonly property real artCover: Math.min(1, 2 * backdrop)
+    readonly property real groundCover: Math.max(0, 2 * backdrop - 1)
 
     // The one switch for animations, and their durations in milliseconds.
     property bool animations: true
     readonly property int move: animations ? 170 : 0
-    readonly property int fade: animations ? 280 : 0
+    // The variable is for the tests, which take pictures in the middle of one.
+    readonly property int fade: animations ? Number(Quickshell.env("GAMESNACK_FADE_MS")) || 280 : 0
     // How long the pointer rests on a card before it is selected, and how long a
     // selection has to last before its art is loaded.
     readonly property int hoverDelay: 120

@@ -26,7 +26,7 @@ Scope {
     readonly property var ranges: ({ cardSize: [0.8, 1.3], backdrop: [0, 1] })
     readonly property var defaults: ({
         output: "DP-2", autoNavigation: true, onlineArtwork: true, steamGridDbKey: "",
-        cardSize: 1, backdrop: 1, animations: true, sources: {}, buttons: buttonDefaults
+        cardSize: 1, backdrop: 0.5, animations: true, sources: {}, buttons: buttonDefaults
     })
 
     // The values in effect.
@@ -36,8 +36,8 @@ Scope {
     property bool onlineArtwork: true
     // A factor for the covers.
     property real cardSize: 1
-    // How strongly the art and the shade cover the wallpaper.
-    property real backdrop: 1
+    // How much the pictures cover the wallpaper: 1 all of it, see Theme.
+    property real backdrop: 0.5
     property bool animations: true
     // Launchers which are not shown are false here; see sourceOn().
     property var sources: ({})

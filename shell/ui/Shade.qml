@@ -4,7 +4,7 @@ import QtQuick
 // one. Attached to the left edge and fading out to the right and towards the
 // top, it has no edge of its own, and on a dark wallpaper it hardly shows.
 //
-// With a weaker backdrop it takes less of the wallpaper, but never behind the
+// With the art weaker it takes less of the wallpaper, but never behind the
 // text: black at 0.6 over white leaves 5.3:1 for the light text.
 Item {
     id: shade
@@ -13,7 +13,7 @@ Item {
     property real solidFrom
     // How far the text on it reaches to the right.
     property real textRight
-    // How wide it is at full backdrop, and how wide it may be.
+    // How wide it is with the art at full, and how wide it may be.
     property real plainWidth
     property real mostWidth
 
@@ -25,7 +25,7 @@ Item {
     Canvas {
         id: paint
         readonly property real full: Math.max(0.01, Math.min(1, shade.solidFrom / Math.max(1, shade.height)))
-        readonly property real strength: Theme.backdrop
+        readonly property real strength: Theme.artCover
         // Of the least shade behind the text: none at full strength, where it is
         // as it is, and all of it from 0.9 down.
         readonly property real least: Math.min(1, (1 - strength) * 10)

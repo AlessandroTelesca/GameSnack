@@ -167,7 +167,7 @@ start
 wait_for "the surface" surface_up
 wait_for "the games" status_is '.games == 3'
 expect_got "the defaults" '.output == "winit" and (.autoNavigation | not) and .onlineArtwork and .cardSize == 1
-    and .backdrop == 1 and .animations and .sources == {} and (.hasArtworkKey | not) and .ignored == []
+    and .backdrop == 0.5 and .animations and .sources == {} and (.hasArtworkKey | not) and .ignored == []
     and .fileError == "" and .writable and (.busy | not) and .error == ""
     and .buttons.a == "accept" and .pad == .buttons and .theme.move == 170
     and (.outputs | length == 1 and .[0].name == "winit" and (.[0] | has("model")))'
@@ -194,10 +194,10 @@ expect_shown "art" '.art == "gradient"'
 change '{"backdrop": 0}'
 expect_shown "no art" '.art == ""'
 expect_got "theme" '.theme.backdrop == 0'
-change '{"backdrop": 0.5}'
+change '{"backdrop": 0.75}'
 expect_shown "art again" '.art == "gradient"'
 change '{"backdrop": null}'
-expect_got "full" '.backdrop == 1 and .theme.backdrop == 1'
+expect_got "the default" '.backdrop == 0.5 and .theme.backdrop == 0.5'
 
 change '{"animations": false}'
 expect_got "no animations" '(.animations | not) and (.theme.animations | not) and .theme.move == 0'
