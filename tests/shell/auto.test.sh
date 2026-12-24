@@ -286,15 +286,15 @@ before=$(keyboards)
 setting true
 came_on "$before"
 
-# A value that is neither: the defaults, of which the output is not there.
-setting '"yes"'
-wait_for "the complaint" logged 'has an "autoNavigation" that is not true or false, using defaults'
-wait_for "the defaults" status_is '.output == "DP-2" and (.nav | not)'
-wait_for "no key surface" no_key_surface
-(($(lines "$log" 'has an "autoNavigation"') == 1)) || die "expected one line about the setting"
+# A value that is neither: the default, which is on, and the other keys stay.
+setting false
+nav_ended setting
 before=$(keyboards)
-setting true
+setting '"yes"'
+wait_for "the complaint" logged 'has an invalid "autoNavigation", using its default'
 came_on "$before"
+status_is '.output == "winit" and .visible' || die "a bad autoNavigation cost the output too"
+(($(lines "$log" 'has an invalid "autoNavigation"') == 1)) || die "expected one line about the setting"
 no_windows "before the restarts"
 stop
 

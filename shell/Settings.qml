@@ -293,6 +293,7 @@ Scope {
         file.reload();
         file.waitForJob();
         writing = null;
+        check();
         if (status === 0 && reply?.ok === true) {
             error = "";
             saved(keys);
@@ -340,6 +341,8 @@ Scope {
             file.watchChanges = false;
             file.watchChanges = true;
             file.reload();
+            // It may only be the mode that changed.
+            root.check();
         }
     }
 
