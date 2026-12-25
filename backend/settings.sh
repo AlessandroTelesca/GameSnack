@@ -24,6 +24,7 @@
 #   cardSize        number from 0.8 to 1.3                            1
 #   backdrop        number from 0 to 1                                0.5
 #   animations      true or false                                     true
+#   design          "classic" or "dms"                                "classic"
 #   sources         {launcher: true or false}                         all true
 #   buttons         {button: action}, "" does nothing                 see "defaults"
 # The d-pad is fixed, and a button each has to remain for "accept", "back" and
@@ -33,7 +34,7 @@
 #   {"ok": true, "warnings": [], ...}, with, by command:
 #     set       "changed": whether the file was written
 #     check     "writable", "reason": "" or why not
-#     defaults  "defaults", "ranges", "actions", "fixed", "required"
+#     defaults  "defaults", "ranges", "designs", "actions", "fixed", "required"
 #   {"ok": false, "warnings": [], "error": {"status": N, "message": "", "key": ""}}
 # "key" is "" unless one setting is at fault. No message holds a value. Errors
 # also go to stderr.
@@ -75,8 +76,9 @@ def actions: ["up", "down", "left", "right", "previousCategory", "nextCategory",
 def fixed: ["up", "down", "left", "right"];
 def required: ["accept", "back", "settings"];
 def ranges: {cardSize: [0.8, 1.3], backdrop: [0, 1]};
+def designs: ["classic", "dms"];
 def defaults: {output: "DP-2", autoNavigation: true, onlineArtwork: true, steamGridDbKey: "",
-  cardSize: 1, backdrop: 0.5, animations: true, sources: {}, buttons: button_defaults};
+  cardSize: 1, backdrop: 0.5, animations: true, design: "classic", sources: {}, buttons: button_defaults};
 
 def trimmed: gsub("\\A\\s+|\\s+\\z"; "");
 def source_name: test("\\A[a-z0-9][a-z0-9_-]*\\z");
@@ -91,6 +93,7 @@ def valid($key):
   if $key == "output" then type == "string" and . != ""
   elif $key == "autoNavigation" or $key == "onlineArtwork" or $key == "animations" then type == "boolean"
   elif $key == "steamGridDbKey" then type == "string" and (trimmed | test("\\A[A-Za-z0-9._~+/=-]{0,200}\\z"))
+  elif $key == "design" then . as $value | any(designs[]; . == $value)
   elif $key == "cardSize" or $key == "backdrop" then within(ranges[$key])
   elif $key == "sources" then
     type == "object" and all(to_entries[]; (.key | source_name) and (.value | type == "boolean"))
@@ -109,6 +112,7 @@ def expected($key):
   elif $key == "steamGridDbKey" then "steamGridDbKey is not a key"
   elif $key == "cardSize" or $key == "backdrop" then
     "\($key) must be a number from \(ranges[$key][0]) to \(ranges[$key][1])"
+  elif $key == "design" then "design must be \(designs | join(" or "))"
   elif $key == "sources" then "sources must give true, false or null for launchers"
   elif $key == "buttons" then "buttons must give an action for buttons other than the d-pad"
   else "\($key) must be true or false" end;
@@ -300,7 +304,7 @@ do_check() {
 
 do_defaults() {
     if ((json)); then
-        respond true "$schema{defaults: defaults, ranges: ranges, actions: actions, fixed: fixed, required: required}"
+        respond true "$schema{defaults: defaults, ranges: ranges, designs: designs, actions: actions, fixed: fixed, required: required}"
     else
         jq -n "$schema defaults"
     fi

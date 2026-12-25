@@ -5,6 +5,7 @@ import QtQuick
 //
 // A row is one of
 //   {kind: "switch", label, detail, on, set(on)}
+//   {kind: "choice", label, detail, value, options: [{value, label}], set(value)}
 //   {kind: "slider", label, detail, value, from, to, step, text, set(value)}
 //   {kind: "button", label, detail, mark, action, activate()}
 //   {kind: "field", label, detail, value, placeholder, store(text), activate()}

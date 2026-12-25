@@ -156,6 +156,24 @@ ShellRoot {
         property: "backdrop"
         value: settings.backdrop
     }
+    Binding {
+        target: Theme
+        property: "design"
+        value: settings.design
+    }
+
+    // What DankMaterialShell has set, read and watched only for the design which
+    // takes it.
+    LazyLoader {
+        id: dmsFiles
+        active: settings.design === "dms"
+        component: Dms {}
+    }
+    Binding {
+        target: Theme
+        property: "dmsFiles"
+        value: dmsFiles.item ? dmsFiles.item.values : null
+    }
 
     OwnGames {
         id: own
@@ -303,14 +321,14 @@ ShellRoot {
             return JSON.stringify({
                 output: settings.output, autoNavigation: settings.autoNavigation,
                 onlineArtwork: settings.onlineArtwork, cardSize: settings.cardSize, backdrop: settings.backdrop,
-                animations: settings.animations, sources: settings.sources, buttons: settings.buttons,
+                animations: settings.animations, design: settings.design, sources: settings.sources, buttons: settings.buttons,
                 hasArtworkKey: settings.hasArtworkKey, ignored: settings.ignored, fileError: settings.fileError,
                 writable: settings.writable, writeProblem: settings.writeProblem, busy: settings.busy,
                 error: settings.error, saved: root.savedCount, failed: root.failedCount, revision: settings.revision,
                 outputs: settings.outputs,
                 // As drawn and as the pad is read.
                 theme: { animations: Theme.animations, move: Theme.move, cardSize: Theme.cardSize,
-                    backdrop: Theme.backdrop },
+                    backdrop: Theme.backdrop, design: Theme.design },
                 pad: padController.buttons
             });
         }
@@ -319,7 +337,21 @@ ShellRoot {
         function rules(): string {
             return JSON.stringify({
                 defaults: settings.defaults, ranges: settings.ranges, actions: settings.actionNames,
-                fixed: settings.fixedButtons, required: settings.requiredActions
+                fixed: settings.fixedButtons, required: settings.requiredActions, designs: settings.designs
+            });
+        }
+
+        // What is drawn with, as the design has it.
+        function look(): string {
+            const style = Theme.style;
+            const hex = color => String(color);
+            return JSON.stringify({
+                design: Theme.design, light: style.light, font: Theme.font, regular: Theme.regular,
+                radius: style.radius("panel", 1000, 14), buttonRadius: style.radius("button", 1000, 14),
+                type: style.type(1000, 14, 1080), accent: hex(Theme.accent), accentText: hex(Theme.accentText),
+                text: hex(Theme.text), textDim: hex(Theme.textDim), chip: hex(Theme.chip), panel: hex(Theme.panel),
+                paper: hex(style.paper), shade: hex(style.shade), shadeAlpha: style.shadeAlpha,
+                ground: hex(Theme.ground), files: Theme.dmsFiles !== null
             });
         }
 

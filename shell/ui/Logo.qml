@@ -2,7 +2,8 @@ import QtQuick
 import QtQuick.Effects
 
 // The logo of a game, cut down to what there is to see of it. A logo made for a
-// light background has its black parts made light here.
+// light background has its black parts made light here, and where the design is
+// light, one made for a dark background its near-white parts dark.
 Item {
     id: root
 
@@ -14,11 +15,14 @@ Item {
     readonly property bool usable: picture.source != "" && picture.status !== Image.Error
 
     // Where in the file there is anything to see, as fractions of it, whether
-    // parts of it are to be made light, and the file this was measured on.
+    // parts of it are to be given the colour of the text, and what this was
+    // measured on: the file, and for which ground.
     property rect crop: Qt.rect(0, 0, 1, 1)
     property bool lift: false
     property string measured: ""
-    readonly property bool trimmed: picture.status === Image.Ready && measured === String(picture.source)
+    readonly property bool pale: Theme.style.light
+    readonly property bool trimmed: picture.status === Image.Ready && measured === key(String(picture.source))
+    onPaleChanged: measure()
 
     // Wide and tall ones get about the same area, and a small one is not blown
     // up much.
@@ -32,10 +36,14 @@ Item {
     width: Math.round(sourceWidth * factor)
     height: Math.round(sourceHeight * factor)
 
+    function key(url: string): string {
+        return pale ? url + " on light" : url;
+    }
+
     // The canvas needs its own copy of the file, read at the canvas's pace.
     function measure(): void {
         // Not "trimmed", which may not have caught up with the status yet.
-        if (picture.status !== Image.Ready || measured === String(picture.source)) return;
+        if (picture.status !== Image.Ready || measured === key(String(picture.source))) return;
         // What was still being read for another game is let go.
         if (probe.wanted !== "" && probe.wanted !== String(picture.source)) probe.unloadImage(probe.wanted);
         probe.wanted = String(picture.source);
@@ -49,7 +57,7 @@ Item {
         giveUp.stop();
         crop = rect;
         lift = dark;
-        measured = String(picture.source);
+        measured = key(String(picture.source));
     }
 
     Timer {
@@ -71,7 +79,7 @@ Item {
         opacity: 0
         onImageLoaded: requestPaint()
         onPaint: {
-            if (picture.status !== Image.Ready || root.measured === wanted || String(picture.source) !== wanted
+            if (picture.status !== Image.Ready || root.measured === root.key(wanted) || String(picture.source) !== wanted
                     || !(isImageLoaded(wanted) || isImageError(wanted)))
                 return;
             let bounds = Qt.rect(0, 0, 1, 1);
@@ -132,18 +140,20 @@ Item {
             root.found(bounds, dark);
         }
 
-        // The parts of the logo which a dark background swallows, with a margin
+        // The parts of the logo which the background swallows, with a margin
         // for their soft edges: 1 for each of their pixels, or null if there is
-        // next to nothing of them. A part is what hangs together. It is lost
-        // when next to all of it is nearly black or a dark grey or navy. Dark
-        // outlines and shadows hang together with something light, which shows
-        // the shape, and colours are left as they are.
+        // next to nothing of them. A part is what hangs together. On a dark
+        // ground it is lost when next to all of it is nearly black or a dark
+        // grey or navy, on a light one when it is white, cream or a pale grey.
+        // Outlines and shadows hang together with something which shows the
+        // shape, and colours are left as they are.
         function darkParts(image: var, columns: int, rows: int): var {
             const data = image.data;
             const linear = [];
             for (let i = 0; i < 256; i++)
                 linear.push(i <= 10 ? i / 3294.6 : Math.pow((i + 14.025) / 269.025, 2.4));
-            // 0: nothing there, 1: to be seen, 2: dark.
+            // 0: nothing there, 1: to be seen, 2: like the ground.
+            const pale = root.pale;
             const kind = new Uint8Array(columns * rows);
             let there = 0, dim = 0;
             for (let y = 0; y < rows; y++) {
@@ -151,8 +161,9 @@ Item {
                     const at = (y * image.width + x) * 4;
                     if (data[at + 3] < 128) continue;
                     const r = data[at], g = data[at + 1], b = data[at + 2];
-                    // Under 2:1 against a dark background, and of little colour.
-                    kind[y * columns + x] = 0.2126 * linear[r] + 0.7152 * linear[g] + 0.0722 * linear[b] < 0.07
+                    // Under 2:1 against the background, and of little colour.
+                    const light = 0.2126 * linear[r] + 0.7152 * linear[g] + 0.0722 * linear[b];
+                    kind[y * columns + x] = (pale ? light > 0.45 : light < 0.07)
                         && Math.max(r, g, b) - Math.min(r, g, b) < 100 ? 2 : 1;
                     there++;
                     if (kind[y * columns + x] === 2) dim++;

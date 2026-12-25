@@ -5,7 +5,7 @@ Pane {
 
     key: "display"
     title: "Display"
-    ids: ["monitor", "cardSize", "backdrop", "animations"]
+    ids: ["monitor", "design", "cardSize", "backdrop", "animations"]
 
     readonly property Pane monitors: PaneMonitors { page: pane.page }
 
@@ -22,6 +22,17 @@ Pane {
                 activate: () => page.open(monitors),
                 reset: prefs.output !== standard && prefs.outputs.some(output => output.name === standard)
                     ? () => page.trial.start(standard) : undefined
+            };
+        }
+        case "design": {
+            const value = page.value("design");
+            return {
+                kind: "choice", label: "Design", value: value,
+                options: [{ value: "classic", label: "Classic" }, { value: "dms", label: "DMS" }],
+                detail: "DMS: in the colours, type and shapes of DankMaterialShell.",
+                enabled: prefs.writable,
+                set: design => page.put("design", design),
+                reset: value !== prefs.defaults.design ? () => page.restore("design") : undefined
             };
         }
         case "cardSize": {

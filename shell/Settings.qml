@@ -24,9 +24,11 @@ Scope {
     // leave, or get back to the settings.
     readonly property var requiredActions: ["accept", "back", "settings"]
     readonly property var ranges: ({ cardSize: [0.8, 1.3], backdrop: [0, 1] })
+    // How it can look, see Theme.
+    readonly property var designs: ["classic", "dms"]
     readonly property var defaults: ({
         output: "DP-2", autoNavigation: true, onlineArtwork: true, steamGridDbKey: "",
-        cardSize: 1, backdrop: 0.5, animations: true, sources: {}, buttons: buttonDefaults
+        cardSize: 1, backdrop: 0.5, animations: true, design: "classic", sources: {}, buttons: buttonDefaults
     })
 
     // The values in effect.
@@ -39,6 +41,7 @@ Scope {
     // How much the pictures cover the wallpaper: 1 all of it, see Theme.
     property real backdrop: 0.5
     property bool animations: true
+    property string design: "classic"
     // Launchers which are not shown are false here; see sourceOn().
     property var sources: ({})
     // Every button with its action.
@@ -133,6 +136,8 @@ Scope {
         case "onlineArtwork":
         case "animations":
             return typeof value === "boolean";
+        case "design":
+            return designs.includes(value);
         case "steamGridDbKey":
             return value === null || isKey(value);
         case "cardSize":
@@ -164,6 +169,7 @@ Scope {
         cardSize = value("cardSize");
         backdrop = value("backdrop");
         animations = value("animations");
+        design = value("design");
         const key = value("steamGridDbKey");
         hasArtworkKey = typeof key === "string" && key.trim() !== "";
         const map = Object.assign({}, buttonDefaults, value("buttons"));
