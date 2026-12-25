@@ -760,7 +760,7 @@ out. The shell reads it (`Settings.qml`), as do `scan.sh` (`sources`) and
 | `steamGridDbKey` | letters, digits, `._~+/=-`, up to 200 | none | see [Art fetch](#art-fetch) |
 | `onlineArtwork` | `true`, `false` | `true` | the same |
 | `cardSize` | 0.8 to 1.3 | `1` | factor for the covers, see below |
-| `design` | `"dms"`, `"classic"` | `"dms"` | how everything looks, see [Designs](#designs) |
+| `design` | `"dms"`, `"classic"`, `"modern"` | `"dms"` | how everything looks, see [Designs](#designs) |
 | `backdrop` | 0 to 1 | `0.5` | how much the pictures cover the wallpaper |
 | `animations` | `true`, `false` | `true` | `false`: nothing moves or fades |
 | `sources` | `{"<adapter>": false}` | all on | a launcher which is off is not scanned and its games are not listed; a change starts a scan |

@@ -31,11 +31,40 @@ wallpaper shows through. It runs as its own Quickshell process on
   leaves a thin bar to bring it back.
 - **Pictures for games that lack them,** from SteamGridDB, if you add an API key.
   Without a key nothing is sent.
-- **Three designs:** in the colours and shapes of
-  [DankMaterialShell](docs/settings.md#designs), a modern one with wide cards,
-  glass and light, or the classic dark one, which the pictures here show.
+- **Three [designs](#designs),** switched at any time.
 - **A settings page** on the desktop, so there is no file you have to edit once
   it is on the right monitor.
+
+## Designs
+
+<table>
+  <tr>
+    <td width="50%"><a href="docs/images/design-dms.webp"><img src="docs/images/design-dms.webp" alt="The DMS design: flat buttons in the lavender of the desktop's colours, and a row of covers of which the selected one is larger"></a></td>
+    <td width="50%"><a href="docs/images/design-classic.webp"><img src="docs/images/design-classic.webp" alt="The Classic design with the same game: dark buttons, with amber for the play button and the frame of the selected cover"></a></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>DMS</b>, the default, follows the colours, light or dark, and the font of <a href="https://github.com/AvengeMedia/DankMaterialShell">DankMaterialShell</a> as they change.</td>
+    <td valign="top"><b>Classic</b> is dark with amber, whatever your desktop looks like.</td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="docs/images/design-modern.webp"><img src="docs/images/design-modern.webp" alt="The Modern design with the same game: the selected game is a wide card, the covers after it get smaller, and buttons and frame have the teal of its picture"></a></td>
+    <td width="50%"><a href="docs/images/design-modern-light.webp"><img src="docs/images/design-modern-light.webp" alt="Modern in motion: a light runs round each selected card, and round the play button when it is selected and pressed"></a></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Modern</b> has a wide card for the selected game, dark glass, and colours taken from the game's picture.</td>
+    <td valign="top">In Modern, a light runs round what you select or press.</td>
+  </tr>
+</table>
+
+To switch, open the settings with the gear or `S` and choose under Display,
+Design; it changes at once. DMS takes its colours from the file that
+[matugen](https://github.com/InioX/matugen) writes for DankMaterialShell, and has
+its own without one.
+[More about the designs](docs/settings.md#designs)
+
+## In pictures
+
+These show the DMS design.
 
 <div align="center">
 <img src="docs/images/browsing.webp" width="100%" alt="Browsing through the games: the covers move and the large picture fades from one game to the next">
@@ -52,7 +81,7 @@ wallpaper shows through. It runs as its own Quickshell process on
   </tr>
   <tr>
     <td width="50%"><a href="docs/images/details.webp"><img src="docs/images/details.webp" alt="A panel with the source, the last time played and the playtime of a game"></a></td>
-    <td width="50%"><a href="docs/images/settings.webp"><img src="docs/images/settings.webp" alt="The settings page, open at Display"></a></td>
+    <td width="50%"><a href="docs/images/settings.webp"><img src="docs/images/settings.webp" alt="The settings page, open at Display with the choice of the design"></a></td>
   </tr>
   <tr>
     <td align="center">Details of a game</td>

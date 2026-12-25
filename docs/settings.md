@@ -19,7 +19,7 @@ The arrows move and change values, Enter chooses, Delete resets the focused
 setting. Escape or B goes back and closes the page. Typing needs a keyboard
 (Ctrl+V pastes).
 
-![The settings page, open at Display](images/settings.webp)
+![The settings page, open at Display with the choice of the design](images/settings.webp)
 
 ## Designs
 
