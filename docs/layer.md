@@ -1177,7 +1177,8 @@ run `alone`, `controls` and `page` once more with the classic design.
 `tests/ui/modern.test.sh` has the design `modern`: the shapes of its row, the
 mask while it moves, the colour of the art, when a light runs (the debug target
 has `lights`), rest, and the contrast on screenshots; `pointer-modern.test.sh`
-and `alone-modern.test.sh` are `pointer.test.sh` and `alone.test.sh` with it.
+and `alone-modern.test.sh` are `pointer.test.sh` and `alone.test.sh` with it,
+`controls-modern.test.sh` and `page-modern.test.sh` those of `tests/ui/`.
 `GAMESNACK_LIGHT_SLOW` stretches the laps, for pictures. The settings page is
 covered
 by `tests/shell/page.test.sh` (keys, pointer, pad, the monitor on trial, the

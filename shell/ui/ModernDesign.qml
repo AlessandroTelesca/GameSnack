@@ -201,8 +201,8 @@ Design {
 
     // ---------------------------------------------------------------- settings
     pagePadding: 1.15
-    rowPadding: 0.7
-    rowGap: 0.3
+    rowPadding: 0.55
+    rowGap: 0.2
     rowFocus: paint(accent, 0.16)
     rowPlate: "#14ffffff"
     rowLit: paint(accent, 0.28)
@@ -240,10 +240,6 @@ Design {
     }
 
     knobEdge: accent
-
-    function fieldHeight(textSize: int): int {
-        return Math.round(textSize * 2.5);
-    }
 
     field: "#66000000"
     fieldEdge: "#3cffffff"
