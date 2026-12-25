@@ -12,7 +12,7 @@ enter_nested "$@"
 
 export GAMESNACK_DEBUG=1
 export QT_QPA_PLATFORM=wayland WAYLAND_DISPLAY=${WAYLAND_DISPLAY#"$XDG_RUNTIME_DIR/"}
-monitor=A-MONITOR-with-a-name-which-is-longer-than-any-panel-could-hold-0123456789
+monitor=A-MONITOR-with-a-name-which-is-longer-than-any-panel-could-hold-0123456789-in-small-type-too-0123456789
 export GAMESNACK_TEST_OUTPUTS="$monitor=winit"
 export GAMESNACK_MONITOR_TRIAL_MS=600000
 
@@ -398,7 +398,8 @@ window() {
 }
 
 configure() {
-    printf '{"output":"winit","autoNavigation":false%s}\n' "${1:+,$1}" >"$settings"
+    printf '{"output":"winit","autoNavigation":false%s%s}\n' "${1:+,$1}" \
+        "${GAMESNACK_TEST_SETTINGS:+,$GAMESNACK_TEST_SETTINGS}" >"$settings"
 }
 
 configure ""

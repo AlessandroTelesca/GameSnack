@@ -735,7 +735,11 @@ Item {
         activateOnPress: shelf.session.navActive
         width: implicitWidth
         height: implicitHeight
-        x: beside ? limit - width : Math.round((shelf.width - width) / 2)
+        // At the top it moves left of the facts where they reach up to it.
+        readonly property int middle: Math.round((shelf.width - width) / 2)
+        readonly property bool underFacts: details.visible && !shelf.stacked && details.y < y + height
+        x: beside ? limit - width
+            : underFacts ? Math.max(shelf.margin, Math.min(middle, details.x - bar.gap - width)) : middle
         y: beside ? bar.middle - Math.round(height / 2) : Math.round(shelf.margin * 0.4)
         onTouched: shelf.session.keysTaken()
         onUndone: shelf.session.undoHide()
