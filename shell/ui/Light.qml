@@ -13,8 +13,12 @@ Item {
     // The Decor it lies on.
     property var button: null
     readonly property real radius: button ? Math.max(0, Math.min(button.radius, width / 2, height / 2)) : 0
-    // Under the pointer, with the focus or the current one.
+    // Under the pointer, with the focus or the current one: it has its lap then.
     readonly property bool lit: button !== null && (button.hovered || button.focused || button.marked)
+    // And glows on while the input is on it, under the pointer or with the focus
+    // of the keys, so that only one thing does. A row has a ring of its own.
+    readonly property bool held: button !== null && !button.inset
+        && (button.hovered || (button.focused && !button.calm))
     // On a fill of the accent, where it has to be paler than that.
     readonly property bool onAccent: button !== null && button.ink.hslLightness < 0.25
     readonly property color colour: onAccent ? Qt.tint(Theme.accent, "#a0ffffff") : Theme.accent
@@ -85,11 +89,10 @@ Item {
     // Also one which goes in the middle of its lap.
     Component.onDestruction: if (run.running) run.stop()
 
-    // The still glow: an edge and what spills from it, outwards, or inwards
-    // where it would be cut.
+    // The still glow: an edge and what spills from it.
     Item {
         anchors.fill: parent
-        opacity: light.lit ? 1 : 0
+        opacity: light.held ? 1 : 0
         visible: opacity > 0
 
         Behavior on opacity {
@@ -115,14 +118,14 @@ Item {
         }
         Ring {
             visible: !light.button?.quiet
-            out: (light.button?.inset ? -1 : 1) * 1.6 * light.thin
+            out: 1.6 * light.thin
             round: light.radius
             border.width: 1.6 * light.thin
             border.color: Qt.alpha(Theme.accent, 0.34)
         }
         Ring {
             visible: !light.button?.quiet
-            out: (light.button?.inset ? -1 : 1) * 3.6 * light.thin
+            out: 3.6 * light.thin
             round: light.radius
             border.width: 2 * light.thin
             border.color: Qt.alpha(Theme.accent, 0.13)
@@ -146,6 +149,42 @@ Item {
         sourceComponent: comet
     }
 
+    // The sides and corners of an outline for a band of a width, clockwise from
+    // the end of its upper left corner, see LightPiece.
+    function outline(box: rect, corner: real, width: real): var {
+        const r = Math.max(0.5, corner);
+        const out = width / 2;
+        const into = Math.min(out, r - 0.01);
+        const left = box.x, top = box.y, right = box.x + box.width, bottom = box.y + box.height;
+        const flat = Math.max(0, box.width - 2 * r), steep = Math.max(0, box.height - 2 * r);
+        const turn = Math.PI * r / 2, chord = Math.SQRT1_2;
+        const parts = [];
+        let from = 0;
+        // From one point of the middle of the band to the next, with the way out
+        // of the outline at both.
+        const add = (x0, y0, ax, ay, x1, y1, bx, by, round, long) => {
+            const across = Math.hypot(x1 - x0, y1 - y0);
+            parts.push({
+                x: x0, y: y0, from: from,
+                ux: across > 0 ? (x1 - x0) / across : 0, uy: across > 0 ? (y1 - y0) / across : 0,
+                k: long > 0 ? across / long : 0,
+                a: Qt.point(x0 + ax * out, y0 + ay * out), b: Qt.point(x1 + bx * out, y1 + by * out),
+                c: Qt.point(x1 - bx * into, y1 - by * into), d: Qt.point(x0 - ax * into, y0 - ay * into),
+                outer: round ? r + out : 0, inner: round ? r - into : 0
+            });
+            from += long;
+        };
+        add(left + r, top, 0, -1, right - r, top, 0, -1, false, flat);
+        add(right - r, top, 0, -1, right, top + r, 1, 0, true, turn);
+        add(right, top + r, 1, 0, right, bottom - r, 1, 0, false, steep);
+        add(right, bottom - r, 1, 0, right - r, bottom, 0, 1, true, turn);
+        add(right - r, bottom, 0, 1, left + r, bottom, 0, 1, false, flat);
+        add(left + r, bottom, 0, 1, left, bottom - r, -1, 0, true, turn);
+        add(left, bottom - r, -1, 0, left, top + r, -1, 0, false, steep);
+        add(left, top + r, -1, 0, left + r, top, 0, -1, true, turn);
+        return { parts: parts, way: from, longest: Math.max(flat, steep, turn) };
+    }
+
     Component {
         id: comet
 
@@ -157,83 +196,73 @@ Item {
                                                 Math.max(1, width - 2 * light.reach - light.thin),
                                                 Math.max(1, height - 2 * light.reach - light.thin))
             readonly property real corner: Math.max(0, light.radius - light.thin / 2)
-            readonly property real way: Math.max(1, 2 * (box.width + box.height) - (8 - 2 * Math.PI) * corner)
+            readonly property real strong: (light.fast ? 1.35 : 1) * (light.button?.quiet ? 0.8 : 1)
+            readonly property var core: light.outline(box, corner, 2.6 * light.thin * strong)
+            readonly property var bloom: light.outline(box, corner, 7 * light.thin * strong)
+            readonly property real way: Math.max(1, core.way)
+            readonly property real nose: 8 * light.thin * strong
+            // No longer than leaves room for itself on the longest side.
+            readonly property real tail: Math.max(1, Math.min((light.fast ? 0.66 : 0.5) * way,
+                                                              way - core.longest - nose - 1))
             // It comes round and a little further.
             readonly property real head: light.phase * way * 1.15
-            readonly property real strong: (light.fast ? 1.35 : 1) * (light.button?.quiet ? 0.8 : 1)
+            readonly property color white: Qt.tint(light.colour, "#d8ffffff")
 
             opacity: Math.max(0, Math.min(1, light.phase * 8, (1 - light.phase) * 3.5))
 
             // What glows around it.
-            Shape {
+            Item {
                 anchors.fill: parent
-                preferredRendererType: Shape.CurveRenderer
                 layer.enabled: true
                 layer.effect: MultiEffect {
                     autoPaddingEnabled: false
                     blurEnabled: true
                     blur: 1
                     blurMax: 32
-                    brightness: 0.15
+                    brightness: 0.1
                     saturation: 0.2
                 }
 
-                LightStreak {
-                    part: light.fast ? 0.46 : 0.3
-                    way: streaks.way
-                    head: streaks.head
-                    box: streaks.box
-                    corner: streaks.corner
-                    strokeWidth: 8 * light.thin * streaks.strong
-                    strokeColor: Theme.accent
-                }
-                LightStreak {
-                    part: light.fast ? 0.2 : 0.1
-                    way: streaks.way
-                    head: streaks.head
-                    box: streaks.box
-                    corner: streaks.corner
-                    strokeWidth: 5 * light.thin * streaks.strong
-                    strokeColor: light.colour
-                }
-            }
+                Repeater {
+                    model: streaks.bloom.parts
 
-            // The tail: shorter strokes over longer ones, so that it grows
-            // brighter and broader towards its head.
-            Repeater {
-                model: 6
-
-                Shape {
-                    id: tail
-                    required property int index
-
-                    anchors.fill: parent
-                    preferredRendererType: Shape.CurveRenderer
-
-                    LightStreak {
-                        part: (light.fast ? 0.62 : 0.46) * (1 - tail.index / 6.6)
+                    LightPiece {
+                        required property var modelData
+                        anchors.fill: parent
+                        part: modelData
                         way: streaks.way
                         head: streaks.head
-                        box: streaks.box
-                        corner: streaks.corner
-                        strokeWidth: (0.9 + 0.24 * tail.index) * light.thin * streaks.strong
-                        strokeColor: Qt.alpha(light.colour, 0.24 + 0.05 * tail.index)
+                        tail: streaks.tail
+                        nose: streaks.nose
+                        colour: Theme.accent
+                        // Not white, or the head would stand out as a blot.
+                        white: Qt.tint(light.colour, "#50ffffff")
                     }
                 }
             }
 
-            Shape {
+            // The line itself. Smoothed as one, so that no seam shows between
+            // its parts.
+            Item {
                 anchors.fill: parent
-                preferredRendererType: Shape.CurveRenderer
+                layer.enabled: true
+                layer.smooth: true
+                layer.samples: 4
 
-                LightStreak {
-                    part: light.fast ? 0.09 : 0.045
-                    way: streaks.way
-                    head: streaks.head
-                    box: streaks.box
-                    corner: streaks.corner
-                    strokeWidth: 2.4 * light.thin * streaks.strong
-                    strokeColor: Qt.tint(light.colour, "#d8ffffff")
+                Repeater {
+                    model: streaks.core.parts
+
+                    LightPiece {
+                        required property var modelData
+                        anchors.fill: parent
+                        part: modelData
+                        way: streaks.way
+                        head: streaks.head
+                        tail: streaks.tail
+                        nose: streaks.nose
+                        colour: light.colour
+                        white: streaks.white
+                    }
                 }
             }
         }

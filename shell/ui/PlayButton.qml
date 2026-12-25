@@ -54,6 +54,7 @@ Item {
             hovered: pointer.containsMouse
             pressed: pointer.pressed
             focused: button.focused
+            calm: true
             // Not a layer over it: only a design with a light shows this.
             ownFocus: true
         }

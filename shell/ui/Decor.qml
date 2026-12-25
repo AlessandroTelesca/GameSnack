@@ -13,6 +13,9 @@ Item {
     property bool focused
     // It shows the focus in its own fill, so no layer is laid over it for that.
     property bool ownFocus
+    // Its focus tells what Enter does, not where the input is: a design which
+    // glows around the focus leaves it be.
+    property bool calm
     // The current one of several, which lasts.
     property bool marked
     // Nothing may be drawn around it: it is cut at its edges.
