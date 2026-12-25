@@ -178,7 +178,8 @@ PanelWindow {
 
         // The lights of the design "modern".
         function lights(): string {
-            return JSON.stringify({ running: Theme.style.lightsRunning, started: Theme.style.lit });
+            return JSON.stringify({ running: Theme.style.lightsRunning, count: Theme.style.lightsStarted,
+                started: Theme.style.lit });
         }
 
         // What is open, beside the view.

@@ -112,7 +112,7 @@ def expected($key):
   elif $key == "steamGridDbKey" then "steamGridDbKey is not a key"
   elif $key == "cardSize" or $key == "backdrop" then
     "\($key) must be a number from \(ranges[$key][0]) to \(ranges[$key][1])"
-  elif $key == "design" then "design must be \(designs | join(" or "))"
+  elif $key == "design" then "design must be \(designs[:-1] | join(", ")) or \(designs | last)"
   elif $key == "sources" then "sources must give true, false or null for launchers"
   elif $key == "buttons" then "buttons must give an action for buttons other than the d-pad"
   else "\($key) must be true or false" end;

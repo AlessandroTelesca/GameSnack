@@ -221,10 +221,12 @@ QtObject {
     // For the tests: how many lights are running, and the last ones which have
     // started, the latest last: [{x, y, w, h, quick}].
     property int lightsRunning: 0
+    property int lightsStarted: 0
     property var lit: []
 
     function lightStarted(light: var): void {
         lit = lit.concat([light]).slice(-12);
+        lightsStarted++;
     }
 
     // ---------------------------------------------------------------- settings

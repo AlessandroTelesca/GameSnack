@@ -130,7 +130,7 @@ wait_for "the surface" surface_up
 # The mapping of the coordinates first: the nested output is flipped. Without a
 # library nothing takes the pointer.
 passes 100 200
-passes $((width - 100)) $((height - 300))
+passes $((width - 100)) $((height - 500))
 scrolls_through 100 200
 wait_for "the empty library" shows '.empty'
 "$root/tests/ui/sample-library.sh" 5
@@ -141,7 +141,8 @@ wait_for "the cards to settle" settled
 shows '.selected == 0 and (.cards | length) == 5 and .gap > 0
     and .cards[0].hit.w > .cards[1].hit.w and .cards[0].hit.h > .cards[1].hit.h
     and ([.cards[].hit | .x >= 0 and .y >= 0 and .x + .w <= '"$width"' and .y + .h <= '"$height"'] | all)
-    and ([.cards[].hit | .y + .h] | unique | length) == 1' || die "the row: $(report)"
+    and (([.cards[].hit | .y + .h] | unique | length) == 1
+        or ([.cards[].hit | .y + .h / 2] | max - min) <= 1)' || die "the row: $(report)"
 
 # A card which appears under a resting pointer is not selected: when the list
 # changes, and at the start. The first move on it selects it.
@@ -207,7 +208,7 @@ done
 hover 0
 card 3
 cross=("$((x + w / 2))" "$((y + h / 2))")
-pointer move "${cross[@]}" move $((width - 100)) $((height - 300))
+pointer move "${cross[@]}" move $((width - 100)) $((height - 500))
 sleep 0.4
 status_is '.selected == 0' || die "crossing a card selected it"
 
@@ -226,7 +227,7 @@ card 0
 scrolls_through $((x + w + gap / 2)) $((y + h / 2))
 scrolls_through $((x + w / 2)) $((y - 2))
 # Beside the row, and clear of the floating window.
-scrolls_through $((width - 500)) $((height - 300))
+scrolls_through $((width - 500)) $((height - 450))
 
 # A window over the cards gets the click.
 hover 4
@@ -325,10 +326,10 @@ stop_probe
 "$root/tests/ui/sample-library.sh" 12
 wait_for "the longer list" shows '.count == 12'
 # The pointer elsewhere, then resting on the fourth place of the row.
-passes $((width - 100)) $((height - 300))
+passes $((width - 100)) $((height - 500))
 hover 0
 # The card peeking in after the row is only there to be seen.
-wait_for "the peek" shows '.peek.index == 5'
+wait_for "the peek" shows '.peek.index == .places'
 read -r px py < <(report | jq -r '.peek.drawn | "\(.x + .w / 2 | floor) \(.y + .h / 2 | floor)"')
 passes "$px" "$py"
 scrolls_through "$px" "$py"

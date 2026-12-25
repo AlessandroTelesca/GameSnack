@@ -464,17 +464,25 @@ open_page
 # The design, a choice: the arrows step it and the ends hold, Enter goes round.
 to design
 expect_page "the choices" "$(row design).value == \"classic\" and $(row design).reset == null
-    and [$(row design).choices[] | .label] == [\"Classic\", \"DMS\"]"
+    and [$(row design).choices[] | .label] == [\"Classic\", \"DMS\", \"Modern\"]"
 press Right
 filed '.design == "dms"'
 expect_got "in effect" '.design == "dms" and .theme.design == "dms"'
-expect_page "marked" "[$(row design).choices[] | .marked] == [false, true]"
+expect_page "marked" "[$(row design).choices[] | .marked] == [false, true, false]"
 press Right
+filed '.design == "modern"'
+expect_got "modern in effect" '.theme.design == "modern"'
+# The end holds.
+press Right
+press Left
+filed '.design == "dms"'
 press Left
 filed '(.design // "classic") == "classic"'
 expect_got "classic again" '.theme.design == "classic"'
 press Return
 filed '.design == "dms"'
+press Return
+filed '.design == "modern"'
 press Return
 filed '(.design // "classic") == "classic"'
 press Return

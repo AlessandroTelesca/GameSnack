@@ -275,6 +275,7 @@ Item {
     function report(): string {
         const rect = (item, x, y) => ({ x: x, y: y, w: item.width, h: item.height });
         let peek = null;
+        let cardLogo = false;
         const row = [];
         for (let i = 0; i < cards.count; i++) {
             const card = cards.itemAt(i);
@@ -284,6 +285,7 @@ Item {
             }
             if (!card.interactive) continue;
             const drawn = card.face.mapToItem(null, 0, 0);
+            if (card.selected && card.shows) cardLogo = card.shows.logoShown;
             row.push({
                 index: card.gameIndex, id: card.gameId, generated: card.generated,
                 hit: rect(card, card.x, card.y), drawn: rect(card.face, drawn.x, drawn.y),
@@ -299,7 +301,7 @@ Item {
             selectedId: session.selectedId, first: first, places: places, items: slots.count,
             gap: gap, cards: row, peek: peek, play: play.visible ? rect(play, play.x, play.y) : null,
             empty: empty, shown: shown?.id ?? "", title: shown ? info.title : "",
-            logo: info.usesLogo, facts: info.facts, art: hero.kind,
+            logo: info.usesLogo || cardLogo, facts: info.facts, art: hero.kind,
             logoBox: info.usesLogo ? { w: info.logoSize.width, h: info.logoSize.height } : null,
             info: rect({ width: info.width, height: info.used }, info.x, info.y + info.height - info.used),
             infoShown: info.visible, favorite: info.favorite, playText: play.text,
@@ -701,7 +703,11 @@ Item {
         width: shelf.stacked
             ? Math.min(shelf.width - 2 * shelf.margin, Math.max(shelf.detailsWidth, Math.round(shelf.unit * 0.62)))
             : shelf.detailsWidth
-        height: Math.min(implicitHeight, floor - Math.round(shelf.margin * 0.3))
+        // With a wide card the row is taller, and in a low window the panel
+        // would reach into the message at the top.
+        readonly property int ceiling: Theme.style.wideCard && toast.visible && !toast.beside
+            ? toast.y + toast.height + 2 : Math.round(shelf.margin * 0.3)
+        height: Math.min(implicitHeight, floor - ceiling)
         x: shelf.stacked ? shelf.margin : shelf.width - shelf.margin - width
         y: floor - height
         onTouched: shelf.session.keysTaken()

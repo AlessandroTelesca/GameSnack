@@ -30,8 +30,9 @@ Item {
 
     function lap(quick: bool): void {
         if (!Theme.animations || button === null || !visible || width <= 0) return;
-        // Not made slower by what follows from a press.
-        if (!quick && fast && run.running) return;
+        // Not made slower by what follows from a press, nor started again by
+        // it: the press and what it does are one.
+        if (fast && run.running && (!quick || phase < 0.6)) return;
         // One at a time: hovering along a row of buttons leaves none behind.
         if (!button.quiet) {
             const other = Theme.style.lapping;

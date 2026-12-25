@@ -423,11 +423,11 @@ put "$colors" "$(palette)"
 
 # ------------------------------------------------------------------ values which are none
 
-for value in '"modern"' '"DMS"' '""' 'true' '1' '{}'; do
+for value in '"retro"' '"DMS"' '""' 'true' '1' '{}'; do
     [[ $(s change "{\"design\": $value}") == "[false]" ]] || die "design $value was taken"
 done
 : >"$log"
-put "$settings" '{"output":"winit","autoNavigation":false,"design":"modern","cardSize":1.1}'
+put "$settings" '{"output":"winit","autoNavigation":false,"design":"retro","cardSize":1.1}'
 expect_got "by hand" '.design == "classic" and .ignored == ["design"] and .cardSize == 1.1'
 expect_look "classic" '.design == "classic"'
 wait_for "the complaint" logged 'has an invalid "design"'
