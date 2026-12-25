@@ -607,7 +607,10 @@ move at all with `Theme.animations` off.
 **`dms`** (`ui/DmsDesign.qml`) is Material 3 as DankMaterialShell draws it: flat
 surfaces of the `surface_container` family, corners from `cornerRadius`, the
 current thing filled with `primary`, state layers of 8, 12 and 16% for hover,
-press and focus, tabs with a line. `Dms.qml`, made only while the design is in
+press and focus, tabs with a line. Categories and the round buttons beside them
+are pills with a 1 px `outline` edge, so that they show on any ground. Its sizes
+are DMS's for a small window and up to a third larger in one 1080 high, which
+is read from across a room. `Dms.qml`, made only while the design is in
 effect, reads and follows the three files (see
 [Designs](settings.md#designs)), and `ui/Dms.js` checks them:
 

@@ -74,14 +74,18 @@ Design {
     bold: Math.max(700, given.weight)
 
     // The sizes of a desktop shell, larger in a large window, and never much
-    // larger than what the window has room for.
+    // larger than what the window has room for. A large screen is read from
+    // across a room: up to a third larger, from none of it in a window 360 high.
     function type(own: int, dp: int, unit: int): int {
-        return Math.min(Math.round(dp * given.scale * Math.max(1, unit / 1080)), Math.round(own * 1.2));
+        const far = Math.max(0, Math.min(1, (unit - 360) / 720));
+        return Math.min(Math.round(dp * (1 + far / 3) * given.scale * Math.max(1, unit / 1080)),
+                        Math.round(own * (1.2 + 0.15 * far)));
     }
 
-    // "cornerRadius" is for text of 14.
+    // "cornerRadius" is for text of 14. What stands in the row of the categories
+    // has the shape of its chips, as DankMaterialShell draws filter chips.
     function radius(role: string, height: real, textSize: real): real {
-        if (role === "chip") return height / 2;
+        if (role === "chip" || role === "icon") return height / 2;
         return Math.min(height / 2, Math.round(given.radius * textSize / 14));
     }
 
@@ -96,25 +100,29 @@ Design {
     coverShadowSelected: "#60000000"
     badge: paint(md.surface_container, solid)
     badgeEdge: edge
-    scrollTrack: paint(md.surface_container_highest, 0.9)
+    scrollTrack: paint(md.on_surface, 0.3)
     scrollThumb: accent
     scrollRim: paint(md.surface, 0.6)
 
     function chipHeight(textSize: int): int {
-        return Math.round(textSize * 2.45);
+        return Math.round(textSize * 2.2);
     }
 
     function chipPadding(textSize: int): real {
-        return textSize * 1.85;
+        return textSize * 1.65;
     }
 
+    // Under the ink of a button or chip, opaque enough to carry it.
+    readonly property real filling: Math.max(solid, Dms.cover(md.surface_container_highest, worst, md.on_surface_variant, 4.6))
+
     // Tabs are text over a line; chips and buttons are filled, the current one
-    // with "primary".
+    // with "primary". What may stand on the wallpaper also has an edge: a fill
+    // alone is lost on art of its own brightness.
     function chipFill(role: string, marked: bool, filled: bool, hovered: bool): color {
         if (role === "tab") return filled ? paint(md.primary, focusLayer) : "transparent";
         if (marked) return accent;
         if (role === "button" || role === "segment") return paint(md.surface_container_highest, 1);
-        return chipHover;
+        return paint(md.surface_container_highest, filling);
     }
 
     function chipInk(role: string, marked: bool, filled: bool): color {
@@ -127,17 +135,17 @@ Design {
     }
 
     function chipEdge(role: string, marked: bool): color {
-        return "transparent";
+        return chipEdgeWidth(role, marked, 0) > 0 ? paint(md.outline, 1) : "transparent";
     }
 
     function chipEdgeWidth(role: string, marked: bool, textSize: int): int {
-        return 0;
+        return !marked && (role === "chip" || role === "icon") ? 1 : 0;
     }
 
     tabLine: true
 
     function playHeight(textSize: int): int {
-        return Math.round(textSize * 2.5);
+        return Math.round(textSize * 2.4);
     }
 
     playHover: accent
