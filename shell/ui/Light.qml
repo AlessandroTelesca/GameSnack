@@ -150,7 +150,7 @@ Item {
     }
 
     // The sides and corners of an outline for a band of a width, clockwise from
-    // the end of its upper left corner, see LightPiece.
+    // the end of its upper left corner, see LightBand.
     function outline(box: rect, corner: real, width: real): var {
         const r = Math.max(0.5, corner);
         const out = width / 2;
@@ -223,21 +223,16 @@ Item {
                     saturation: 0.2
                 }
 
-                Repeater {
-                    model: streaks.bloom.parts
-
-                    LightPiece {
-                        required property var modelData
-                        anchors.fill: parent
-                        part: modelData
-                        way: streaks.way
-                        head: streaks.head
-                        tail: streaks.tail
-                        nose: streaks.nose
-                        colour: Theme.accent
-                        // Not white, or the head would stand out as a blot.
-                        white: Qt.tint(light.colour, "#50ffffff")
-                    }
+                LightBand {
+                    anchors.fill: parent
+                    parts: streaks.bloom.parts
+                    way: streaks.way
+                    head: streaks.head
+                    tail: streaks.tail
+                    nose: streaks.nose
+                    colour: Theme.accent
+                    // Not white, or the head would stand out as a blot.
+                    white: Qt.tint(light.colour, "#50ffffff")
                 }
             }
 
@@ -249,20 +244,15 @@ Item {
                 layer.smooth: true
                 layer.samples: 4
 
-                Repeater {
-                    model: streaks.core.parts
-
-                    LightPiece {
-                        required property var modelData
-                        anchors.fill: parent
-                        part: modelData
-                        way: streaks.way
-                        head: streaks.head
-                        tail: streaks.tail
-                        nose: streaks.nose
-                        colour: light.colour
-                        white: streaks.white
-                    }
+                LightBand {
+                    anchors.fill: parent
+                    parts: streaks.core.parts
+                    way: streaks.way
+                    head: streaks.head
+                    tail: streaks.tail
+                    nose: streaks.nose
+                    colour: light.colour
+                    white: streaks.white
                 }
             }
         }
