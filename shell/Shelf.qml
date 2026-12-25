@@ -93,13 +93,13 @@ Item {
         } else {
             if (games) found.push(hint("←→", "Choose", 8), hint("Enter", "Play", 9));
             if (session.search !== "") {
-                found.push(hint("/", "Edit search", 7));
+                found.push(hint("Ctrl F", "Edit search", 7));
                 if (games) found.push(hint("I", "Details", 5), hint("F", favorite, 4));
                 found.push(hint("Esc", "Clear", 10));
             } else {
                 if (games)
                     found.push(hint("↑↓", "Category", 6), hint("F", favorite, 4), hint("I", "Details", 5));
-                found.push(hint("/", "Search", 7), hint("Esc", "Leave", 10));
+                found.push(hint("Ctrl F", "Search", 7), hint("Esc", "Leave", 10));
             }
             if (games && session.category === "favorites" && session.search === "")
                 found.splice(2, 0, hint("Shift ←→", "Move", 3));

@@ -438,6 +438,8 @@ press Up
 at @tabs
 press f i h u slash x q space
 chord ctrl z
+# Neither is Ctrl+F, which opens the search on the shelf.
+chord ctrl f
 press Home End Prior Next Left Right Left Right
 spare
 wtype -k "$spare_key" -M shift -k Right -k Left -m shift
@@ -923,6 +925,8 @@ press Down
 entry
 # Editing as in any field.
 enter "abcdef"
+# Ctrl+F types nothing there.
+chord ctrl f
 press Left Left BackSpace
 typed 5
 press Home Delete

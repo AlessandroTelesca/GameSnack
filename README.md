@@ -108,7 +108,7 @@ after `gamesnack nav`.
 | Play | Enter | A |
 | Favorite | `F` | Y |
 | Details | `I` | X |
-| Search | `/` | |
+| Search | Ctrl+F, `/` | |
 | Settings | `S` | Start |
 | Back | Escape | B |
 

@@ -194,9 +194,15 @@ PanelWindow {
         }
         if (event.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return false;
         if (event.modifiers & Qt.ControlModifier) {
-            if (event.key !== Qt.Key_Z) return false;
-            if (once) session.undoHide();
-            return true;
+            switch (event.key) {
+            case Qt.Key_F:
+                if (once) session.openSearch();
+                return true;
+            case Qt.Key_Z:
+                if (once) session.undoHide();
+                return true;
+            }
+            return false;
         }
         // By what is typed, as "/" is shifted on many layouts.
         if (event.text === "/" || event.key === Qt.Key_Slash) {

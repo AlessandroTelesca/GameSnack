@@ -113,17 +113,18 @@ What a key does is one function of `Session.qml`; `KeyGrabber.qml` only maps.
 | `I` | open the facts | close them | text |
 | `H` | nothing | hide the game | text |
 | `U`, Ctrl+Z | bring back the last hidden game | same | `U` is text, Ctrl+Z undoes typing |
-| `/` | open the search field | same | text |
+| Ctrl+F, `/` | open the search field | same | `/` is text, Ctrl+F does nothing |
 | `S` | open the [settings page](#the-settings-page) | same | text |
 | Ctrl+, | open the settings page | same | same |
 
 - After Enter in the field, the results behave as a list of their own: the keys
-  of "Covers" apply, `/` opens the field again with the text, and Up or Down
-  end the search by choosing a category. Enter on an empty field just closes it.
+  of "Covers" apply, Ctrl+F or `/` opens the field again with the text, and Up
+  or Down end the search by choosing a category. Enter on an empty field just
+  closes it.
 - Escape closes one thing at a time: the field, then the panel, then results,
   and only then the mode.
-- Enter, Escape, `F`, `I`, `H`, `U`, `S` and `/` ignore auto-repeat: a held key does
-  not go on to the next thing.
+- Enter, Escape, `F`, `I`, `H`, `U`, `S`, Ctrl+F and `/` ignore auto-repeat: a
+  held key does not go on to the next thing.
 - Any search text, Backspace, Delete, Ctrl+A, Ctrl+Backspace, the clipboard,
   Shift, dead keys, compose and input methods are those of a Qt `TextInput`,
   which lives in the key surface and is never seen. The shelf shows its text,
@@ -141,7 +142,7 @@ A controller calls these (see [Gamepads](#gamepads)); they work at rest too:
 | `back()` | Escape; at rest it closes what a click has opened |
 | `favorite()`, `toggleDetails()`, `hide()`, `undoHide()` | `F`, `I`, `H`, `U` |
 | `reorder(step)` | Shift+Left, Right |
-| `openSearch()`, `closeSearch()` | `/` (turns navigation mode on; there is no on-screen keyboard) |
+| `openSearch()`, `closeSearch()` | Ctrl+F, `/` (turns navigation mode on; there is no on-screen keyboard) |
 | `openSettings(section)`, `closeSettings()` | `S`, Ctrl+, (turns navigation mode on) |
 
 `searching`, `detailsOpen`, `navActive` and `undoable` tell the state. `hide()`

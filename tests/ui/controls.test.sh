@@ -353,7 +353,7 @@ expect_view "no results" '.ids == []'
 without_games "nothing to choose in the field" Done
 press Return
 expect_ui "the results" '(.searching | not) and .search == "zzz"'
-without_games "nor after it" "Edit search"
+without_games "nor after it" "Ctrl F Edit search"
 press Escape
 expect_ui "cleared" '.search == ""'
 press Escape
@@ -362,6 +362,7 @@ nav_ended escape
 # Navigation mode asked for, with a window: a click on a control keeps it.
 nav_on
 spaced "in navigation mode"
+expect_shown "the key to search by" '.hints.text | test("Ctrl F Search")'
 expect_shown "a full ring" '.cards | any(.ring != null and .ring.stroke == .ring.reach - .ring.stroke)'
 keeps() {
     local seen=$1

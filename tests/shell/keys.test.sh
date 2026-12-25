@@ -136,11 +136,10 @@ expect_view "back to All" '.category == "all"'
 
 # Keys with other modifiers are not commands.
 pick steam:hut
-chord ctrl f
 chord alt f
 press x
 pick steam:hut
-expect_view "no favorite by Ctrl+F" '.favorites | index("steam:hut") == null'
+expect_view "no favorite by Alt+F" '.favorites | index("steam:hut") == null'
 
 # Details, and hiding from there only.
 press h
@@ -290,6 +289,38 @@ expect_ui "then the panel" '(.details | not) and .nav'
 press Escape
 closed escape
 types b
+
+# Ctrl+F opens the field as "/" does, and is no F.
+nav_on
+reset
+pick steam:hut
+favorites=$(debug view | grep -m1 '^{' | jq -c .favorites)
+chord ctrl f
+expect_ui "Ctrl+F opens the field" '.searching and .nav and .search == "" and .cursor == 0'
+selected "on the same game" steam:hut
+# In the open field it does nothing: no "f", and text and cursor stay.
+chord ctrl f
+enter "mss"
+press Left Left
+chord ctrl f
+enter "o"
+searches "Ctrl+F in the field" "moss" '["steam:moss"]'
+expect_ui "the cursor after Ctrl+F" '.searching and .cursor == 2'
+expect_view "no favorite by Ctrl+F" ".favorites == $favorites"
+# From the results it opens the field again, with the text.
+press Return
+expect_ui "the results" '(.searching | not) and .search == "moss"'
+chord ctrl f
+expect_ui "Ctrl+F again, with the text" '.searching and .search == "moss" and .cursor == 4'
+expect_view "still no favorite" ".favorites == $favorites"
+press Escape Escape
+closed escape
+# "/" is shifted on many layouts, a German one among them.
+nav_on
+chord shift slash
+expect_ui "Shift and / open the field" '.searching and .nav and .search == ""'
+press Escape Escape
+closed escape
 
 # An empty field is closed by one Escape.
 nav_on

@@ -58,12 +58,12 @@ pointer goes along).
 | `I` | open, close the details |
 | `H` | hide the game, only while the details are open |
 | `U`, Ctrl+Z | bring back the game hidden last, for 20 s |
-| `/` | search |
+| Ctrl+F, `/` | search |
 | `S`, Ctrl+, | open the [settings](settings.md); in the search field only Ctrl+, |
 | Shift+Left, Right | in Favorites: move the game |
 
-In the search field, letters and `/` are typed as text, and Ctrl+Z undoes
-typing. Leaving navigation mode clears the search.
+In the search field, letters and `/` are typed as text, Ctrl+F does nothing and
+Ctrl+Z undoes typing. Leaving navigation mode clears the search.
 
 Hidden games are listed under "Hidden games" in the [settings](settings.md), where
 they can be shown again.
