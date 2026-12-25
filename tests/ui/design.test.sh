@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # The designs, inside a nested niri: the setting and its default, what "dms"
 # takes from the files of DankMaterialShell while they change, go and come, what it makes of files
-# which are wrong, and on screenshots that it is drawn so and that its text can
-# be read in the dark and in the light, on black and on white. The settings page
-# is in tests/shell/page.test.sh. The colours here are made up. Exit code 77:
-# skipped.
+# which are wrong, and on screenshots that it is drawn so, that its text can be
+# read in the dark and in the light, on black and on white, and that its buttons
+# and the track of its position bar can be seen. The settings page is in
+# tests/shell/page.test.sh. The colours here are made up. Exit code 77: skipped.
 set -euo pipefail
 
 self=$(readlink -f -- "${BASH_SOURCE[0]}")
@@ -19,9 +19,11 @@ art=$XDG_CACHE_HOME/gamesnack/art
 rm -rf -- "$XDG_CACHE_HOME"
 "$root/tests/ui/sample-library.sh" --art 5
 # The first game has the brightest art there is, the second the darkest, and
-# neither has a logo: their titles are text of the design.
+# neither has a logo: their titles are text of the design. The fourth is a busy
+# one.
 magick -size 1920x620 xc:white -quality 100 "$art/0-hero.jpg"
 magick -size 1920x620 xc:black -quality 100 "$art/1-hero.jpg"
+magick -seed 7 -size 96x31 xc:gray50 +noise Random -scale "1920x620!" -quality 100 "$art/3-hero.jpg"
 jq -c 'map(.logo = "")' "$library" >"$library.tmp"
 mv "$library.tmp" "$library"
 
@@ -205,6 +207,43 @@ settled() {
     done
 }
 
+# ratios POINTS: of each line "X1 Y1 X2 Y2 X3 Y3", three places on the screen,
+# the contrasts between the first and the third, the second and the third, and
+# the first and the second, as WCAG has them. All from one picture.
+ratios() {
+    local format
+    format=$(awk '{ for (i = 1; i < NF; i += 2) printf "%%[hex:p{%d,%d}] ", $i, $(i + 1); printf "\\n" }' <<<"$1")
+    grim "$work/shapes.png"
+    magick "$work/shapes.png" -depth 8 -format "$format" info: | LC_ALL=C awk '
+        function byte(h) { return (index(d, substr(h, 1, 1)) - 1) * 16 + index(d, substr(h, 2, 1)) - 1 }
+        function lin(c) { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ^ 2.4 }
+        function lum(h) { return 0.2126 * lin(byte(substr(h, 1, 2))) + 0.7152 * lin(byte(substr(h, 3, 2))) + 0.0722 * lin(byte(substr(h, 5, 2))) }
+        function ratio(a, b) { return a > b ? (a + 0.05) / (b + 0.05) : (b + 0.05) / (a + 0.05) }
+        BEGIN { d = "0123456789ABCDEF" }
+        NF == 3 { a = lum($1); b = lum($2); c = lum($3); print ratio(a, c), ratio(b, c), ratio(a, b) }'
+}
+
+# shapes DESCRIPTION: every button which is not the current one stands out from
+# what is around it, at the middle of each of its four sides, by its edge or by
+# its fill; and its edge stands out from its fill.
+shapes() {
+    local points
+    points=$(report | jq -r '[.more, .settings, .stow, .bar.search, .bar.earlier, .bar.later,
+        (.bar.chips[] | select(.marked | not) | .rect)] | map(values)[]
+        | (.x | floor) as $x | (.y | floor) as $y | (.w | floor) as $w | (.h | floor) as $h
+        | ($x + ($w / 2 | floor)) as $cx | ($y + ($h / 2 | floor)) as $cy
+        # On the edge, inside it, outside.
+        | [$cx, $y, $cx, $y + 3, $cx, $y - 3], [$cx, $y + $h - 1, $cx, $y + $h - 4, $cx, $y + $h + 2],
+          [$x, $cy, $x + 3, $cy, $x - 3, $cy], [$x + $w - 1, $cy, $x + $w - 4, $cy, $x + $w + 2, $cy]
+        | join(" ")')
+    # More, settings, away, search and two categories at least.
+    (($(wc -l <<<"$points") >= 24)) || die "$1: no buttons: $(report)"
+    ratios "$points" | awk -v what="$1" '
+        { shape = $1 > $2 ? $1 : $2; if (NR == 1 || shape < worst) worst = shape; if (NR == 1 || $3 < edge) edge = $3 }
+        END { printf "%s: buttons %.2f:1, their edge %.2f:1\n", what, worst, edge; exit !(NR >= 24 && worst >= 1.7 && edge >= 2.5) }' \
+        || die "$1: a button is lost in what is behind it"
+}
+
 # ------------------------------------------------------------------ dms is the default
 
 put "$colors" "$(palette)"
@@ -231,7 +270,7 @@ play_is "#f2b25c"
 change '{"design": "dms"}' '.design == "dms" and .theme.design == "dms"'
 expect_look "their colours" '.design == "dms" and .files and (.light | not) and .accent == "#80e0a0"
     and .accentText == "#00301a" and .text == "#e0ece4" and .textDim == "#c0d0c6" and .ground == "#101814"
-    and .panel == "#1c241f" and .radius == 12 and .type == 14 and .regular == 400'
+    and .panel == "#1c241f" and .radius == 12 and .type == 19 and .regular == 400'
 play_is "#80e0a0"
 (($(said) == 0)) || die "said something although the colours are there"
 
@@ -254,7 +293,7 @@ expect_look "dark again" '(.light | not) and .accent == "#80e0a0"'
 
 # Corners, weight and size are of their settings.
 put "$theirs" '{"cornerRadius": 4, "fontWeight": 600, "fontScale": 1.2, "fontFamily": "No Such Font At All"}'
-expect_look "their settings" '.radius == 4 and .buttonRadius == 4 and .regular == 600 and .type == 17
+expect_look "their settings" '.radius == 4 and .buttonRadius == 4 and .regular == 600 and .type == 22
     and .font != "No Such Font At All" and .font != ""'
 if command -v fc-list >/dev/null && [[ -n $(fc-list 'DejaVu Sans' family) ]]; then
     put "$theirs" '{"fontFamily": "DejaVu Sans"}'
@@ -265,11 +304,11 @@ if command -v fc-list >/dev/null && [[ -n $(fc-list 'DejaVu Sans' family) ]]; th
 fi
 # Absurd values are cut to what can be drawn, wrong ones replaced.
 put "$theirs" '{"cornerRadius": 1e9, "fontScale": 100, "fontWeight": -4, "popupTransparency": -3}'
-expect_look "absurd" '.radius == 32 and .type == 21 and .regular == 100'
+expect_look "absurd" '.radius == 32 and .type == 28 and .regular == 100'
 # Panels stay as opaque as their text needs.
 expect_look "no see-through panels" '.panel | length == 9 and (.[1:3] > "90")'
 put "$theirs" '{"cornerRadius": "big", "fontScale": null, "fontWeight": {}, "fontFamily": 7}'
-expect_look "wrong types" '.radius == 12 and .type == 14 and .regular == 400 and .panel == "#1c241f"'
+expect_look "wrong types" '.radius == 12 and .type == 19 and .regular == 400 and .panel == "#1c241f"'
 put "$theirs" '[1, 2]'
 expect_look "not an object" '.radius == 12 and .accent == "#80e0a0"'
 rm -f -- "$theirs" "$session"
@@ -374,12 +413,47 @@ for mode in dark light; do
             what="$mode, wallpaper $wall, backdrop $backdrop"
             # Just below the line of facts, as far as it goes for certain.
             readable "$what, facts" "$text" "$x" $((y + h + 3)) 120 4 "$rank"
+            shapes "$what"
         done
         # A category which is not the current one, inside its chip.
         read -r x y w h < <(report | jq -r '.bar.chips[1].rect | "\(.x | floor) \(.y | floor) \(.w | floor) \(.h | floor)"')
         readable "$mode, wallpaper $wall, a chip" "$dim" $((x + 6)) $((y + h / 2)) 4 2 "$rank"
     done
+    # A wallpaper of middling brightness, and busy art.
+    wallpaper "#808080"
+    debug select 2 >/dev/null
+    expect_shown "game 2" ".shown == \"sample:2\""
+    settled
+    shapes "$mode, wallpaper #808080"
+    change '{"backdrop": 1}' '.backdrop == 1'
+    debug select 3 >/dev/null
+    expect_shown "game 3" ".shown == \"sample:3\""
+    settled
+    shapes "$mode, busy art"
 done
+change '{"backdrop": null}' '.backdrop == 0.5'
+
+# ------------------------------------------------------------------ the track of the position bar
+
+# More games than the row holds.
+cp "$library" "$work/library.json"
+jq -c '. + map(.id += "-again")' "$work/library.json" >"$library.tmp"
+mv "$library.tmp" "$library"
+expect_shown "more games" '.count == 10 and .scroll'
+for mode in dark light; do
+    if [[ $mode == dark ]]; then wall='#000000' light=false; else wall='#ffffff' light=true; fi
+    put "$session" "{\"isLightMode\": $light}"
+    expect_look "$mode" ".light == $light"
+    wallpaper "$wall"
+    settled
+    # On the track, on it, and above it, near its end, where the thumb is not.
+    points=$(report | jq -r '.scroll | (.x + .w - 6 | floor) as $x | (.y + .h / 2 | floor) as $y
+        | [$x, $y, $x, $y, $x, $y - 5] | join(" ")')
+    ratios "$points" | awk -v what="$mode, the track" '{ printf "%s: %.2f:1\n", what, $1; exit !($1 >= 1.7) }' \
+        || die "$mode: the track of the position bar is lost"
+done
+mv "$work/library.json" "$library"
+expect_shown "the games" '.count == 5'
 change '{"backdrop": null}' '.backdrop == 0.5'
 put "$session" '{"isLightMode": false}'
 expect_look "dark again" '(.light | not)'
