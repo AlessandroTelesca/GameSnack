@@ -364,6 +364,28 @@ put "$session" '{"isLightMode": false}'
 expect_look "dark again" '(.light | not)'
 log_clean "gamesnack: design: "
 
+# ------------------------------------------------------------------ a logo made for a dark background
+
+# White letters, as most are. In the light they are drawn dark, in the dark they
+# stay.
+magick -size 800x240 xc:none -fill white -draw "rectangle 40,40 760,200" "$art/white-logo.png"
+jq -c --arg logo "$art/white-logo.png" 'map(if .id == "sample:2" then .logo = $logo else . end)' "$library" >"$library.tmp"
+mv "$library.tmp" "$library"
+# logo_is #RRGGBB: the middle of the logo.
+logo_is() {
+    local x y
+    expect_shown "the logo" '.shown == "sample:2" and .logo'
+    read -r x y < <(report | jq -r '"\(.info.x + .logoBox.w / 2 | floor) \(.info.y + .logoBox.h / 2 | floor)"')
+    drawn "the logo" "$x" "$y" "$1"
+}
+change '{"backdrop": null}' '.backdrop == 0.5'
+debug select 2 >/dev/null
+logo_is "#ffffff"
+put "$session" '{"isLightMode": true}'
+logo_is "#161d19"
+put "$session" '{"isLightMode": false}'
+logo_is "#ffffff"
+
 # ------------------------------------------------------------------ at rest
 
 frames() {

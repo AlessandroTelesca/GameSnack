@@ -47,8 +47,9 @@ Item {
         // What was still being read for another game is let go.
         if (probe.wanted !== "" && probe.wanted !== String(picture.source)) probe.unloadImage(probe.wanted);
         probe.wanted = String(picture.source);
+        if (!probe.isImageLoaded(probe.wanted)) probe.loadImage(probe.wanted);
+        // One which was read before may be there at once, and say nothing.
         if (probe.isImageLoaded(probe.wanted)) probe.requestPaint();
-        else probe.loadImage(probe.wanted);
         // Should none of that happen, the logo is shown as it is.
         giveUp.restart();
     }
@@ -240,7 +241,10 @@ Item {
             visible: root.trimmed && root.lift
             source: picture
             autoPaddingEnabled: false
-            brightness: 1
+            // Dark parts are made white first; the near-white ones of a light
+            // ground are not, as that is added after the colour and would
+            // leave them white.
+            brightness: root.pale ? 0 : 1
             colorization: 1
             colorizationColor: Theme.text
             maskEnabled: true
