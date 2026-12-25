@@ -90,8 +90,8 @@ Item {
                 // through a smoothstep: a linear ramp in the mask fades smoothly.
                 maskThresholdMin: 0.5
                 maskSpreadAtMin: 1
-                blurEnabled: root.useCover
-                blur: 1
+                blurEnabled: root.useCover || Theme.style.artBlur > 0
+                blur: root.useCover ? 1 : Theme.style.artBlur
                 blurMax: 48
             }
         }

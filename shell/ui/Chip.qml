@@ -23,6 +23,10 @@ Rectangle {
     signal activated
     signal wheeled(delta: real)
 
+    function flash(): void {
+        decor.flash();
+    }
+
     // Also the width of a chip with these, for those who place it beforehand.
     implicitWidth: Math.max(implicitHeight, Math.ceil(row.implicitWidth + Theme.style.chipPadding(textSize)))
     implicitHeight: Theme.style.chipHeight(textSize)
@@ -32,11 +36,14 @@ Rectangle {
     border.color: Theme.style.chipEdge(role, marked)
 
     Decor {
+        id: decor
         radius: chip.radius
         ink: chip.labelColor
         hovered: pointer.containsMouse
         pressed: pointer.pressed
         focused: chip.filled
+        // The current category or section, and "i" while its panel is open.
+        marked: chip.marked && (chip.role === "chip" || chip.role === "tab" || chip.role === "icon")
     }
 
     // Under the current tab.

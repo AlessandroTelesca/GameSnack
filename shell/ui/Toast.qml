@@ -46,9 +46,14 @@ Rectangle {
         + (failure ? 0 : undo.width + linkWidth + padding) + cross.width + padding)
     implicitHeight: undo.height + 2 * padding
     radius: Theme.style.radius("pill", height, textSize)
-    color: Theme.panel
+    color: Theme.style.frost ? "transparent" : Theme.panel
     border.width: 1
     border.color: Theme.edge
+
+    Frost {
+        radius: toast.radius
+        tint: Theme.panel
+    }
 
     Press {
         anchors.fill: parent

@@ -13,6 +13,19 @@ Item {
     property bool focused
     // It shows the focus in its own fill, so no layer is laid over it for that.
     property bool ownFocus
+    // The current one of several, which lasts.
+    property bool marked
+    // Nothing may be drawn around it: it is cut at its edges.
+    property bool inset
+    // A cover, over which less is laid than over a button.
+    property bool quiet
+
+    // It has done something by other means than a press on it.
+    signal flashed
+
+    function flash(): void {
+        flashed();
+    }
 
     anchors.fill: parent
 

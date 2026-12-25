@@ -20,6 +20,8 @@ Item {
     required property var controller
     // Where the row of covers begins.
     required property real rowTop
+    // A row has been acted on, for a design which shows it.
+    signal acted(id: string)
     // Takes the pointer; a direct child of the window's origin, for the mask.
     readonly property alias panel: box
 
@@ -308,6 +310,7 @@ Item {
         }
         const spec = pane.row(focusId);
         if (spec === null || !(spec.enabled ?? true)) return;
+        acted(focusId);
         if (spec.kind === "switch") spec.set(!spec.on);
         else if (spec.kind === "choice") spec.set(spec.options[(chosen(spec) + 1) % spec.options.length].value);
         else if (spec.activate !== undefined) spec.activate();
@@ -548,9 +551,14 @@ Item {
         y: sheet.upright ? Math.max(sheet.margin, Math.round(sheet.rowTop) - sheet.margin - height) : sheet.margin
         radius: Theme.style.radius("panel", height, sheet.textSize)
         // Nearly opaque: covers showing through a panel this large distract.
-        color: sheet.paper
+        color: Theme.style.frost ? "transparent" : sheet.paper
         border.width: 1
         border.color: Theme.edge
+
+        Frost {
+            radius: box.radius
+            tint: sheet.paper
+        }
 
         // Takes what misses the controls, so that it does not go through.
         Press {

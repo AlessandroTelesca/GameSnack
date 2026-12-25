@@ -13,6 +13,13 @@ Item {
     // Whether it is within the row and takes the pointer. The others only wait
     // outside, out of sight except for the peek.
     property bool interactive: false
+    // The width of a grown cover in the shape of a cover, which the selected one
+    // may be wider than; the sizes of what is drawn on it follow from this.
+    property real basis
+    // The opacity of its place in the row.
+    property real fade: 1
+    // The one waiting before the row, where the design shows it.
+    property bool before: false
     // The one waiting after the row: seen faintly, as a sign that there is more.
     property bool peek: false
     property bool navActive: false
@@ -24,7 +31,7 @@ Item {
     property bool animate: false
     property size grown
     property Item mask
-    property size pixels: Qt.size(Math.ceil(grown.width * Screen.devicePixelRatio),
+    property size pixels: Qt.size(Math.ceil(basis * Screen.devicePixelRatio),
                                   Math.ceil(grown.height * Screen.devicePixelRatio))
 
     readonly property string coverUrl: Format.fileUrl(game?.cover)
@@ -40,6 +47,17 @@ Item {
     signal unpointed
     signal activated
     signal wheeled(delta: real)
+
+    // It has been started by other means than a press on it.
+    function flash(): void {
+        light.item?.flash();
+    }
+
+    // Of a wide card: how far it has become one, from 0 to 1, and what it shows.
+    property real wide: selected ? 1 : 0
+    readonly property var shows: wider.item
+
+    Behavior on wide { enabled: card.animate; NumberAnimation { duration: Theme.move; easing.type: Easing.OutCubic } }
 
     property real drawX: x
     property real drawY: y
@@ -57,23 +75,34 @@ Item {
         y: card.drawY - card.y
         width: card.drawWidth
         height: card.drawHeight
-        opacity: card.interactive ? 1 : card.peek ? 0.35 : 0
+        opacity: card.interactive ? card.fade : card.peek || card.before ? Theme.style.peekOpacity : 0
         visible: opacity > 0
 
-        readonly property real radius: card.mask.radius * width / Math.max(1, card.grown.width)
-        readonly property int ring: Math.max(2, Math.round(card.grown.width * Theme.style.ringRatio))
+        // Where covers differ in shape the corners are the same on all of them.
+        readonly property real radius: Theme.style.wideCard ? card.mask.radius
+            : card.mask.radius * width / Math.max(1, card.grown.width)
+        readonly property int ring: Math.max(2, Math.round(card.basis * Theme.style.ringRatio))
         // Thinner while searching, or it would drown the outline of the field.
-        readonly property int stroke: card.searching ? Math.max(1, Math.round(card.grown.width * 0.008)) : ring
+        readonly property int stroke: card.searching ? Math.max(1, Math.round(card.basis * 0.008)) : ring
+
+        // Turned while it is on its way, by as much as it has still to go.
+        transform: Rotation {
+            origin.x: face.width / 2
+            origin.y: face.height / 2
+            axis { x: 0; y: 1; z: 0 }
+            angle: Theme.style.coverTilt * Math.max(-1, Math.min(1,
+                (card.x + card.width / 2 - card.drawX - card.drawWidth / 2) / Math.max(1, 1.5 * card.basis)))
+        }
 
         Behavior on opacity { NumberAnimation { duration: Theme.move } }
 
         RectangularShadow {
             // It would show through the peek.
-            visible: !card.peek
+            visible: !card.peek && !card.before
             anchors.fill: parent
             radius: face.radius
-            blur: card.grown.width * (card.selected ? 0.16 : 0.09)
-            offset.y: card.grown.width * 0.045
+            blur: card.basis * (card.selected ? Theme.style.glowBlur : 0.09)
+            offset.y: card.basis * (card.selected ? Theme.style.glowDrop : 0.045)
             color: card.selected ? Theme.style.coverShadowSelected : Theme.style.coverShadow
         }
 
@@ -107,7 +136,7 @@ Item {
             layer.enabled: face.visible
             layer.effect: MultiEffect {
                 maskEnabled: true
-                maskSource: card.mask
+                maskSource: ownMask.item ?? card.mask
                 maskThresholdMin: 0.5
                 maskSpreadAtMin: 1
             }
@@ -115,10 +144,10 @@ Item {
             // In place of a missing cover. Laid out at the grown size and
             // scaled, so that the title does not reflow while the card grows.
             Rectangle {
-                width: card.grown.width
+                width: card.basis
                 height: card.grown.height
                 transformOrigin: Item.TopLeft
-                scale: face.width / Math.max(1, card.grown.width)
+                scale: face.width / Math.max(1, card.basis)
                 visible: cover.status !== Image.Ready
                 gradient: Gradient {
                     GradientStop { position: 0; color: Theme.style.tone(card.hue, 0.42, 0.4) }
@@ -129,13 +158,13 @@ Item {
                     visible: card.generated
                     anchors {
                         fill: parent
-                        margins: Math.round(card.grown.width * 0.1)
+                        margins: Math.round(card.basis * 0.1)
                     }
                     text: card.game?.title ?? ""
                     textFormat: Text.PlainText
                     color: Theme.style.coverText
                     font.family: Theme.font
-                    font.pixelSize: Math.max(9, Math.round(card.grown.width * 0.115))
+                    font.pixelSize: Math.max(9, Math.round(card.basis * 0.115))
                     font.weight: Theme.strong
                     verticalAlignment: Text.AlignBottom
                     wrapMode: Text.Wrap
@@ -151,6 +180,18 @@ Item {
                 sourceSize: card.pixels
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
+            }
+
+            Loader {
+                id: wider
+                anchors.fill: parent
+                active: Theme.style.wideCard && card.interactive && (card.selected || card.wide > 0)
+                opacity: card.wide
+                sourceComponent: WideCover {
+                    game: card.game
+                    full: card.grown
+                    hue: card.hue
+                }
             }
 
             // Sets the unselected covers back a little.
@@ -186,7 +227,7 @@ Item {
                 textFormat: Text.PlainText
                 color: Theme.text
                 font.family: Theme.font
-                font.pixelSize: Math.max(10, Math.round(card.grown.width * 0.09))
+                font.pixelSize: Math.max(10, Math.round(card.basis * 0.09))
                 font.weight: Theme.strong
             }
         }
@@ -194,7 +235,7 @@ Item {
         // The mark of a favorite.
         Rectangle {
             visible: card.favorite
-            width: Math.round(parent.width * 0.19)
+            width: Math.round(Math.min(parent.width, card.basis) * 0.19)
             height: width
             x: parent.width - width - Math.round(width * 0.25)
             y: Math.round(width * 0.25)
@@ -219,6 +260,35 @@ Item {
             color: "transparent"
             border.width: Theme.style.restWidth
             border.color: Theme.style.restLine
+        }
+
+        // The light round the selected cover.
+        Loader {
+            id: light
+            anchors.fill: parent
+            active: Theme.style.wideCard && card.interactive
+            sourceComponent: Decor {
+                radius: face.radius
+                focused: card.selected
+                ownFocus: true
+                quiet: true
+                pressed: pointer.pressed
+            }
+        }
+    }
+
+    // Each its own where they differ in shape: one mask stretched over them
+    // would have corners of all kinds.
+    Loader {
+        id: ownMask
+        active: Theme.style.wideCard
+        sourceComponent: Rectangle {
+            width: face.width
+            height: face.height
+            radius: face.radius
+            visible: false
+            layer.enabled: true
+            layer.smooth: true
         }
     }
 

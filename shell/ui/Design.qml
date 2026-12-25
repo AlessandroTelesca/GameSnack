@@ -86,6 +86,13 @@ QtObject {
         return height / 2;
     }
 
+    // ---------------------------------------------------------------- movement
+    // Of a step along the row, in milliseconds.
+    property int moveTime: 170
+
+    // How much the hero art behind everything is blurred, from 0 to 1.
+    property real artBlur: 0
+
     // ---------------------------------------------------------------- the covers
     // Height over width, the gap between them as a part of the width, and how
     // many the row holds at most.
@@ -100,6 +107,41 @@ QtObject {
     function coverScale(offset: int): real {
         return offset === 0 ? 1.22 : 1;
     }
+
+    // And how much wider than the shape of a cover it is, as a factor. Only the
+    // selected one may be other than 1; in a narrow window it is cut to fit.
+    function coverStretch(offset: int): real {
+        return 1;
+    }
+
+    // Where a smaller cover stands: 0 on the floor, 0.5 half way up.
+    property real coverLift: 0
+    // The place in the row which the selected cover keeps while the keys and the
+    // wheel step along, or -1: the row then moves only as far as it has to.
+    property int coverLead: -1
+    // The opacity of a cover in the row.
+    function coverFade(offset: int): real {
+        return 1;
+    }
+
+    // The covers which wait outside the row: how faintly they are seen, and
+    // whether the one before it is, as the one after it always is.
+    property real peekOpacity: 0.35
+    property bool peekBefore: false
+    // The selected cover is a wide card with the art and the logo of the game,
+    // drawn by WideCover.qml; the facts above are then pills without the logo.
+    property bool wideCard: false
+    // How far a cover is turned while it moves, in degrees.
+    property real coverTilt: 0
+    // Where a new selection moves other covers under the pointer: how far it has
+    // to get before it selects another, as a part of the width of a cover.
+    property real hoverHold: 0
+    // How far below a cover its shadow lies when it is selected, and how soft it
+    // is, as parts of the width of a cover.
+    property real glowDrop: 0.045
+    property real glowBlur: 0.16
+    // Panels are glass over a blurred picture of the game (Frost.qml).
+    property bool frost: false
 
     function coverRadius(width: real, unit: int): real {
         return Math.round(width * 0.065);
@@ -170,9 +212,12 @@ QtObject {
     property real pressLayer: 0
     property real focusLayer: 0
     // Drawn over every button and row, or null. It has a property "button",
-    // the Decor, with "radius", "ink", "hovered", "pressed" and "focused". What
-    // it animates has to come to rest.
+    // the Decor, with "radius", "ink", "hovered", "pressed", "focused",
+    // "marked" and "inset", and the signal "flashed". What it animates has to
+    // come to rest. With "wideCard" the covers have one as well.
     property Component decoration: null
+    // The decoration which is running its light, so that there is one at a time.
+    property Item lapping: null
 
     // ---------------------------------------------------------------- settings
     // As parts of the size of the text: around the page, above and below what

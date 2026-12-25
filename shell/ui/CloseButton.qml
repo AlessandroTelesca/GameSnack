@@ -11,7 +11,12 @@ Item {
     signal touched
     signal activated
 
+    function flash(): void {
+        decor.flash();
+    }
+
     Decor {
+        id: decor
         radius: Theme.style.radius("icon", height, button.sign * 1.5)
         ink: Theme.text
         hovered: pointer.containsMouse

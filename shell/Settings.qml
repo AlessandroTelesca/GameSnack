@@ -25,7 +25,7 @@ Scope {
     readonly property var requiredActions: ["accept", "back", "settings"]
     readonly property var ranges: ({ cardSize: [0.8, 1.3], backdrop: [0, 1] })
     // How it can look, see Theme.
-    readonly property var designs: ["classic", "dms"]
+    readonly property var designs: ["classic", "dms", "modern"]
     readonly property var defaults: ({
         output: "DP-2", autoNavigation: true, onlineArtwork: true, steamGridDbKey: "",
         cardSize: 1, backdrop: 0.5, animations: true, design: "classic", sources: {}, buttons: buttonDefaults

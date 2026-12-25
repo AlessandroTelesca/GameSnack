@@ -84,13 +84,24 @@ Rectangle {
 
     // The focus has a fill of its own already.
     Decor {
+        id: decor
         visible: !row.note && row.usable
+        inset: true
         radius: row.radius
         ink: Theme.text
         hovered: pointer.containsMouse
         pressed: pointer.pressed
         focused: row.focused
         ownFocus: true
+    }
+
+    Connections {
+        target: row.page
+        function onActed(id: string): void {
+            if (id !== row.modelData) return;
+            decor.flash();
+            if (action.visible) action.flash();
+        }
     }
 
     Press {

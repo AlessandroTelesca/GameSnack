@@ -33,6 +33,11 @@ Rectangle {
     signal favored
     signal hid
 
+    function flash(name: string): void {
+        if (name === "favorite") favorite.flash();
+        else if (name === "hide") hide.flash();
+    }
+
     // What is where, for the tests.
     function report(): var {
         const rect = item => {
@@ -50,10 +55,15 @@ Rectangle {
     implicitHeight: whole.height + facts.height + lift + favorite.height
         + 2 * apart + 2 * padding
     radius: Theme.style.radius("panel", height, textSize)
-    color: Theme.panel
+    color: Theme.style.frost ? "transparent" : Theme.panel
     border.width: 1
     border.color: Theme.edge
     clip: true
+
+    Frost {
+        radius: panel.radius
+        tint: Theme.panel
+    }
 
     // Takes what misses the buttons, so that it does not go through.
     Press {

@@ -8,13 +8,19 @@ import Quickshell
 Singleton {
     id: theme
 
-    // "design" of the settings, and for "dms" what DankMaterialShell has set,
-    // see shell/Dms.qml.
+    // "design" of the settings, for "dms" what DankMaterialShell has set, see
+    // shell/Dms.qml, and for "modern" the picture of the game which is shown,
+    // as a URL or "".
     property string design: "classic"
     property var dmsFiles: null
+    property string art: ""
     readonly property Design classic: Design {}
     readonly property Design dms: DmsDesign { files: theme.dmsFiles }
-    readonly property Design style: design === "dms" ? dms : classic
+    readonly property Design modern: ModernDesign {
+        art: theme.art
+        animations: theme.animations
+    }
+    readonly property Design style: design === "dms" ? dms : design === "modern" ? modern : classic
 
     readonly property color accent: style.accent
     readonly property color accentBright: style.accentBright
@@ -44,9 +50,11 @@ Singleton {
 
     // The one switch for animations, and their durations in milliseconds.
     property bool animations: true
-    readonly property int move: animations ? 170 : 0
+    readonly property int move: animations ? style.moveTime : 0
     // The variable is for the tests, which take pictures in the middle of one.
     readonly property int fade: animations ? Number(Quickshell.env("GAMESNACK_FADE_MS")) || 280 : 0
+    // How much slower the light of "modern" runs than it does, for the tests.
+    readonly property real lightSlow: Number(Quickshell.env("GAMESNACK_LIGHT_SLOW")) || 1
     // How long the pointer rests on a card before it is selected, and how long a
     // selection has to last before its art is loaded.
     readonly property int hoverDelay: 120

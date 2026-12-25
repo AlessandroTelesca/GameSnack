@@ -13,6 +13,12 @@ Item {
     // nothing moves beside it.
     property bool busy: false
     readonly property string text: busy ? "Starting…" : "Play"
+    // It is what Enter does.
+    property bool focused: false
+
+    function flash(): void {
+        decor.flash();
+    }
 
     signal activated
     // Every press, before what it does.
@@ -42,10 +48,14 @@ Item {
         color: pointer.containsMouse ? Theme.style.playHover : Theme.accent
 
         Decor {
+            id: decor
             radius: face.radius
             ink: Theme.accentText
             hovered: pointer.containsMouse
             pressed: pointer.pressed
+            focused: button.focused
+            // Not a layer over it: only a design with a light shows this.
+            ownFocus: true
         }
 
         Row {

@@ -8,21 +8,36 @@ Item {
 
     property var game: null
     property bool favorite: false
+    // Where the game is from, in words.
+    property string source
     // The most room a logo may take.
     property real logoWidth
     property real logoHeight
     property int titleSize
     property int factSize
 
-    readonly property bool usesLogo: logo.usable
+    // Where the selected card is wide it carries the logo, and only the facts
+    // are here, each on a pill of its own.
+    readonly property bool pilled: Theme.style.wideCard
+    readonly property bool usesLogo: !pilled && logo.usable
     readonly property alias title: title.text
     readonly property alias facts: facts.text
     // As drawn, without the transparent padding of its file.
     readonly property size logoSize: Qt.size(logo.width, logo.height)
     // Height of what is drawn, up from the bottom edge, and its width.
-    readonly property alias used: column.height
-    readonly property real drawnWidth: game === null ? 0 : Math.max(usesLogo ? logo.width : title.contentWidth,
-        facts.contentWidth + (star.visible ? star.width + factRow.spacing : 0))
+    readonly property real used: pilled ? stats.height : column.height
+    readonly property real drawnWidth: game === null ? 0 : pilled ? stats.width
+        : Math.max(usesLogo ? logo.width : title.contentWidth,
+            facts.contentWidth + (star.visible ? star.width + factRow.spacing : 0))
+    // [{label, text, icon}] of the facts in that pane.
+    readonly property var labels: {
+        if (!pilled || game === null) return [];
+        const played = Format.lastPlayed(game.lastPlayed, new Date()).replace(/^(Last p|P)layed /, "");
+        return [{ label: "Source", text: source, icon: favorite ? "star" : "" },
+                { label: "Last played", text: played.charAt(0).toUpperCase() + played.slice(1), icon: "" },
+                { label: "Playtime", text: Format.playtime(game.playtimeMin).replace(" in total", ""), icon: "" }]
+            .filter(fact => fact.text !== "");
+    }
 
     // Appears rather than jumps when another game is shown.
     property string shownId: ""
@@ -35,21 +50,110 @@ Item {
 
     NumberAnimation {
         id: appear
-        target: column
+        targets: [column, stats]
         property: "opacity"
         from: 0
         to: 1
         duration: Theme.fade
     }
 
+    // One pane of glass, a column for each fact with its name over it.
+    Rectangle {
+        id: stats
+
+        readonly property int padding: Math.round(panel.factSize * 0.9)
+        readonly property int spacing: Math.round(panel.factSize * 2)
+        readonly property real share: Math.max(0, panel.width - 2 * padding - (panel.labels.length - 1) * spacing)
+            / Math.max(1, panel.labels.length)
+
+        visible: panel.labels.length > 0
+        anchors.left: parent.left
+        anchors.bottom: parent.bottom
+        width: columns.width + 2 * padding
+        height: columns.height + Math.round(1.3 * padding)
+        radius: Math.round(panel.factSize * 1.1)
+        color: "transparent"
+        border.width: 1
+        border.color: Theme.edge
+
+        Frost {
+            radius: stats.radius
+            tint: Theme.chip
+        }
+
+        Row {
+            id: columns
+            anchors.centerIn: parent
+            spacing: stats.spacing
+
+            Repeater {
+                model: panel.labels
+
+                Column {
+                    id: fact
+                    required property var modelData
+                    required property int index
+
+                    spacing: Math.round(panel.factSize * 0.15)
+
+                    Text {
+                        text: fact.modelData.label
+                        textFormat: Text.PlainText
+                        color: Theme.textDim
+                        font.family: Theme.font
+                        font.pixelSize: Math.round(panel.factSize * 0.66)
+                        font.weight: Theme.strong
+                        font.capitalization: Font.AllUppercase
+                        font.letterSpacing: panel.factSize * 0.07
+
+                        // Between this column and the one before it.
+                        Rectangle {
+                            visible: fact.index > 0
+                            x: -Math.round(stats.spacing / 2)
+                            width: 1
+                            height: fact.height
+                            color: Theme.edge
+                        }
+                    }
+
+                    Row {
+                        spacing: Math.round(panel.factSize * 0.35)
+
+                        Icon {
+                            id: mark
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: fact.modelData.icon !== ""
+                            name: fact.modelData.icon
+                            color: Theme.accent
+                            size: panel.factSize
+                        }
+
+                        Text {
+                            width: Math.min(implicitWidth,
+                                Math.max(0, stats.share - (mark.visible ? mark.width + parent.spacing : 0)))
+                            text: fact.modelData.text
+                            textFormat: Text.PlainText
+                            color: Theme.text
+                            font.family: Theme.font
+                            font.pixelSize: Math.round(panel.factSize * 1.05)
+                            font.weight: Theme.strong
+                            elide: Text.ElideRight
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     Column {
         id: column
+        visible: !panel.pilled
         anchors.left: parent.left
         anchors.bottom: parent.bottom
         width: parent.width
         spacing: Math.round(panel.factSize * 1.3)
 
-        layer.enabled: true
+        layer.enabled: !panel.pilled
         layer.effect: MultiEffect {
             shadowEnabled: true
             shadowColor: Theme.style.halo
@@ -61,7 +165,7 @@ Item {
         Logo {
             id: logo
             visible: panel.usesLogo
-            source: panel.logoHeight > 0 ? Format.fileUrl(panel.game?.logo) : ""
+            source: panel.logoHeight > 0 && !panel.pilled ? Format.fileUrl(panel.game?.logo) : ""
             maxWidth: panel.logoWidth
             maxHeight: panel.logoHeight
         }

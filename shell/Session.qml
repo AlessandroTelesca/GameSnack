@@ -100,6 +100,9 @@ Scope {
     signal pageInput(name: string, step: int)
     // A hidden game is shown again, and lacks some of its art.
     signal artWanted
+    // "play", "favorite" or "hide" has been asked for, by whatever means, for a
+    // design which shows it on its button.
+    signal acted(name: string)
 
     function setPutAway(on: bool): void {
         userState.setPutAway(on);
@@ -157,6 +160,7 @@ Scope {
         if (entries.length === 0 || settingsOpen) return;
         select(index);
         console.info("gamesnack: activate " + selected);
+        acted("play");
         if (!launcher.launch(entries[selected])) return;
         forgetFailure();
         detailsOpen = false;
@@ -261,7 +265,9 @@ Scope {
     }
 
     function favorite(): void {
-        if (!settingsOpen && entries.length > 0) toggleFavorite(entries[selected].id);
+        if (settingsOpen || entries.length === 0) return;
+        acted("favorite");
+        toggleFavorite(entries[selected].id);
     }
 
     // Moves the selected game in Favorites; elsewhere it is left or right.
@@ -275,6 +281,7 @@ Scope {
     function hide(): void {
         const game = entries[selected];
         if (game === undefined || settingsOpen) return;
+        acted("hide");
         const id = game.id;
         const hidden = game.hidden;
         setHidden(id, !hidden);

@@ -24,7 +24,7 @@
 #   cardSize        number from 0.8 to 1.3                            1
 #   backdrop        number from 0 to 1                                0.5
 #   animations      true or false                                     true
-#   design          "classic" or "dms"                                "classic"
+#   design          "classic", "dms" or "modern"                      "classic"
 #   sources         {launcher: true or false}                         all true
 #   buttons         {button: action}, "" does nothing                 see "defaults"
 # The d-pad is fixed, and a button each has to remain for "accept", "back" and
@@ -76,7 +76,7 @@ def actions: ["up", "down", "left", "right", "previousCategory", "nextCategory",
 def fixed: ["up", "down", "left", "right"];
 def required: ["accept", "back", "settings"];
 def ranges: {cardSize: [0.8, 1.3], backdrop: [0, 1]};
-def designs: ["classic", "dms"];
+def designs: ["classic", "dms", "modern"];
 def defaults: {output: "DP-2", autoNavigation: true, onlineArtwork: true, steamGridDbKey: "",
   cardSize: 1, backdrop: 0.5, animations: true, design: "classic", sources: {}, buttons: button_defaults};
 

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Effects
 import "ui"
+import "ui/Format.js" as Format
 import "ui/Pads.js" as Pads
 
 // Everything that is drawn: the art and the facts of the selected game, the play
@@ -40,6 +41,11 @@ Item {
     readonly property int cardHeight: Math.round(cardWidth * Theme.style.coverAspect)
     readonly property int grownWidth: coverWidth(0)
     readonly property int grownHeight: coverHeight(0)
+    // Of a grown cover in the shape of a cover; the selected one may be wider,
+    // but leaves room for a neighbour on either side.
+    readonly property int basisWidth: Math.round(cardWidth * Theme.style.coverScale(0))
+    readonly property int widest: Math.max(basisWidth,
+        width - 2 * margin - Math.min(2, Math.max(0, count - 1)) * (coverWidth(1) + gap))
     readonly property int gap: Math.max(2, Math.round(cardWidth * Theme.style.coverGap))
     // How many covers the row holds: as many as the design allows, or fewer in
     // a narrow window.
@@ -70,6 +76,8 @@ Item {
     property bool pointing: false
     // Where the pointer was last seen.
     property point lastPointer: Qt.point(-1, -1)
+    // Where the pointer was when it last selected a card.
+    property point heldAt: Qt.point(-1, -1)
     property string hoverId: ""
     // The selected game at the last update.
     property string lastId: ""
@@ -162,7 +170,8 @@ Item {
 
     // Of the cover "offset" places from the selected one.
     function coverWidth(offset: int): int {
-        return Math.round(cardWidth * Theme.style.coverScale(offset));
+        const width = Math.round(cardWidth * Theme.style.coverScale(offset) * Theme.style.coverStretch(offset));
+        return offset === 0 ? Math.min(width, widest) : width;
     }
 
     function coverHeight(offset: int): int {
@@ -199,10 +208,14 @@ Item {
         const selected = session.selected;
         // One more cover stays visible ahead of the keys and the wheel. A list
         // that changes around the same game leaves the row where it is.
-        const ahead = !pointing && session.selectedId !== lastId && places > 2 ? 1 : 0;
+        const stepped = !pointing && session.selectedId !== lastId;
+        const ahead = stepped && places > 2 ? 1 : 0;
         lastId = session.selectedId;
         let start = Math.max(first, selected - places + 1 + ahead);
         start = Math.min(start, selected - ahead);
+        // Or the selection keeps its place and the row moves under it.
+        if (stepped && Theme.style.coverLead >= 0)
+            start = selected - Math.min(Theme.style.coverLead, places - 1);
         first = clamp(start, 0, Math.max(0, count - places));
 
         // The row and one card on either side. A card stays the same item for as
@@ -275,6 +288,8 @@ Item {
                 index: card.gameIndex, id: card.gameId, generated: card.generated,
                 hit: rect(card, card.x, card.y), drawn: rect(card.face, drawn.x, drawn.y),
                 favorite: card.favorite, starting: card.starting,
+                // Of a wide card: what it shows.
+                wide: card.shows ? { art: card.shows.art, logo: card.shows.logoShown, ready: card.shows.ready } : null,
                 ring: card.selected && card.navActive ? { reach: card.ringReach, stroke: card.ringStroke } : null
             });
         }
@@ -309,6 +324,10 @@ Item {
         const moved = position.x !== lastPointer.x || position.y !== lastPointer.y;
         lastPointer = position;
         if (entered || !moved) return;
+        // A selection may have moved another card under the pointer, which a
+        // small movement must not select, and then the next one.
+        if (heldAt.x >= 0 && Math.hypot(position.x - heldAt.x, position.y - heldAt.y)
+                < cardWidth * Theme.style.hoverHold) return;
         const id = entries[index]?.id ?? "";
         if (index === session.selected) hover.stop();
         else if (!hover.running || hoverId !== id) {
@@ -354,12 +373,51 @@ Item {
         target: shelf.session
         function onChanged(): void {
             // The keys and the wheel win over a pointer on its way.
-            if (!shelf.pointing) hover.stop();
+            if (!shelf.pointing) {
+                hover.stop();
+                shelf.heldAt = Qt.point(-1, -1);
+            }
             shelf.update();
         }
         function onSettingsOpenChanged(): void {
             hover.stop();
+            if (shelf.session.settingsOpen) gear.flash();
         }
+        // What the keys and the pad do is shown on the button for it, as far as
+        // there is one.
+        function onActed(name: string): void {
+            if (name !== "play") {
+                details.flash(name);
+                return;
+            }
+            play.flash();
+            for (let i = 0; i < cards.count; i++) {
+                const card = cards.itemAt(i);
+                if (card.selected) card.flash();
+            }
+        }
+        function onSearchingChanged(): void {
+            if (shelf.session.searching) Qt.callLater(bar.flashField);
+        }
+        function onPutAwayChanged(): void {
+            if (shelf.session.putAway) stow.flash();
+        }
+    }
+
+    Connections {
+        target: Theme
+        function onDesignChanged(): void {
+            Qt.callLater(shelf.update);
+        }
+    }
+
+    // Of the game which is shown, for a design which takes its accent and its
+    // glass from it.
+    Binding {
+        target: Theme
+        property: "art"
+        value: Theme.design === "modern" && shelf.shown
+            ? Format.fileUrl(shelf.shown.hero || shelf.shown.cover) : ""
     }
 
     Timer {
@@ -367,7 +425,9 @@ Item {
         interval: Theme.hoverDelay
         onTriggered: {
             const index = shelf.entries.findIndex(game => game.id === shelf.hoverId);
-            if (index >= 0) shelf.selectByPointer(index);
+            if (index < 0) return;
+            shelf.heldAt = shelf.lastPointer;
+            shelf.selectByPointer(index);
         }
     }
 
@@ -404,6 +464,8 @@ Item {
         visible: !(details.visible && shelf.stacked)
         game: shelf.shown
         favorite: shelf.shown?.favorite ?? false
+        source: !shelf.shown ? "" : shelf.shown.source === "manual" ? "Added by you"
+            : shelf.session.sourceName(shelf.shown.source)
         logoWidth: Math.round(Math.min(width, shelf.unit * 0.48))
         logoHeight: Math.round(shelf.height * 0.19)
         titleSize: Math.max(12, Math.round(shelf.unit * 0.058))
@@ -436,6 +498,7 @@ Item {
         height: implicitHeight
         textSize: Theme.style.type(Math.max(14, Math.round(shelf.unit * 0.021)), 16, shelf.unit)
         busy: shelf.session.launchingId !== "" && shelf.session.launchingId === shelf.session.selectedId
+        focused: shelf.session.navActive && !shelf.session.settingsOpen && !shelf.session.searching
         activateOnPress: shelf.session.navActive
         onActivated: shelf.activate(shelf.session.selected)
         onVisibleChanged: shelf.collectHitItems()
@@ -530,7 +593,7 @@ Item {
         id: outline
         width: shelf.grownWidth
         height: shelf.grownHeight
-        radius: Theme.style.coverRadius(width, shelf.unit)
+        radius: Theme.style.coverRadius(shelf.basisWidth, shelf.unit)
         visible: false
         layer.enabled: true
         layer.smooth: true
@@ -567,6 +630,9 @@ Item {
             starting: shelf.session.launchingId === gameId
             interactive: gameIndex >= 0 && column >= 0 && column < shelf.places
             peek: gameIndex >= 0 && column === shelf.places
+            before: gameIndex >= 0 && column === -1 && Theme.style.peekBefore
+            fade: Theme.style.coverFade(offset)
+            basis: shelf.basisWidth
             navActive: shelf.session.navActive && !shelf.session.settingsOpen
             searching: shelf.session.searching
             grown: Qt.size(shelf.grownWidth, shelf.grownHeight)
@@ -577,7 +643,7 @@ Item {
             width: shelf.coverWidth(offset)
             height: shelf.coverHeight(offset)
             x: shelf.margin + shelf.coverLeft(column, offset)
-            y: shelf.floorY - height
+            y: shelf.floorY - height - Math.round((shelf.grownHeight - height) * Theme.style.coverLift)
 
             onPointed: (position, entered) => shelf.pointAt(gameIndex, position, entered)
             onUnpointed: shelf.unpoint(gameId)
