@@ -20,7 +20,7 @@ rm -rf -- "$XDG_CACHE_HOME"
 export SAMPLE=$work/games.json
 jq -c . "$XDG_CACHE_HOME/gamesnack/library.json" >"$SAMPLE"
 printf 'cat "$SAMPLE"\n' >"$GAMESNACK_ADAPTERS_DIR/sample.sh"
-printf '{"output":"winit"}\n' >"$settings"
+printf '{"output":"winit"%s}\n' "${GAMESNACK_TEST_SETTINGS:+,$GAMESNACK_TEST_SETTINGS}" >"$settings"
 
 # gamesnack-pad with one virtual pad, and every real device hidden from SDL.
 pad=""

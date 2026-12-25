@@ -48,6 +48,8 @@ enter_nested() {
     # artwork.
     export XDG_CACHE_HOME=$work/cache
     export XDG_DATA_HOME=$work/data
+    # Nor what DankMaterialShell keeps there, which the design "dms" reads.
+    export XDG_STATE_HOME=$work/statehome
     state=$XDG_DATA_HOME/gamesnack/state.json
     mkdir -p "$XDG_CACHE_HOME" "$XDG_DATA_HOME"
     # Never a real fetch: no test may reach the network.

@@ -26,7 +26,11 @@ Scope {
     function complain(): void {
         if (problem === complaint) return;
         complaint = problem;
-        if (problem !== "") console.warn("gamesnack: design: " + problem + ", using colours of its own");
+        if (problem === "") return;
+        const line = "gamesnack: design: " + problem + ", using colours of its own";
+        // Without DankMaterialShell there is nothing wrong.
+        if (colorsFile.absent) console.info(line);
+        else console.warn(line);
     }
 
     function place(variable: string, fallback: string): string {

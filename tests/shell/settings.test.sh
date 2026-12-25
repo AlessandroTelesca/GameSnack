@@ -173,7 +173,7 @@ expect_got "the defaults" '.output == "winit" and (.autoNavigation | not) and .o
     and (.outputs | length == 1 and .[0].name == "winit" and (.[0] | has("model")))'
 # The same rules on both sides.
 [[ $(s rules | grep -m1 '^{' | jq -Sc .) == "$(bash "$REAL_SETTINGS" --json defaults |
-    jq -Sc '{defaults, ranges, actions, fixed, required}')" ]] ||
+    jq -Sc '{defaults, designs, ranges, actions, fixed, required}')" ]] ||
     die "the shell and settings.sh disagree: $(s rules) $(bash "$REAL_SETTINGS" --json defaults)"
 
 # ------------------------------------------------------------------ each one, and back

@@ -461,6 +461,40 @@ nav_ended escape
 # ------------------------------------------------------------------ each setting, by keys
 
 open_page
+# The design, a choice: the arrows step it and the ends hold, Enter goes round.
+to design
+expect_page "the choices" "$(row design).value == \"classic\" and $(row design).reset == null
+    and [$(row design).choices[] | .label] == [\"Classic\", \"DMS\"]"
+press Right
+filed '.design == "dms"'
+expect_got "in effect" '.design == "dms" and .theme.design == "dms"'
+expect_page "marked" "[$(row design).choices[] | .marked] == [false, true]"
+press Right
+press Left
+filed '(.design // "classic") == "classic"'
+expect_got "classic again" '.theme.design == "classic"'
+press Return
+filed '.design == "dms"'
+press Return
+filed '(.design // "classic") == "classic"'
+press Return
+filed '.design == "dms"'
+press Delete
+filed 'has("design") | not'
+# And by the mouse, on the choices themselves.
+click "$(row design).choices[1].rect"
+filed '.design == "dms"'
+expect_got "in effect" '.theme.design == "dms"'
+click "$(row design).choices[0].rect"
+filed '(.design // "classic") == "classic"'
+expect_got "classic again" '.theme.design == "classic"'
+click "$(row design).choices[1].rect"
+filed '.design == "dms"'
+expect_page "the Reset chip" "$(row design).reset != null"
+click "$(row design).reset"
+filed 'has("design") | not'
+keys_there
+
 plain=$(report | jq '.cards[-1].hit.w')
 to cardSize
 press Right
@@ -786,13 +820,19 @@ expect_page "keys in the hints" '.hints.text | test("Esc")'
 press Up
 at monitor
 tap down
+at design
+tap right
+filed '.design == "dms"'
+tap x
+filed 'has("design") | not'
+tap down
 at cardSize
 expect_page "the pad's buttons in the hints" '(.hints.text | test("B Close")) and (.hints.text | test("LB/RB Section"))
     and (.hints.text | test("Esc") | not)'
-tap up up
+tap up up up
 at @tabs
 expect_page "said once on the tabs" '(.hints.text | test("←→ Section")) and (.hints.text | test("LB/RB|Change") | not)'
-tap down down
+tap down down down
 at cardSize
 tap right
 filed '.cardSize == 1.05'
