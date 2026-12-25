@@ -37,6 +37,14 @@ Item {
     readonly property int inset: Math.round(textSize * 0.55) + Math.round(textSize * 0.15)
         + Theme.style.rowIndent(textSize)
     readonly property color paper: Theme.style.paper
+    // How wide the page has to be for its sections to stand on one line, which
+    // every design but classic makes room for. That one wraps them as before.
+    readonly property int tabsNeed: {
+        if (Theme.design === "classic") return 0;
+        let sum = Math.max(0, tabs.count - 1) * flow.spacing;
+        for (let i = 0; i < tabs.count; i++) sum += tabs.itemAt(i)?.implicitWidth ?? 0;
+        return Math.ceil(sum) + inset + tabStrip.edge + 2 * padding;
+    }
 
     // The sections, in the order of the tabs. A new one is a Pane here.
     readonly property var sections: [display, behaviour, launchers, games, hidden, artwork, pad]
@@ -542,7 +550,7 @@ Item {
         id: box
         width: sheet.upright ? sheet.width - 2 * sheet.margin
             : Math.round(Math.min(sheet.width - 2 * sheet.margin,
-                Math.max(sheet.textSize * 30, Theme.style.panelWidth(sheet.unit))))
+                Math.max(sheet.textSize * 30, sheet.unit * 0.66, sheet.tabsNeed)))
         // In a tall window it stands on the covers and leaves the art above it.
         height: sheet.upright
             ? Math.round(Math.min(sheet.textSize * 40,
@@ -616,7 +624,8 @@ Item {
             }
         }
 
-        // The sections, on as many lines as they take.
+        // The sections, on as many lines as they take: one, where the page can
+        // be wide enough for it (tabsNeed).
         Rectangle {
             id: tabStrip
             readonly property int edge: Math.round(sheet.textSize * 0.3)

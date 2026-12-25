@@ -245,11 +245,6 @@ Design {
     rowPadding: 0.6
     rowGap: 0.2
 
-    // Wide enough for all the sections on one line.
-    function panelWidth(unit: real): real {
-        return unit * 0.9;
-    }
-
     function tabPadding(textSize: int): real {
         return textSize * 1.1;
     }

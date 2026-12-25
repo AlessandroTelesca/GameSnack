@@ -74,8 +74,10 @@ Rectangle {
         Text {
             anchors.verticalCenter: parent.verticalCenter
             visible: text !== ""
-            // Cut short in a chip narrower than its text.
-            width: Math.min(implicitWidth, Math.max(0, chip.width - chip.textSize))
+            // Cut short in a chip narrower than its text. A tab never is, and
+            // may have too little around it for that to be told from its width,
+            // which follows from this one.
+            width: chip.role === "tab" ? implicitWidth : Math.min(implicitWidth, Math.max(0, chip.width - chip.textSize))
             text: chip.text
             textFormat: Text.PlainText
             color: chip.labelColor

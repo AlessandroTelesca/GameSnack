@@ -265,11 +265,6 @@ QtObject {
     }
 
     // ---------------------------------------------------------------- settings
-    // The width of the page in a wide window, from its shorter side.
-    function panelWidth(unit: real): real {
-        return unit * 0.66;
-    }
-
     // What the tabs of the page have around their text, together.
     function tabPadding(textSize: int): real {
         return chipPadding(textSize);

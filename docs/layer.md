@@ -363,7 +363,9 @@ It runs under `setpriv --pdeathsig`, as it inherits the lock of
 A panel on the `gamesnack` surface (`ui/SettingsPage.qml`, loaded only while it
 is open), never a window. At the right of a wide window; in a tall one it stands
 on the covers. The shelf stays in sight around it, so that cover size and
-wallpaper show as they change. While it is open the shelf takes no key, button
+wallpaper show as they change. The page is as wide as its sections need to
+stand on one line, where the window has that room; in the design `classic` they
+wrap. While it is open the shelf takes no key, button
 or click, and shows no facts, message or hints of its own.
 
 **Ways in:** the gear, `S` or Ctrl+, in navigation mode, Start on a pad,
@@ -596,7 +598,7 @@ there), an option in `PaneDisplay.qml`, and the docs and tests.
 | sizes of covers | `coverScale(offset)`, a factor for the cover that many places from the selected one. The row is laid out from it, and takes as many covers as fit, at most `coverPlaces`. The selected one (0) has to be the largest: the focus ring, the room above the row and the size at which art is read follow from it. Covers have the shape `coverAspect`, widened by `coverStretch(offset)` |
 | the row | `coverGap`, `coverLift` (0 stands on the floor, 1 lifts the small ones to the top of the selected one), `coverFade(offset)`, `coverShade(offset)`, `coverLead` (covers kept before the selected one while keys or wheel step, -1 for scrolling only as needed), `peekOpacity`, `peekBefore` and `peekCut` (the one after the row is cut by the window's edge), `coverTilt`, `moveTime`, `hoverHold` (how far, in card widths, the pointer has to go on from where it selected before it selects again) |
 | a low window | `selectedScale(height)` (instead of `coverScale(0)`), `gapLeast(height, reach)`, `barAir(height)` |
-| the settings page | `panelWidth(unit)`, `tabPadding(textSize)`, `rowRingWidth(textSize)`, `rowIndent(textSize)` and the colours and paddings of rows |
+| the settings page | `tabPadding(textSize)`, `rowRingWidth(textSize)`, `rowIndent(textSize)` and the colours and paddings of rows |
 | more | `wideCard` (the selected card shows `WideCover.qml` and has the decoration too, and the facts are one pane without logo and title), `frost` (panels draw `Frost.qml`), `artBlur`, `artBleeds` (the art of a tall window runs off its right edge), `wideTrack`, `factStar`, `arrowIcons` and `awayIcon` |
 | buttons | `hoverLayer`, `pressLayer`, `focusLayer`, and `decoration` |
 

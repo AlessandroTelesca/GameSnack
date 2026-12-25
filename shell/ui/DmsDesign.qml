@@ -113,6 +113,12 @@ Design {
         return textSize * 1.65;
     }
 
+    // Less than on a chip: a tab is text over a line, and the sections of the
+    // settings are to fit on one without the page taking most of the window.
+    function tabPadding(textSize: int): real {
+        return textSize;
+    }
+
     // Under the ink of a button or chip, opaque enough to carry it.
     readonly property real filling: Math.max(solid, Dms.cover(md.surface_container_highest, worst, md.on_surface_variant, 4.6))
 
