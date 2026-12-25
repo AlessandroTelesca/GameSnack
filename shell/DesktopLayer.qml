@@ -91,10 +91,15 @@ PanelWindow {
         // events come as well, when something moves under it.
         HoverHandler {
             property point at
+            // It has come back to the window, which is a movement wherever it is.
+            onHoveredChanged: if (hovered) Theme.style.pointerMovedAt = Date.now()
             onPointChanged: {
                 if (!hovered) return;
                 const position = point.position;
-                if (position.x !== at.x || position.y !== at.y) window.session.padActive = false;
+                if (position.x !== at.x || position.y !== at.y) {
+                    window.session.padActive = false;
+                    Theme.style.pointerMovedAt = Date.now();
+                }
                 at = position;
             }
         }

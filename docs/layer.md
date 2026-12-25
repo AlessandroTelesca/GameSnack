@@ -608,8 +608,9 @@ also on the selected card, and on the search field. It draws the state layer,
 and makes the `decoration` of the design, if there is one, with a property
 `button`: the Decor, with `radius`, `ink`, `hovered`, `pressed` (by the
 pointer), `focused`, `calm` (its focus says what Enter does, not where the input
-is: the play button), `marked` (the current one of several), `inset` (it is cut
-at its edges: a settings row, which has a ring of its own) and `quiet` (a cover),
+is: the play button, which has neither halo nor lap from it), `marked` (the
+current one of several), `inset` (it is cut at its edges: a settings row, which
+has a ring of its own) and `quiet` (a cover),
 and a signal `flashed` for what is done without a press: Enter, the pad, a key.
 A decoration may animate, but has to stand still at rest (no frames), and not
 move at all with `Theme.animations` off.
@@ -663,8 +664,12 @@ widgets, and the theme by name (the colours are in `dms-colors.json`).
   in a range. A game without a picture gives the colour it is drawn in. It
   changes over 450 ms.
 - **Light** (`ui/Light.qml`, its decoration): one lap of 0.76 s round a button's
-  outline when it is hovered, focused or marked (0.9 s on a card), of 0.44 s with
-  a flash when it does something. A still glow stays only where the input is,
+  outline when the pointer comes onto it or the keys or the pad bring the focus to
+  it (0.9 s on a card, when it is selected), of 0.44 s with a flash when it does
+  something or becomes the current one. A button which comes under a resting
+  pointer has none: `DesktopLayer.qml` notes when the pointer moves
+  (`Design.pointerMovedAt`), and the focus which a moving or pressing pointer
+  brings is no arrival of its own. A still glow stays only where the input is,
   under the pointer or with the focus; a marked chip is tinted instead
   (`chipFill`), and a settings row has its ring. Only one selection lap runs at a
   time; a press and what it does make one. The running light is a band of the

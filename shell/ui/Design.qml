@@ -253,6 +253,19 @@ QtObject {
     property Component decoration: null
     // The decoration which is running its light, so that there is one at a time.
     property Item lapping: null
+    // When the pointer was last seen to move, as DesktopLayer.qml tells, and to
+    // press or let go, as Light.qml does.
+    property real pointerMovedAt: 0
+    property real pointerPressedAt: 0
+    // It has just come to where it is: it moved, and has not pressed since. What
+    // comes under a resting one, or one which has pressed, is not arrived at.
+    function pointerCame(): bool {
+        return Date.now() - pointerMovedAt < 150 && pointerMovedAt > pointerPressedAt;
+    }
+    // It is what happens now.
+    function pointerActs(): bool {
+        return Date.now() - Math.max(pointerMovedAt, pointerPressedAt) < 150;
+    }
     // For the tests: how many lights are running, and the last ones which have
     // started, the latest last: [{x, y, w, h, quick}].
     property int lightsRunning: 0

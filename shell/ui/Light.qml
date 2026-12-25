@@ -13,8 +13,13 @@ Item {
     // The Decor it lies on.
     property var button: null
     readonly property real radius: button ? Math.max(0, Math.min(button.radius, width / 2, height / 2)) : 0
-    // Under the pointer, with the focus or the current one: it has its lap then.
-    readonly property bool lit: button !== null && (button.hovered || button.focused || button.marked)
+    // Under the pointer, with the focus or the current one: what keeps a lap
+    // going. The focus of a "calm" button is not one which comes to it.
+    readonly property bool lit: button !== null
+        && (button.hovered || (button.focused && !button.calm) || button.marked)
+    // What has arrived since arrive() last looked.
+    property bool pointed: false
+    property bool focusCame: false
     // And glows on while the input is on it, under the pointer or with the focus
     // of the keys, so that only one thing does. A row has a ring of its own.
     readonly property bool held: button !== null && !button.inset
@@ -31,6 +36,18 @@ Item {
     property bool fast: false
     // From 0 to 1 in a lap.
     property real phase: 0
+
+    // The pointer or the focus has arrived: one lap for the two together. None
+    // for what came under a resting pointer. The focus which the pointer brings
+    // is no arrival of its own: it has one on what it is on, which may be a
+    // button in the row that takes the focus. A cover takes the focus only by
+    // being selected, however that was done.
+    function arrive(): void {
+        if ((pointed && button.hovered && Theme.style.pointerCame())
+                || (focusCame && button.focused && (button.quiet || !Theme.style.pointerActs())))
+            lap(false);
+        pointed = focusCame = false;
+    }
 
     function lap(quick: bool): void {
         if (!Theme.animations || button === null || !visible || width <= 0) return;
@@ -56,15 +73,23 @@ Item {
     // A button which comes into being selected is not one which becomes so.
     Component.onCompleted: Qt.callLater(() => light.armed = true)
 
-    onLitChanged: {
-        if (!armed) return;
-        if (lit) lap(false);
-        else if (!fast) halt();
-    }
+    onLitChanged: if (armed && !lit && !fast) halt()
 
     Connections {
         target: light.button
+        // Later, when all that the same event changes has changed.
+        function onHoveredChanged(): void {
+            if (!light.armed || !light.button.hovered) return;
+            light.pointed = true;
+            Qt.callLater(light.arrive);
+        }
+        function onFocusedChanged(): void {
+            if (!light.armed || !light.button.focused || light.button.calm) return;
+            light.focusCame = true;
+            Qt.callLater(light.arrive);
+        }
         function onPressedChanged(): void {
+            Theme.style.pointerPressedAt = Date.now();
             if (light.button.pressed) light.lap(true);
         }
         function onMarkedChanged(): void {
