@@ -17,7 +17,7 @@ art=$XDG_CACHE_HOME/gamesnack/art
 rm -rf -- "$XDG_CACHE_HOME"
 mkdir -p "$art"
 # Nothing of the wallpaper, and no fades to wait for.
-jq -c '.backdrop = 1 | .animations = false' "$settings" >"$settings.tmp"
+jq -c '.backdrop = 1 | .animations = false | .design = "classic"' "$settings" >"$settings.tmp"
 mv "$settings.tmp" "$settings"
 
 # ------------------------------------------------------------------ the logos

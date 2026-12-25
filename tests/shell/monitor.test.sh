@@ -69,6 +69,7 @@ sm() {
 sm create_output
 
 export XDG_CONFIG_HOME=$work/config XDG_CACHE_HOME=$work/cache XDG_DATA_HOME=$work/data
+export XDG_STATE_HOME=$work/statehome
 settings=$XDG_CONFIG_HOME/gamesnack/settings.json
 mkdir -p "${settings%/*}" "$XDG_CACHE_HOME" "$XDG_DATA_HOME"
 printf '{"output":"HEADLESS-2"}\n' >"$settings"

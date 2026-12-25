@@ -358,7 +358,7 @@ Rectangle {
             height: Theme.style.fieldHeight(row.textSize)
             radius: Theme.style.radius("field", height, row.textSize)
             color: Theme.style.field
-            border.width: row.warning ? 2 : row.focused ? Theme.style.fieldFocusWidth : 1
+            border.width: row.warning ? Theme.style.fieldFocusWidth + 1 : row.focused ? Theme.style.fieldFocusWidth : 1
             border.color: row.warning ? Theme.style.warning : row.focused ? Theme.accent : Theme.style.fieldEdge
 
             readonly property var entry: row.page.session.entry

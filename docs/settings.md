@@ -23,11 +23,14 @@ setting. Escape or B goes back and closes the page. Typing needs a keyboard
 
 ## Designs
 
-**Classic** is GameSnack's own look. **DMS** looks like a part of
+**DMS**, the default, looks like a part of
 [DankMaterialShell](https://github.com/AvengeMedia/DankMaterialShell): its
 shapes, and from its files its colours, light or dark, corner radius, font, text
 size and see-through panels, followed as they change. Panels are never more
-see-through than their text allows. What GameSnack reads:
+see-through than their text allows. **Classic** is GameSnack's own, dark look
+with amber, which needs none of this.
+
+What the DMS design reads:
 
 | File | What |
 |---|---|
@@ -59,7 +62,7 @@ keys it does not know and leaves the file readable by you alone (0600).
 |---|---|---|
 | `output` | `"DP-2"` | the output to show on (see `niri msg outputs`); while it is not connected, nothing is shown |
 | `autoNavigation` | `true` | navigation mode turns on by itself on the empty desktop |
-| `design` | `"classic"` | how it looks, see [Designs](#designs): `"classic"` or `"dms"` |
+| `design` | `"dms"` | how it looks, see [Designs](#designs): `"dms"` or `"classic"` |
 | `cardSize` | `1` | size of the covers, from `0.8` to `1.3` |
 | `backdrop` | `0.5` | how much the pictures cover the wallpaper, from `0` (only the wallpaper) over `0.5` (the large picture fades into the wallpaper) to `1` (only the game's picture); the page shows the reverse, the share of wallpaper |
 | `animations` | `true` | `false`: nothing moves or fades |

@@ -11,7 +11,7 @@ Singleton {
     // "design" of the settings, for "dms" what DankMaterialShell has set, see
     // shell/Dms.qml, and for "modern" the picture of the game which is shown,
     // as a URL or "".
-    property string design: "classic"
+    property string design: "dms"
     property var dmsFiles: null
     property string art: ""
     readonly property Design classic: Design {}
@@ -20,7 +20,7 @@ Singleton {
         art: theme.art
         animations: theme.animations
     }
-    readonly property Design style: design === "dms" ? dms : design === "modern" ? modern : classic
+    readonly property Design style: design === "classic" ? classic : design === "modern" ? modern : dms
 
     readonly property color accent: style.accent
     readonly property color accentBright: style.accentBright

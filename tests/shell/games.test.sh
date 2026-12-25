@@ -468,17 +468,17 @@ at "game:$other"
 to add
 press Return
 at name
-expect_page "no sign, a thin border" "$(row name) | .sign == null and .field.border == 1"
+expect_page "no sign, a thin border" "$(row name) | .sign == null and .field.border == 2"
 before=$(calls)
 press Return
 expect_page "a name is needed" '.sub == "game" and .focus == "name" and .failed'
 says name "Give the game a name"
 says command "Enter the command"
 # Told apart from help without colour: a sign and a heavier border, with and
-# without the focus.
-expect_page "marked as wrong" "$(row name) | .sign != null and .field.border == 2"
-expect_page "without the focus too" "$(row command) | (.focused | not) and .sign != null and .field.border == 2
-    and .field.edge == \"#ffc77a\""
+# without the focus. The design here is "dms", whose focused field has one of 2.
+expect_page "marked as wrong" "$(row name) | .sign != null and .field.border == 3"
+expect_page "without the focus too" "$(row command) | (.focused | not) and .sign != null and .field.border == 3
+    and .field.edge == \"#f2b8b5\""
 expect_page "and only there" "$(row cover) | .sign == null and .field.border == 1"
 # It is said of that page: leaving takes it away.
 press Escape

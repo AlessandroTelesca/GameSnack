@@ -167,7 +167,7 @@ start
 wait_for "the surface" surface_up
 wait_for "the games" status_is '.games == 3'
 expect_got "the defaults" '.output == "winit" and (.autoNavigation | not) and .onlineArtwork and .cardSize == 1
-    and .backdrop == 0.5 and .animations and .sources == {} and (.hasArtworkKey | not) and .ignored == []
+    and .backdrop == 0.5 and .animations and .design == "dms" and .theme.design == "dms" and .sources == {} and (.hasArtworkKey | not) and .ignored == []
     and .fileError == "" and .writable and (.busy | not) and .error == ""
     and .buttons.a == "accept" and .pad == .buttons and .theme.move == 170
     and (.outputs | length == 1 and .[0].name == "winit" and (.[0] | has("model")))'

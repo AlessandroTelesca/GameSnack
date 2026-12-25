@@ -567,11 +567,17 @@ scrolling and hints follow from the kind.
 
 ## Designs
 
-`design` of the settings picks how everything looks. It takes effect at once:
-what is drawn binds to `Theme`, and nothing is loaded anew. Keys, pointer, pad,
-input mask and focus are the same in all of them.
+`design` of the settings picks how everything looks: `dms` unless it says
+`classic`. It takes effect at once: what is drawn binds to `Theme`, and nothing
+is loaded anew. Keys, pointer, pad, input mask and focus are the same in all of
+them.
 
-`ui/Design.qml` holds what a design may change, and as it stands is `classic`:
+At the start no surface is made before the settings are read and, for `dms`,
+the files of DankMaterialShell too (`lookReady` in `shell.qml`), so that the
+first frame is already in the right design and colours.
+
+`ui/Design.qml` holds what a design may change, and as it stands is `classic`,
+the base of the others:
 colours, the font and its weights and sizes, the radius of each kind of thing,
 the geometry of the covers, chips, buttons, switches, sliders, fields and rows.
 `Theme.style` is the design in effect; the common colours and weights are
@@ -710,7 +716,7 @@ out. The shell reads it (`Settings.qml`), as do `scan.sh` (`sources`) and
 | `steamGridDbKey` | letters, digits, `._~+/=-`, up to 200 | none | see [Art fetch](#art-fetch) |
 | `onlineArtwork` | `true`, `false` | `true` | the same |
 | `cardSize` | 0.8 to 1.3 | `1` | factor for the covers, see below |
-| `design` | `"classic"`, `"dms"` | `"classic"` | how everything looks, see [Designs](#designs) |
+| `design` | `"dms"`, `"classic"` | `"dms"` | how everything looks, see [Designs](#designs) |
 | `backdrop` | 0 to 1 | `0.5` | how much the pictures cover the wallpaper |
 | `animations` | `true`, `false` | `true` | `false`: nothing moves or fades |
 | `sources` | `{"<adapter>": false}` | all on | a launcher which is off is not scanned and its games are not listed; a change starts a scan |
@@ -1134,8 +1140,11 @@ those of a copy of GameSnack which changes none. `tests/ui/cards-small.test.sh`
 and `cards-large.test.sh` run the layout checks of `controls.test.sh` at both ends
 of `cardSize`, through `GAMESNACK_TEST_SETTINGS`. `tests/ui/design.test.sh`
 changes, breaks and removes made-up files of DankMaterialShell, and reads the
-colours and the contrast of the design `dms` from screenshots; `alone-dms.test.sh`
-is `alone.test.sh` with that design. The settings page is covered
+colours and the contrast of the design `dms` from screenshots. Tests run with the
+design they find by default, `dms`; those which check what the classic one looks
+like (`ground`, `logo` and `settings` of `tests/ui/`) say `classic` with
+`set_design` of `lib.sh`, and `alone-classic.test.sh` is `alone.test.sh` with
+it. The settings page is covered
 by `tests/shell/page.test.sh` (keys, pointer, pad, the monitor on trial, the
 key), `games.test.sh` (own games and pictures, with the real `manual.sh` and
 scan; `GAMESNACK_MANUAL_SCRIPT` and `GAMESNACK_MANUAL_LIMIT_MS` stand a slow or

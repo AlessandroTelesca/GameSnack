@@ -461,47 +461,91 @@ nav_ended escape
 # ------------------------------------------------------------------ each setting, by keys
 
 open_page
-# The design, a choice: the arrows step it and the ends hold, Enter goes round.
+# The design, a choice, "DMS" first and the default: the arrows step it and the
+# ends hold, Enter goes round.
+expect_look() {
+    local deadline=$((SECONDS + 10)) reply
+    until reply=$(qs ipc --path "$root/shell" call gamesnack-settings look 2>/dev/null) &&
+        jq -e "$1" <<<"$(grep -m1 '^{' <<<"$reply")" >/dev/null; do
+        ((SECONDS < deadline)) || die "the look: $reply"
+        sleep 0.02
+    done
+}
+dms_drawn() {
+    expect_got "in effect" '.design == "dms" and .theme.design == "dms"'
+    expect_look '.design == "dms" and .accent == "#d0bcff"'
+}
+classic_drawn() {
+    expect_got "in effect" '.design == "classic" and .theme.design == "classic"'
+    expect_look '.design == "classic" and .accent == "#f2b25c"'
+}
 to design
-expect_page "the choices" "$(row design).value == \"classic\" and $(row design).reset == null
-    and [$(row design).choices[] | .label] == [\"Classic\", \"DMS\", \"Modern\"]"
+expect_page "the choices" "$(row design).value == \"dms\" and $(row design).reset == null
+    and [$(row design).choices[] | .label] == [\"DMS\", \"Classic\", \"Modern\"]"
+dms_drawn
 press Right
-filed '.design == "dms"'
-expect_got "in effect" '.design == "dms" and .theme.design == "dms"'
+filed '.design == "classic"'
+classic_drawn
 expect_page "marked" "[$(row design).choices[] | .marked] == [false, true, false]"
 press Right
 filed '.design == "modern"'
 expect_got "modern in effect" '.theme.design == "modern"'
+expect_page "modern marked" "[$(row design).choices[] | .marked] == [false, false, true]"
 # The end holds.
 press Right
 press Left
-filed '.design == "dms"'
+filed '.design == "classic"'
 press Left
-filed '(.design // "classic") == "classic"'
-expect_got "classic again" '.theme.design == "classic"'
+filed '(.design // "dms") == "dms"'
+dms_drawn
 press Return
-filed '.design == "dms"'
+filed '.design == "classic"'
 press Return
 filed '.design == "modern"'
 press Return
-filed '(.design // "classic") == "classic"'
+filed '(.design // "dms") == "dms"'
 press Return
-filed '.design == "dms"'
+filed '.design == "classic"'
 press Delete
 filed 'has("design") | not'
+dms_drawn
 # And by the mouse, on the choices themselves.
 click "$(row design).choices[1].rect"
-filed '.design == "dms"'
-expect_got "in effect" '.theme.design == "dms"'
+filed '.design == "classic"'
+classic_drawn
 click "$(row design).choices[0].rect"
-filed '(.design // "classic") == "classic"'
-expect_got "classic again" '.theme.design == "classic"'
+filed '(.design // "dms") == "dms"'
+dms_drawn
 click "$(row design).choices[1].rect"
-filed '.design == "dms"'
+filed '.design == "classic"'
 expect_page "the Reset chip" "$(row design).reset != null"
 click "$(row design).reset"
 filed 'has("design") | not'
+dms_drawn
 keys_there
+
+# To classic and back to dms by the page, each kept over a restart, and drawn so
+# from the first frame.
+for step in 'Right classic #f2b25c' 'Left dms #d0bcff'; do
+    read -r arrow design_name accent <<<"$step"
+    press "$arrow"
+    filed ".design == \"$design_name\""
+    "${design_name}_drawn"
+    close_page
+    stop
+    start
+    wait_for "the surface" surface_up
+    expect_shown "the games" '.count == 6 and .settings != null'
+    [[ $(debug looks | grep -m1 '^\[') == "[\"$design_name $accent\"]" ]] ||
+        die "after a restart drawn with $(debug looks), not $design_name alone"
+    open_page
+    to design
+    expect_page "kept" "$(row design).value == \"$design_name\""
+done
+press Right
+filed '.design == "classic"'
+press Delete
+filed 'has("design") | not'
 
 plain=$(report | jq '.cards[-1].hit.w')
 to cardSize
@@ -830,7 +874,7 @@ at monitor
 tap down
 at design
 tap right
-filed '.design == "dms"'
+filed '.design == "classic"'
 tap x
 filed 'has("design") | not'
 tap down

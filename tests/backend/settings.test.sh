@@ -140,10 +140,10 @@ done
 for value in 0.8 1 1.3; do
     ok "{\"cardSize\": $value}"
 done
-for value in '"retro"' '"DMS"' '""' 1 true '[]'; do
+for value in '"neon"' '"DMS"' '""' 1 true '[]'; do
     refused 65 design "{\"design\": $value}"
 done
-has "what it must be" "$err" "design must be classic, dms or modern"
+has "what it must be" "$err" "design must be dms, classic or modern"
 for value in dms modern classic; do
     ok "{\"design\": \"$value\"}"
     eq "design $value" "\"$value\"" "$(content .design)"
@@ -422,10 +422,10 @@ eq "files which hold the key" "" "$left"
 
 run bash "$settings_sh" --json defaults
 eq "defaults: status" 0 "$status"
-eq "defaults" '["DP-2",true,true,"","classic",1,0.5,true,{},"accept","back"]' \
+eq "defaults" '["DP-2",true,true,"","dms",1,0.5,true,{},"accept","back"]' \
     "$(jq -c '.defaults | [.output, .autoNavigation, .onlineArtwork, .steamGridDbKey, .design, .cardSize, .backdrop,
         .animations, .sources, .buttons.a, .buttons.b]' <<<"$out")"
-eq "designs" '["classic","dms","modern"]' "$(jq -c .designs <<<"$out")"
+eq "designs" '["dms","classic","modern"]' "$(jq -c .designs <<<"$out")"
 run bash "$settings_sh"
 eq "no command" 64 "$status"
 run bash "$settings_sh" set check

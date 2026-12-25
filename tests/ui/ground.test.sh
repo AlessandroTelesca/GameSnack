@@ -12,6 +12,8 @@ self=$(readlink -f -- "${BASH_SOURCE[0]}")
 source "${self%/*}/../shell/lib.sh"
 needs="grim magick wtype"
 enter_nested "$@"
+# It is the classic design whose looks and places are checked here.
+set_design classic
 
 export GAMESNACK_DEBUG=1
 export QT_QPA_PLATFORM=wayland WAYLAND_DISPLAY=${WAYLAND_DISPLAY#"$XDG_RUNTIME_DIR/"}

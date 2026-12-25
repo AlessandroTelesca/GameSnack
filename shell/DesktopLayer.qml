@@ -108,6 +108,16 @@ PanelWindow {
         }
     }
 
+    // For the tests: the designs and accents it has been drawn with since it was
+    // made, one after another. At the start there must be but one.
+    readonly property string look: Theme.design + " " + String(Theme.accent)
+    property var looks: []
+    function noteLook(): void {
+        if (Quickshell.env("GAMESNACK_DEBUG") === "1" && looks[looks.length - 1] !== look) looks = looks.concat(look);
+    }
+    onLookChanged: noteLook()
+    Component.onCompleted: noteLook()
+
     // For the tests, which learn from it where things are.
     IpcHandler {
         enabled: Quickshell.env("GAMESNACK_DEBUG") === "1"
@@ -115,6 +125,10 @@ PanelWindow {
 
         function report(): string {
             return shelf.report();
+        }
+
+        function looks(): string {
+            return JSON.stringify(window.looks);
         }
 
         function select(index: int): void {

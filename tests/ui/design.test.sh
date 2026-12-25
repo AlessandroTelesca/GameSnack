@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The designs, inside a nested niri: the setting, what "dms" takes from the files
-# of DankMaterialShell while they change, go and come, what it makes of files
+# The designs, inside a nested niri: the setting and its default, what "dms"
+# takes from the files of DankMaterialShell while they change, go and come, what it makes of files
 # which are wrong, and on screenshots that it is drawn so and that its text can
 # be read in the dark and in the light, on black and on white. The settings page
 # is in tests/shell/page.test.sh. The colours here are made up. Exit code 77:
@@ -107,6 +107,22 @@ said() {
     lines "$log" "gamesnack: design: "
 }
 
+# drawn_with JSON: the designs and accents the surface has had since it was
+# made, so since before its first frame.
+drawn_with() {
+    local reply
+    reply=$(debug looks | grep -m1 '^\[')
+    [[ $reply == "$1" ]] || die "drawn with $reply, not $1"
+}
+
+# restart: and waits for the surface.
+restart() {
+    stop
+    start
+    wait_for "the surface" surface_up
+    expect_shown "the games" '.count == 5'
+}
+
 # A wallpaper whose colour the test sets.
 mkdir "$work/wall"
 cat >"$work/wall/shell.qml" <<'QML'
@@ -189,25 +205,30 @@ settled() {
     done
 }
 
-# ------------------------------------------------------------------ classic is the default
+# ------------------------------------------------------------------ dms is the default
 
 put "$colors" "$(palette)"
+jq -e 'has("design") | not' "$settings" >/dev/null || die "the test says a design: $(cat "$settings")"
 WAYLAND_DEBUG=client "$cli" run >>"$log" 2>"$work/wire" </dev/null &
 app=$!
 pids+=("$app")
 wait_for "GameSnack to answer" status_is true
 wait_for "the surface" surface_up
 expect_shown "the games" '.count == 5 and .art == "hero"'
-expect_got "the default" '.design == "classic" and .theme.design == "classic" and .ignored == []'
+expect_got "the default" '.design == "dms" and .theme.design == "dms" and .ignored == []'
+# With their colours from the first frame on.
+drawn_with '["dms #80e0a0"]'
+play_is "#80e0a0"
+
+# ------------------------------------------------------------------ to classic and back, live
+
+change '{"design": "classic"}' '.design == "classic" and .theme.design == "classic"'
+jq -e '.design == "classic"' "$settings" >/dev/null || die "not in the file: $(cat "$settings")"
 # Nothing of DankMaterialShell is read for it.
 expect_look "classic" '.design == "classic" and (.files | not) and .accent == "#f2b25c" and (.light | not)'
 play_is "#f2b25c"
-(($(said) == 0)) || die "classic said something about a design"
-
-# ------------------------------------------------------------------ dms, live
 
 change '{"design": "dms"}' '.design == "dms" and .theme.design == "dms"'
-jq -e '.design == "dms"' "$settings" >/dev/null || die "not in the file: $(cat "$settings")"
 expect_look "their colours" '.design == "dms" and .files and (.light | not) and .accent == "#80e0a0"
     and .accentText == "#00301a" and .text == "#e0ece4" and .textDim == "#c0d0c6" and .ground == "#101814"
     and .panel == "#1c241f" and .radius == 12 and .type == 14 and .regular == 400'
@@ -403,12 +424,8 @@ printf 'dms at rest: %d frames in 4 s\n' $(($(frames) - drew))
 
 put "$colors" "$(palette '#a0c0ff')"
 expect_look "other colours" '.accent == "#a0c0ff"'
-stop
-start
-wait_for "the surface" surface_up
-# Read before the first answer.
-answer_is look '.design == "dms" and .accent == "#a0c0ff"' || die "not at once: $(s look)"
-expect_shown "the games" '.count == 5'
+restart
+drawn_with '["dms #a0c0ff"]'
 play_is "#a0c0ff"
 
 change '{"design": "classic"}' '.design == "classic"'
@@ -419,20 +436,38 @@ before=$(said)
 rm -- "$colors"
 sleep 1
 (($(said) == before)) || die "classic still watches"
+
+# Kept over a restart, and nothing of "dms" at the start: not a frame in its
+# colours, and no look for its files, which are not there to be found.
+: >"$log"
+restart
+expect_got "classic kept" '.design == "classic"'
+drawn_with '["classic #f2b25c"]'
+play_is "#f2b25c"
+(($(said) == 0)) || die "classic looked for their files"
+log_clean
 put "$colors" "$(palette)"
+change '{"design": "dms"}' '.design == "dms"'
+expect_look "dms again" '.accent == "#80e0a0"'
+restart
+expect_got "dms kept" '.design == "dms"'
+drawn_with '["dms #80e0a0"]'
 
 # ------------------------------------------------------------------ values which are none
 
-for value in '"retro"' '"DMS"' '""' 'true' '1' '{}'; do
+for value in '"neon"' '"DMS"' '""' 'true' '1' '{}'; do
     [[ $(s change "{\"design\": $value}") == "[false]" ]] || die "design $value was taken"
 done
 : >"$log"
-put "$settings" '{"output":"winit","autoNavigation":false,"design":"retro","cardSize":1.1}'
-expect_got "by hand" '.design == "classic" and .ignored == ["design"] and .cardSize == 1.1'
-expect_look "classic" '.design == "classic"'
+put "$settings" '{"output":"winit","autoNavigation":false,"design":"neon","cardSize":1.1}'
+expect_got "by hand" '.design == "dms" and .ignored == ["design"] and .cardSize == 1.1'
+expect_look "the default" '.design == "dms" and .accent == "#80e0a0"'
 wait_for "the complaint" logged 'has an invalid "design"'
-put "$settings" '{"output":"winit","autoNavigation":false,"design":"dms"}'
-expect_look "dms by hand" '.design == "dms" and .accent == "#80e0a0"'
+put "$settings" '{"output":"winit","autoNavigation":false,"design":"classic"}'
+expect_look "classic by hand" '.design == "classic" and .accent == "#f2b25c"'
+# Without the key it is the default.
+put "$settings" '{"output":"winit","autoNavigation":false}'
+expect_look "no key" '.design == "dms" and .accent == "#80e0a0"'
 log_clean "gamesnack: settings: "
 stop
 
@@ -443,10 +478,14 @@ rm -r -- "${colors%/*}"
 start
 wait_for "the surface" surface_up
 expect_look "colours of its own" "$own"
+drawn_with '["dms #d0bcff"]'
 (($(said) == 1)) || die "$(said) lines about the design"
 log_clean
 put "$session" '{"isLightMode": true}'
 expect_look "their mode without their colours" '.light and .accent == "#6750a4"'
+restart
+expect_look "their mode at once" '.light and .accent == "#6750a4"'
+drawn_with '["dms #6750a4"]'
 put "$colors" "$(palette)"
 expect_look "installed" '.light and .accent == "#00603a"'
 log_clean
