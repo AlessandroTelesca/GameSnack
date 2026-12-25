@@ -28,7 +28,7 @@ Pane {
             const value = page.value("design");
             return {
                 kind: "choice", label: "Design", value: value,
-                options: [{ value: "classic", label: "Classic" }, { value: "dms", label: "DMS" }],
+                options: [{ value: "dms", label: "DMS" }, { value: "classic", label: "Classic" }],
                 detail: "DMS: in the colours, type and shapes of DankMaterialShell.",
                 enabled: prefs.writable,
                 set: design => page.put("design", design),

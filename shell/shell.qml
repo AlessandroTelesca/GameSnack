@@ -7,9 +7,15 @@ ShellRoot {
     id: root
 
     // Empty while the configured output is missing: never fall back to another one.
-    readonly property var targetScreens: settings.ready && session.stateReady
+    readonly property var targetScreens: settings.ready && session.stateReady && lookReady
         ? Quickshell.screens.filter(screen => screen.name === settings.screenOf(settings.output))
         : []
+    // No surface before the design has what it is drawn with, which for "dms" is
+    // what DankMaterialShell has set: the first frame must be the right one. Once
+    // so, it stays, and a change of the design is drawn as it comes.
+    property bool lookReady: false
+    readonly property bool lookKnown: settings.ready && (settings.design !== "dms" || Theme.dmsFiles !== null)
+    onLookKnownChanged: if (lookKnown) lookReady = true
     // GameSnack is on it, not put away.
     readonly property bool shown: layers.instances.length > 0 && !session.putAway
     // How far it has gone out to the right: 0 in place, 1 put away. It moves by
@@ -30,7 +36,10 @@ ShellRoot {
         slideStart = Date.now();
         mover.restart();
     }
-    Component.onCompleted: slide = slideTo
+    Component.onCompleted: {
+        slide = slideTo;
+        if (lookKnown) lookReady = true;
+    }
     FrameAnimation {
         id: mover
         onTriggered: {

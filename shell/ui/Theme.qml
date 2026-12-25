@@ -10,11 +10,11 @@ Singleton {
 
     // "design" of the settings, and for "dms" what DankMaterialShell has set,
     // see shell/Dms.qml.
-    property string design: "classic"
+    property string design: "dms"
     property var dmsFiles: null
     readonly property Design classic: Design {}
     readonly property Design dms: DmsDesign { files: theme.dmsFiles }
-    readonly property Design style: design === "dms" ? dms : classic
+    readonly property Design style: design === "classic" ? classic : dms
 
     readonly property color accent: style.accent
     readonly property color accentBright: style.accentBright

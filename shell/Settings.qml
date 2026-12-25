@@ -25,10 +25,10 @@ Scope {
     readonly property var requiredActions: ["accept", "back", "settings"]
     readonly property var ranges: ({ cardSize: [0.8, 1.3], backdrop: [0, 1] })
     // How it can look, see Theme.
-    readonly property var designs: ["classic", "dms"]
+    readonly property var designs: ["dms", "classic"]
     readonly property var defaults: ({
         output: "DP-2", autoNavigation: true, onlineArtwork: true, steamGridDbKey: "",
-        cardSize: 1, backdrop: 0.5, animations: true, design: "classic", sources: {}, buttons: buttonDefaults
+        cardSize: 1, backdrop: 0.5, animations: true, design: "dms", sources: {}, buttons: buttonDefaults
     })
 
     // The values in effect.
@@ -41,7 +41,9 @@ Scope {
     // How much the pictures cover the wallpaper: 1 all of it, see Theme.
     property real backdrop: 0.5
     property bool animations: true
-    property string design: "classic"
+    // "" until the file has been read, so that what belongs to one design is not
+    // made for another first (shell.qml).
+    property string design: ""
     // Launchers which are not shown are false here; see sourceOn().
     property var sources: ({})
     // Every button with its action.

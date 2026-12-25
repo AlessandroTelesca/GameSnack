@@ -10,6 +10,14 @@ skip() {
     exit 77
 }
 
+# set_design NAME: for a test which checks what one design looks like or where
+# it puts things. Before GameSnack is started.
+set_design() {
+    local json
+    json=$(jq -c --arg design "$1" '.design = $design' "$settings")
+    printf '%s\n' "$json" >"$settings"
+}
+
 # enter_nested "$@": outside, restarts the test inside a nested niri, or skips it
 # if a tool is missing, those named in "needs" included. Inside, sets up a work
 # directory with settings for the nested output and a sample library.
