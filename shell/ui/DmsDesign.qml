@@ -75,9 +75,9 @@ Design {
 
     // The sizes of a desktop shell, larger in a large window, and never much
     // larger than what the window has room for. A large screen is read from
-    // across a room: up to a third larger, from none of it in a window 360 high.
+    // across a room: up to a third larger, from none of it in a window 450 high.
     function type(own: int, dp: int, unit: int): int {
-        const far = Math.max(0, Math.min(1, (unit - 360) / 720));
+        const far = Math.max(0, Math.min(1, (unit - 450) / 630));
         return Math.min(Math.round(dp * (1 + far / 3) * given.scale * Math.max(1, unit / 1080)),
                         Math.round(own * (1.2 + 0.15 * far)));
     }
@@ -214,7 +214,7 @@ Design {
     knobEdge: paint(md.surface_container, 1)
 
     function fieldHeight(textSize: int): int {
-        return Math.round(textSize * 2.8);
+        return Math.round(textSize * 2.5);
     }
 
     field: paint(md.surface_container_high, 1)
