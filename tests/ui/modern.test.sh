@@ -203,7 +203,8 @@ expect_look "the design" '.design == "modern"'
 # ------------------------------------------------------------------ the shapes
 
 # The selected card is wide, the largest and in the window; the others are
-# upright, never larger the farther they are, and none covers another.
+# upright, never larger the farther they are, and none covers another. The one
+# which waits after them is cut by the window's edge.
 shape() {
     expect_shown "$1" "
         .selectedId as \$id | (.cards | map(select(.id == \$id))[0]) as \$s
@@ -214,6 +215,7 @@ shape() {
         and ([.cards[].hit] | sort_by(.x) | . as \$h | [range(1; length) | \$h[.].x >= \$h[. - 1].x + \$h[. - 1].w] | all)
         and (.selected as \$sel | [.cards[] | {d: (.index - \$sel | fabs), h: .hit.h}] | sort_by(.d)
             | . as \$c | [range(1; length) | \$c[.].h <= \$c[. - 1].h + 1] | all)
+        and (.peek == null or .peek.drawn.x + .peek.drawn.w > $width)
         and .play != null and .play.x + .play.w <= $width and .info.y >= 0"
 }
 
@@ -290,6 +292,12 @@ for window in "portrait $((out_height * 9 / 16)) $out_height" "tiny 640 360" "lo
     pids+=("$bar_pid")
     expect_shown "$mode: the window" ".window == {w: $width, h: $height}"
     walk "$mode" 40
+    # In a low window too there is air around the focus ring.
+    if ((height < 450)); then
+        expect_shown "$mode: room for the ring" "
+            .gap >= 9 and (.selectedId as \$id | (.cards | map(select(.id == \$id))[0].hit) as \$s
+            | .bar.chips[0].rect | .y + .h + 8 <= \$s.y)"
+    fi
     kill "$bar_pid"
     wait "$bar_pid" || true
     width=$out_width height=$out_height
@@ -324,7 +332,8 @@ expect_look "black art has no colour" '.accent == "#9db8ff"'
 debug select 4 >/dev/null
 expect_look "nor has grey art" '.accent == "#9db8ff"'
 debug select 3 >/dev/null
-expect_look "nor no art" '.accent == "#9db8ff"'
+# Without a picture the colour of the card which is drawn for the game.
+expect_look "the colour of a drawn card" '.accent != "#9db8ff"'
 debug select 2 >/dev/null
 expect_shown "game 2" '.selected == 2'
 sleep 1
@@ -476,6 +485,71 @@ sleep 1
 
 change '{"animations": null}' '.animations == true'
 
+# ------------------------------------------------------------------ where the glow stays
+
+# Over the wallpaper alone, so that nothing else changes beside a button.
+change '{"backdrop": 0}' '.backdrop == 0'
+qs ipc --path "$work/wall" call wall color '#304050' >/dev/null 2>&1
+
+settled() {
+    local deadline=$((SECONDS + 20))
+    grim "$work/before.png"
+    while :; do
+        sleep 0.4
+        grim "$work/after.png"
+        ! cmp -s "$work/before.png" "$work/after.png" || return 0
+        ((SECONDS < deadline)) || die "the surface keeps changing"
+        mv "$work/after.png" "$work/before.png"
+    done
+}
+
+# beside RECT FILE: a few pixels just left of the rectangle {x,y,w,h}.
+beside() {
+    local x y h
+    read -r x y h < <(jq -r '"\(.x | floor) \(.y | floor) \(.h | floor)"' <<<"$1")
+    grim -g "$((x - 5)),$((y + h / 2 - 4)) 3x8" "$2"
+}
+
+# differ ONE OTHER: how many pixels of two pictures do.
+differ() {
+    magick compare -metric AE "$1" "$2" null: 2>&1 | awk '{ print int($1) }' || true
+}
+
+debug select 0 >/dev/null
+expect 0 "" nav off
+wait_for "navigation mode to end" status_is '.nav | not'
+pointer move 3 3
+dark "the pointer away"
+settled
+play=$(rect .play)
+beside "$play" "$work/without.png"
+nav_on
+dark "the keys on the row"
+settled
+beside "$play" "$work/keys.png"
+(($(differ "$work/without.png" "$work/keys.png") == 0)) || die "Play glows although the keys are on the row"
+read -r x y < <(report | jq -r '.play | "\(.x + .w / 2 | floor) \(.y + .h / 2 | floor)"')
+pointer move "$x" "$y"
+dark "the pointer on Play"
+settled
+beside "$play" "$work/hover.png"
+(($(differ "$work/without.png" "$work/hover.png") > 0)) || die "no glow around Play under the pointer"
+pointer move 3 3
+# The current category is tinted, not glowing: beside it the same as when
+# another one is.
+dark "the pointer away again"
+settled
+all=$(rect '.bar.chips[0].rect')
+beside "$all" "$work/current.png"
+press Down
+expect_view "the next category" '.category != "all"'
+dark "the next category"
+settled
+beside "$all" "$work/other.png"
+(($(differ "$work/current.png" "$work/other.png") == 0)) || die "the current category glows"
+press Up
+expect_view "all again" '.category == "all"'
+
 # ------------------------------------------------------------------ text which can be read
 
 # Of each pixel of a picture, sorted.
@@ -497,18 +571,6 @@ readable() {
     ratio=$(awk -v a="$ink" -v b="$ground" 'BEGIN { if (a < b) { t = a; a = b; b = t } printf "%.2f", (a + 0.05) / (b + 0.05) }')
     printf '%s: contrast %s:1\n' "$1" "$ratio"
     awk -v r="$ratio" 'BEGIN { exit !(r >= 4.5) }' || die "$1: contrast $ratio"
-}
-
-settled() {
-    local deadline=$((SECONDS + 20))
-    grim "$work/before.png"
-    while :; do
-        sleep 0.4
-        grim "$work/after.png"
-        ! cmp -s "$work/before.png" "$work/after.png" || return 0
-        ((SECONDS < deadline)) || die "the surface keeps changing"
-        mv "$work/after.png" "$work/before.png"
-    done
 }
 
 expect 0 "" nav off
@@ -538,6 +600,9 @@ for wall in white black busy; do
             # A category which is not the current one, inside its chip.
             read -r x y h < <(report | jq -r '.bar.chips[1].rect | "\(.x | floor) \(.y | floor) \(.h | floor)"')
             readable "$what, a chip" "$dim" $((x + 7)) $((y + h / 2)) 4 2 0.99
+            # The current one, tinted.
+            read -r x y h < <(report | jq -r '.bar.chips[0].rect | "\(.x | floor) \(.y | floor) \(.h | floor)"')
+            readable "$what, the current chip" "$text" $((x + 7)) $((y + h / 2)) 4 2 0.99
         done
         read -r x y h < <(report | jq -r '.play | "\(.x | floor) \(.y | floor) \(.h | floor)"')
         readable "wallpaper $wall, game $game, Play" "$accent_text" $((x + 8)) $((y + h / 2)) 4 2 0.01
@@ -564,8 +629,39 @@ press s
 wait_for "the page" page_is '.section == "display"'
 settled
 read -r x y h < <(page | jq -r '.rows[] | select(.id == "design") | .rect | "\(.x | floor) \(.y | floor) \(.h | floor)"')
-readable "the settings page" "$dim" $((x + 2)) $((y + h / 2)) 4 4 0.99
+readable "the settings page" "$dim" $((x + 8)) $((y + h / 2)) 4 4 0.99
+page_is '.tabs | map(.rect.y) | unique | length == 1' || die "the sections take several lines: $(page)"
+
+# ------------------------------------------------------------------ panels nothing shows through
+
+# unchanged DESCRIPTION RECT: a panel looks the same over white and over black.
+unchanged() {
+    local x y w h
+    read -r x y w h < <(jq -r '"\(.x + .w / 8 | floor) \(.y + .h / 8 | floor) \(.w * 3 / 4 | floor) \(.h * 3 / 4 | floor)"' <<<"$2")
+    qs ipc --path "$work/wall" call wall color '#ffffff' >/dev/null 2>&1
+    settled
+    grim -g "$x,$y ${w}x$h" "$work/white.png"
+    qs ipc --path "$work/wall" call wall color '#000000' >/dev/null 2>&1
+    settled
+    grim -g "$x,$y ${w}x$h" "$work/black.png"
+    (($(differ "$work/white.png" "$work/black.png") == 0)) || die "$1: what is under it shows through"
+}
+
+change '{"backdrop": 0}' '.backdrop == 0'
+unchanged "the settings page" "$(page | jq -c .rect)"
 press Escape
+wait_for "the page closed" status_is '.settings | not'
+press i
+expect_shown "the facts" '.details != null'
+unchanged "the facts panel" "$(rect .details.rect)"
+press h
+expect_shown "the message" '.toast != null'
+press Escape
+expect_shown "the facts closed" '.details == null and .toast != null'
+unchanged "the message" "$(rect .toast.rect)"
+press u
+expect_shown "nothing hidden" '.toast == null'
+change '{"backdrop": null}' '.backdrop == 0.5'
 
 log_clean "gamesnack: library: " "gamesnack: activate "
 stop

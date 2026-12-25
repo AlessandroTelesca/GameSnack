@@ -6,7 +6,7 @@ Item {
     id: icon
 
     // "star", "star-outline", "search", "close", "gear", "chevron" (down),
-    // "right", "check" or "warning".
+    // "right", "left", "away" (right, up to a bar), "check" or "warning".
     property string name
     readonly property bool outlined: name === "star-outline"
     property color color: Theme.text
@@ -145,6 +145,45 @@ Item {
             startY: icon.size * 0.12
             PathLine { x: icon.size * 0.68; y: icon.size * 0.5 }
             PathLine { x: icon.size * 0.32; y: icon.size * 0.88 }
+        }
+    }
+
+    Shape {
+        anchors.fill: parent
+        visible: icon.name === "left"
+        preferredRendererType: Shape.CurveRenderer
+
+        ShapePath {
+            strokeColor: icon.color
+            strokeWidth: Math.max(1.5, icon.size * 0.13)
+            fillColor: "transparent"
+            capStyle: ShapePath.RoundCap
+            joinStyle: ShapePath.RoundJoin
+            startX: icon.size * 0.68
+            startY: icon.size * 0.12
+            PathLine { x: icon.size * 0.32; y: icon.size * 0.5 }
+            PathLine { x: icon.size * 0.68; y: icon.size * 0.88 }
+        }
+    }
+
+    // A chevron up to a bar: all of it goes to the side.
+    Shape {
+        anchors.fill: parent
+        visible: icon.name === "away"
+        preferredRendererType: Shape.CurveRenderer
+
+        ShapePath {
+            strokeColor: icon.color
+            strokeWidth: Math.max(1.5, icon.size * 0.13)
+            fillColor: "transparent"
+            capStyle: ShapePath.RoundCap
+            joinStyle: ShapePath.RoundJoin
+            startX: icon.size * 0.14
+            startY: icon.size * 0.12
+            PathLine { x: icon.size * 0.5; y: icon.size * 0.5 }
+            PathLine { x: icon.size * 0.14; y: icon.size * 0.88 }
+            PathMove { x: icon.size * 0.86; y: icon.size * 0.12 }
+            PathLine { x: icon.size * 0.86; y: icon.size * 0.88 }
         }
     }
 

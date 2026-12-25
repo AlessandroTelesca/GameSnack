@@ -53,6 +53,7 @@ Rectangle {
     Frost {
         radius: toast.radius
         tint: Theme.panel
+        solid: true
     }
 
     Press {

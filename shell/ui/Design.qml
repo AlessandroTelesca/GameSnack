@@ -124,6 +124,41 @@ QtObject {
         return 1;
     }
 
+    // How much a cover "offset" places from the selected one is darkened, which
+    // is left as it is.
+    function coverShade(offset: int): real {
+        return coverDim;
+    }
+
+    // The scale of the selected cover in a window of this height.
+    function selectedScale(height: real): real {
+        return coverScale(0);
+    }
+
+    // The least gap between covers, where the focus ring reaches "reach", and
+    // what is kept free above the row on top of the usual, in such a window.
+    function gapLeast(height: real, reach: int): int {
+        return 0;
+    }
+
+    function barAir(height: real): int {
+        return 0;
+    }
+
+    // Whether the cover which waits after the row is put so far out that the
+    // window's edge cuts it.
+    property bool peekCut: false
+    // Whether the line which tells where the row is goes from edge to edge.
+    property bool wideTrack: false
+    // Whether the art in a tall window runs off the right edge, as in a wide one.
+    property bool artBleeds: false
+    // Whether the facts mark a favorite, which its cover does already.
+    property bool factStar: true
+    // Whether the arrows of the categories are drawn like the other signs, and
+    // the sign which puts GameSnack away.
+    property bool arrowIcons: false
+    property string awayIcon: "right"
+
     // The covers which wait outside the row: how faintly they are seen, and
     // whether the one before it is, as the one after it always is.
     property real peekOpacity: 0.35
@@ -230,6 +265,25 @@ QtObject {
     }
 
     // ---------------------------------------------------------------- settings
+    // The width of the page in a wide window, from its shorter side.
+    function panelWidth(unit: real): real {
+        return unit * 0.66;
+    }
+
+    // What the tabs of the page have around their text, together.
+    function tabPadding(textSize: int): real {
+        return chipPadding(textSize);
+    }
+
+    // The ring of the focused row, and how much further in its contents begin.
+    function rowRingWidth(textSize: int): int {
+        return Math.max(2, Math.round(textSize * 0.13));
+    }
+
+    function rowIndent(textSize: int): int {
+        return 0;
+    }
+
     // As parts of the size of the text: around the page, above and below what
     // is in a row, and between the rows.
     property real pagePadding: 0.9

@@ -36,7 +36,7 @@ Item {
     readonly property var labels: {
         if (!pilled || game === null) return [];
         const played = Format.lastPlayed(game.lastPlayed, new Date()).replace(/^(Last p|P)layed /, "");
-        return [{ label: "Source", text: source, icon: favorite ? "star" : "" },
+        return [{ label: "Source", text: source, icon: favorite && Theme.style.factStar ? "star" : "" },
                 { label: "Last played", text: played.charAt(0).toUpperCase() + played.slice(1), icon: "" },
                 { label: "Playtime", text: Format.playtime(game.playtimeMin).replace(" in total", ""), icon: "" }]
             .filter(fact => fact.text !== "");

@@ -37,7 +37,7 @@ Rectangle {
     height: column.height + 2 * (note ? Math.round(padding * 0.6) : padding)
     radius: Theme.style.radius("row", height, textSize)
     color: lit ? Theme.style.rowLit : focused ? Theme.style.rowFocus : plate ? Theme.style.rowPlate : "transparent"
-    border.width: focused ? Math.max(2, Math.round(textSize * 0.13)) : plate ? Theme.style.rowPlateEdge : 0
+    border.width: focused ? Theme.style.rowRingWidth(textSize) : plate ? Theme.style.rowPlateEdge : 0
     border.color: focused ? Theme.accent : Theme.edge
 
     // What is where, for the tests. Never what a field holds.

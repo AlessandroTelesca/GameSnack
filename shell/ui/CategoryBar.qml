@@ -198,7 +198,8 @@ Item {
         width: bar.chipHeight
         height: bar.chipHeight
         textSize: bar.textSize
-        text: "‹"
+        text: Theme.style.arrowIcons ? "" : "‹"
+        icon: Theme.style.arrowIcons ? "left" : ""
         activateOnPress: bar.activateOnPress
         onTouched: bar.touched()
         onActivated: bar.stepped(-1)
@@ -240,7 +241,8 @@ Item {
         width: bar.chipHeight
         height: bar.chipHeight
         textSize: bar.textSize
-        text: "›"
+        text: Theme.style.arrowIcons ? "" : "›"
+        icon: Theme.style.arrowIcons ? "right" : ""
         activateOnPress: bar.activateOnPress
         onTouched: bar.touched()
         onActivated: bar.stepped(1)

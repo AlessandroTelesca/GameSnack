@@ -23,8 +23,10 @@ Item {
     readonly property bool ready: useHero ? hero.status === Image.Ready : !useCover || front.status === Image.Ready
     readonly property bool logoShown: logo.usable
     readonly property int margin: Math.round(full.height * 0.07)
-    // Beside the cover, where there is one.
-    readonly property real textWidth: useCover ? full.width - front.width - 3 * margin : full.width - 2 * margin
+    // Beside the cover, where there is one, and without any picture beside the
+    // letter.
+    readonly property real textWidth: useCover ? full.width - front.width - 3 * margin
+        : art === "generated" ? Math.round(full.width * 0.6) : full.width - 2 * margin
 
     Item {
         anchors.fill: parent
@@ -42,17 +44,17 @@ Item {
         }
 
         // Where there is no picture at all, the first letter of the title, large
-        // and faint.
+        // and faint, above and beside the words.
         Text {
             visible: wide.art === "generated"
             anchors.right: parent.right
-            anchors.rightMargin: wide.margin
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.rightMargin: wide.margin * 2
+            anchors.top: parent.top
             text: (wide.game?.title ?? "").charAt(0).toUpperCase()
             textFormat: Text.PlainText
             color: "#1affffff"
             font.family: Theme.font
-            font.pixelSize: Math.max(1, Math.round(parent.height * 0.95))
+            font.pixelSize: Math.max(1, Math.round(parent.height * 0.66))
             font.weight: Theme.bold
         }
 

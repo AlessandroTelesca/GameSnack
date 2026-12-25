@@ -28,7 +28,8 @@ Rectangle {
     }
 
     // Also the width of a chip with these, for those who place it beforehand.
-    implicitWidth: Math.max(implicitHeight, Math.ceil(row.implicitWidth + Theme.style.chipPadding(textSize)))
+    implicitWidth: Math.max(implicitHeight, Math.ceil(row.implicitWidth
+        + (role === "tab" ? Theme.style.tabPadding(textSize) : Theme.style.chipPadding(textSize))))
     implicitHeight: Theme.style.chipHeight(textSize)
     radius: Theme.style.radius(role, height, textSize)
     color: Theme.style.chipFill(role, marked, filled, pointer.containsMouse)

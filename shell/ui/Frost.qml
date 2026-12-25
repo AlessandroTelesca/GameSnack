@@ -10,6 +10,9 @@ Loader {
 
     property real radius
     property color tint
+    // Nothing of what lies under it shows through: for a panel over the shelf,
+    // whose covers and buttons would else be seen in it.
+    property bool solid: false
 
     anchors.fill: parent
     anchors.margins: 1
@@ -19,6 +22,13 @@ Loader {
         id: glass
 
         readonly property real round: Math.max(0, frost.radius - 1)
+
+        Rectangle {
+            visible: frost.solid
+            anchors.fill: parent
+            radius: glass.round
+            color: Qt.rgba(frost.tint.r, frost.tint.g, frost.tint.b, 1)
+        }
 
         // Read and kept small: nothing of a shape is to be seen.
         Image {

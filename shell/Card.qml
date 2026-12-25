@@ -18,6 +18,8 @@ Item {
     property real basis
     // The opacity of its place in the row.
     property real fade: 1
+    // And how much it is darkened there.
+    property real shade
     // The one waiting before the row, where the design shows it.
     property bool before: false
     // The one waiting after the row: seen faintly, as a sign that there is more.
@@ -198,7 +200,7 @@ Item {
             Rectangle {
                 anchors.fill: parent
                 color: Theme.style.coverDimColor
-                opacity: card.selected ? 0 : Theme.style.coverDim
+                opacity: card.selected ? 0 : card.shade
                 Behavior on opacity { NumberAnimation { duration: Theme.move } }
             }
 

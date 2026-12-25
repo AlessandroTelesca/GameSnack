@@ -63,6 +63,7 @@ Rectangle {
     Frost {
         radius: panel.radius
         tint: Theme.panel
+        solid: true
     }
 
     // Takes what misses the buttons, so that it does not go through.

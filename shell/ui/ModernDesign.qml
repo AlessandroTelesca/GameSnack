@@ -14,10 +14,12 @@ Design {
 
     // Of the game which is shown, a picture or "" (Theme.art).
     property string art: ""
+    // Without one, the hue the game is drawn in, or -1.
+    property real hue: -1
     property bool animations: true
 
     // ---------------------------------------------------------------- the accent
-    // For a game without a picture and a grey one.
+    // For a grey picture, and with no game.
     readonly property color plain: "#9db8ff"
     property color wanted: plain
     // Of each picture what was found, "" for nothing: looked at once.
@@ -26,11 +28,15 @@ Design {
     property string asked: ""
 
     onArtChanged: look()
+    onHueChanged: look()
     Component.onCompleted: look()
 
     function look(): void {
         if (art === "") {
-            wanted = plain;
+            // From the colour of the card which is drawn for it, the lighter
+            // end of its tint (WideCover.qml).
+            const drawn = hue < 0 ? null : Colour.accent([Qt.hsla((hue + 0.12) % 1, 0.5, 0.36, 1)]);
+            wanted = drawn === null ? plain : Qt.hsla(drawn.h, drawn.s, drawn.l, 1);
             return;
         }
         const found = known[art];
@@ -116,6 +122,8 @@ Design {
     coverLead: 1
     coverTilt: 16
     hoverHold: 0.4
+    // Only what the edge of the screen cuts is faint.
+    peekCut: true
     peekOpacity: 0.22
     peekBefore: true
     glowDrop: 0.01
@@ -131,10 +139,34 @@ Design {
         return offset === 0 ? 2.6 : 1;
     }
 
-    function coverFade(offset: int): real {
+    // Darker the further away, and as opaque as the near ones: a cover which
+    // the wallpaper shows through looks muddy.
+    function coverShade(offset: int): real {
         const away = Math.abs(offset);
-        return away <= 1 ? 1 : away === 2 ? 0.9 : away === 3 ? 0.76 : away === 4 ? 0.6 : 0.46;
+        return away <= 1 ? 0.15 : away === 2 ? 0.24 : away === 3 ? 0.33 : away === 4 ? 0.42 : 0.5;
     }
+
+    // In a low window the selected card is smaller, and there is more air
+    // around its ring.
+    readonly property int lowWindow: 450
+
+    function selectedScale(height: real): real {
+        return height < lowWindow ? 1.18 : coverScale(0);
+    }
+
+    function gapLeast(height: real, reach: int): int {
+        return height < lowWindow ? reach + 7 : 0;
+    }
+
+    function barAir(height: real): int {
+        return height < lowWindow ? 10 : 0;
+    }
+
+    wideTrack: true
+    artBleeds: true
+    factStar: false
+    arrowIcons: true
+    awayIcon: "away"
 
     function coverRadius(width: real, unit: int): real {
         return Math.round(width * 0.075);
@@ -145,8 +177,7 @@ Design {
     restLine: "#52ffffff"
     coverShadow: "#78000000"
     coverShadowSelected: paint(accent, 0.62)
-    coverDimColor: "#0a0a14"
-    coverDim: 0.14
+    coverDimColor: "#06060c"
     badge: paint(tint, glass)
     badgeEdge: "#40ffffff"
     scrollTrack: "#70a0a0b4"
@@ -162,26 +193,36 @@ Design {
         return textSize * 1.75;
     }
 
-    // Glass, and what is current or has the focus filled with the accent; the
-    // current tab of the settings a paler plate.
+    // Glass. What has the focus is filled with the accent, as is the value which
+    // is chosen in the settings; the current category and an open "i" are only
+    // tinted and edged with it, the current tab a paler plate. So the eye finds
+    // the one thing which the keys act on.
+    function tintedOnly(role: string): bool {
+        return role === "tab" || role === "chip" || role === "icon";
+    }
+
     function chipFill(role: string, marked: bool, filled: bool, hovered: bool): color {
         if (role === "tab")
             return filled ? accent : marked ? "#2effffff" : hovered ? "#18ffffff" : "transparent";
+        // Opaque enough for the light text on it, with any accent.
+        if (marked && !filled && tintedOnly(role))
+            return paint(Qt.tint(tint, paint(accent, hovered ? 0.36 : 0.28)), 0.94);
         if (filled || marked) return hovered ? accentBright : accent;
         if (role === "segment" || role === "button") return hovered ? "#38ffffff" : "#1effffff";
         return hovered ? chipHover : chip;
     }
 
     function chipInk(role: string, marked: bool, filled: bool): color {
-        return filled || (marked && role !== "tab") ? accentText : text;
+        return filled || (marked && !tintedOnly(role)) ? accentText : text;
     }
 
     function chipNote(role: string, marked: bool, filled: bool): color {
-        return filled || (marked && role !== "tab") ? accentText : textDim;
+        return filled || (marked && !tintedOnly(role)) ? accentText : marked ? text : textDim;
     }
 
     function chipEdge(role: string, marked: bool): color {
-        return role === "tab" || marked ? "transparent" : edge;
+        return role === "tab" ? "transparent" : !marked ? edge
+            : tintedOnly(role) ? paint(accent, 0.75) : "transparent";
     }
 
     function chipEdgeWidth(role: string, marked: bool, textSize: int): int {
@@ -201,9 +242,28 @@ Design {
 
     // ---------------------------------------------------------------- settings
     pagePadding: 1.15
-    rowPadding: 0.55
+    rowPadding: 0.6
     rowGap: 0.2
-    rowFocus: paint(accent, 0.16)
+
+    // Wide enough for all the sections on one line.
+    function panelWidth(unit: real): real {
+        return unit * 0.9;
+    }
+
+    function tabPadding(textSize: int): real {
+        return textSize * 1.1;
+    }
+
+    // One ring and a flat fill, with room between them and the words.
+    function rowRingWidth(textSize: int): int {
+        return 2;
+    }
+
+    function rowIndent(textSize: int): int {
+        return Math.round(textSize * 0.42);
+    }
+
+    rowFocus: paint(accent, 0.13)
     rowPlate: "#14ffffff"
     rowLit: paint(accent, 0.28)
     tabsFocus: "#14ffffff"

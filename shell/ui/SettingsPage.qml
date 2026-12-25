@@ -35,6 +35,7 @@ Item {
     // From the edge of a row to what is in it, and so the left edge of the title,
     // the tabs and the banner as well.
     readonly property int inset: Math.round(textSize * 0.55) + Math.round(textSize * 0.15)
+        + Theme.style.rowIndent(textSize)
     readonly property color paper: Theme.style.paper
 
     // The sections, in the order of the tabs. A new one is a Pane here.
@@ -540,7 +541,8 @@ Item {
     Rectangle {
         id: box
         width: sheet.upright ? sheet.width - 2 * sheet.margin
-            : Math.round(Math.min(sheet.width - 2 * sheet.margin, Math.max(sheet.textSize * 30, sheet.unit * 0.66)))
+            : Math.round(Math.min(sheet.width - 2 * sheet.margin,
+                Math.max(sheet.textSize * 30, Theme.style.panelWidth(sheet.unit))))
         // In a tall window it stands on the covers and leaves the art above it.
         height: sheet.upright
             ? Math.round(Math.min(sheet.textSize * 40,
@@ -558,6 +560,7 @@ Item {
         Frost {
             radius: box.radius
             tint: sheet.paper
+            solid: true
         }
 
         // Takes what misses the controls, so that it does not go through.

@@ -158,6 +158,9 @@ Item {
             height: Math.max(1, Math.ceil(area.height / 2))
             // Painted, but not drawn.
             opacity: 0
+            // Whether the art of a tall window runs off its right edge.
+            readonly property bool bleeds: Theme.style.artBleeds
+            onBleedsChanged: requestPaint()
             onPaint: {
                 const context = getContext("2d");
                 const ramp = (from, to, x) => Math.max(0, Math.min(1, (x - from) / (to - from)));
@@ -168,9 +171,8 @@ Item {
                     context.fillStyle = gradient;
                 };
                 context.reset();
-                fill(context.createLinearGradient(0, 0, width, 0), hero.upright
-                     ? x => ramp(0, 0.56, x) * (1 - ramp(0.74, 1, x))
-                     : x => ramp(0, 0.6, x));
+                fill(context.createLinearGradient(0, 0, width, 0), !hero.upright ? x => ramp(0, 0.6, x)
+                     : bleeds ? x => ramp(0, 0.56, x) : x => ramp(0, 0.56, x) * (1 - ramp(0.74, 1, x)));
                 context.fillRect(0, 0, width, height);
                 context.globalCompositeOperation = "destination-in";
                 fill(context.createLinearGradient(0, 0, 0, height), y => 1 - ramp(0.42, 1, y));

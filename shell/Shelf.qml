@@ -33,7 +33,7 @@ Item {
     readonly property int detailsText: Theme.style.type(Math.max(12, Math.round(unit * 0.0165)), 14, unit)
     readonly property int largestCardWidth: Math.floor(
         (floorY - plainShelfSpace - 16 * detailsText - Math.round(margin * 0.3))
-        / (Theme.style.coverAspect * Theme.style.coverScale(0)))
+        / (Theme.style.coverAspect * scaleOf(0)))
     readonly property int cardWidth: Theme.cardSize <= 1
         ? Math.round(plainCardWidth * Theme.cardSize)
         : Math.max(plainCardWidth, Math.min(Math.round(plainCardWidth * Theme.cardSize), largestCardWidth))
@@ -43,10 +43,11 @@ Item {
     readonly property int grownHeight: coverHeight(0)
     // Of a grown cover in the shape of a cover; the selected one may be wider,
     // but leaves room for a neighbour on either side.
-    readonly property int basisWidth: Math.round(cardWidth * Theme.style.coverScale(0))
+    readonly property int basisWidth: Math.round(cardWidth * scaleOf(0))
     readonly property int widest: Math.max(basisWidth,
         width - 2 * margin - Math.min(2, Math.max(0, count - 1)) * (coverWidth(1) + gap))
-    readonly property int gap: Math.max(2, Math.round(cardWidth * Theme.style.coverGap))
+    readonly property int gap: Math.max(2, Math.round(cardWidth * Theme.style.coverGap),
+        Theme.style.gapLeast(height, ringReach(cardWidth)))
     // How many covers the row holds: as many as the design allows, or fewer in
     // a narrow window.
     readonly property int places: {
@@ -61,7 +62,7 @@ Item {
     // Kept free above the row for the categories, with room around them also in
     // a low window. A tall window has its room from its height.
     readonly property int plainShelfSpace: Math.max(Math.round(unit * 0.085), Math.round(height * 0.065),
-        barHeight + 2 * Math.max(6, Math.round(unit * 0.02)))
+        barHeight + 2 * Math.max(6, Math.round(unit * 0.02))) + Theme.style.barAir(height)
     // The focus ring grows with the covers, and reaches up into that room.
     readonly property int shelfSpace: plainShelfSpace
         + 2 * Math.max(0, ringReach(cardWidth) - ringReach(plainCardWidth))
@@ -165,17 +166,22 @@ Item {
 
     // How far the focus ring reaches with covers of this plain size, see Card.
     function ringReach(cardWidth: int): int {
-        return 2 * Math.max(2, Math.round(Math.round(cardWidth * Theme.style.coverScale(0)) * Theme.style.ringRatio));
+        return 2 * Math.max(2, Math.round(Math.round(cardWidth * scaleOf(0)) * Theme.style.ringRatio));
+    }
+
+    // Of the cover "offset" places from the selected one, as a factor.
+    function scaleOf(offset: int): real {
+        return offset === 0 ? Theme.style.selectedScale(height) : Theme.style.coverScale(offset);
     }
 
     // Of the cover "offset" places from the selected one.
     function coverWidth(offset: int): int {
-        const width = Math.round(cardWidth * Theme.style.coverScale(offset) * Theme.style.coverStretch(offset));
+        const width = Math.round(cardWidth * scaleOf(offset) * Theme.style.coverStretch(offset));
         return offset === 0 ? Math.min(width, widest) : width;
     }
 
     function coverHeight(offset: int): int {
-        return Math.round(cardHeight * Theme.style.coverScale(offset));
+        return Math.round(cardHeight * scaleOf(offset));
     }
 
     // Of a row of this many covers, wherever in it the selection is.
@@ -422,6 +428,14 @@ Item {
             ? Format.fileUrl(shelf.shown.hero || shelf.shown.cover) : ""
     }
 
+    // And without a picture the hue it is drawn in.
+    Binding {
+        target: Theme
+        property: "artHue"
+        value: Theme.design === "modern" && shelf.shown && !(shelf.shown.hero || shelf.shown.cover)
+            ? Format.hue(shelf.shown.id) : -1
+    }
+
     Timer {
         id: hover
         interval: Theme.hoverDelay
@@ -585,7 +599,7 @@ Item {
         width: gear.width
         height: gear.height
         textSize: gear.textSize
-        icon: "right"
+        icon: Theme.style.awayIcon
         activateOnPress: shelf.session.navActive
         // Later, as this may take the surface away.
         onActivated: Qt.callLater(shelf.session.setPutAway, true)
@@ -636,6 +650,7 @@ Item {
             peek: gameIndex >= 0 && column === shelf.places
             before: gameIndex >= 0 && column === -1 && Theme.style.peekBefore
             fade: Theme.style.coverFade(offset)
+            shade: Theme.style.coverShade(offset)
             basis: shelf.basisWidth
             navActive: shelf.session.navActive && !shelf.session.settingsOpen
             searching: shelf.session.searching
@@ -646,7 +661,10 @@ Item {
 
             width: shelf.coverWidth(offset)
             height: shelf.coverHeight(offset)
-            x: shelf.margin + shelf.coverLeft(column, offset)
+            x: {
+                const at = shelf.margin + shelf.coverLeft(column, offset);
+                return peek && Theme.style.peekCut ? Math.max(at, shelf.width - Math.round(width * 0.6)) : at;
+            }
             y: shelf.floorY - height - Math.round((shelf.grownHeight - height) * Theme.style.coverLift)
 
             onPointed: (position, entered) => shelf.pointAt(gameIndex, position, entered)
@@ -663,7 +681,7 @@ Item {
         x: shelf.margin
         // Above the hints also in a low window, and below the focus ring.
         y: shelf.floorY + Math.max(2, Math.min(Math.round(shelf.height * 0.022), hints.y - shelf.floorY - height - 1))
-        width: shelf.rowWidth
+        width: Theme.style.wideTrack ? shelf.width - 2 * shelf.margin : shelf.rowWidth
         height: Math.max(2, Math.round(shelf.unit * 0.003))
         radius: height / 2
         color: Theme.style.scrollTrack
