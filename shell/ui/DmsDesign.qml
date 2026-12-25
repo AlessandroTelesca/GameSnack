@@ -149,7 +149,8 @@ Design {
     pagePadding: 1.15
     rowPadding: 0.75
     rowGap: 0.3
-    rowFocus: paint(md.primary, 0.12)
+    // Faint, or the chips on the row would be lost in it: the ring says it too.
+    rowFocus: paint(md.primary, 0.07)
     rowPlate: paint(md.surface_container_high, 1)
     rowPlateEdge: 0
     rowLit: paint(md.primary, 0.16)
