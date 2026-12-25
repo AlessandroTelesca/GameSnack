@@ -31,9 +31,9 @@ wallpaper shows through. It runs as its own Quickshell process on
   leaves a thin bar to bring it back.
 - **Pictures for games that lack them,** from SteamGridDB, if you add an API key.
   Without a key nothing is sent.
-- **Two designs:** in the colours and shapes of
-  [DankMaterialShell](docs/settings.md#designs), or the classic dark one, which
-  the pictures here show.
+- **Three designs:** in the colours and shapes of
+  [DankMaterialShell](docs/settings.md#designs), a modern one with wide cards,
+  glass and light, or the classic dark one, which the pictures here show.
 - **A settings page** on the desktop, so there is no file you have to edit once
   it is on the right monitor.
 

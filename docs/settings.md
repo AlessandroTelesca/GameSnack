@@ -28,9 +28,20 @@ setting. Escape or B goes back and closes the page. Typing needs a keyboard
 shapes, and from its files its colours, light or dark, corner radius, font, text
 size and see-through panels, followed as they change. Panels are never more
 see-through than their text allows. **Classic** is GameSnack's own, dark look
-with amber, which needs none of this.
+with amber. **Modern** is bolder:
 
-What the DMS design reads:
+- the selected game is a wide card with its large picture and logo, between
+  covers which get smaller away from it, and the row moves on around it;
+- panels and buttons are dark glass, with a blurred piece of the game's picture
+  behind them;
+- the colour of buttons and glow is taken from the picture of the selected game
+  (a pale blue for one without a picture or without colour);
+- a light runs once round a button when you select it, by pointer, keys or
+  controller, and a quicker, brighter one when it does something. A still glow
+  stays for as long as it is selected. With `animations` off there is only the
+  still glow.
+
+Classic and Modern need none of what follows. What the DMS design reads:
 
 | File | What |
 |---|---|
@@ -62,7 +73,7 @@ keys it does not know and leaves the file readable by you alone (0600).
 |---|---|---|
 | `output` | `"DP-2"` | the output to show on (see `niri msg outputs`); while it is not connected, nothing is shown |
 | `autoNavigation` | `true` | navigation mode turns on by itself on the empty desktop |
-| `design` | `"dms"` | how it looks, see [Designs](#designs): `"dms"` or `"classic"` |
+| `design` | `"dms"` | how it looks, see [Designs](#designs): `"dms"`, `"classic"` or `"modern"` |
 | `cardSize` | `1` | size of the covers, from `0.8` to `1.3` |
 | `backdrop` | `0.5` | how much the pictures cover the wallpaper, from `0` (only the wallpaper) over `0.5` (the large picture fades into the wallpaper) to `1` (only the game's picture); the page shows the reverse, the share of wallpaper |
 | `animations` | `true` | `false`: nothing moves or fades |

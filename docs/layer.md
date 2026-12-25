@@ -568,7 +568,7 @@ scrolling and hints follow from the kind.
 ## Designs
 
 `design` of the settings picks how everything looks: `dms` unless it says
-`classic`. It takes effect at once: what is drawn binds to `Theme`, and nothing
+`classic` or `modern`. It takes effect at once: what is drawn binds to `Theme`, and nothing
 is loaded anew. Keys, pointer, pad, input mask and focus are the same in all of
 them.
 
@@ -593,14 +593,19 @@ there), an option in `PaneDisplay.qml`, and the docs and tests.
 |---|---|
 | colours | all are properties; with alpha for what is see-through. `light` says that the ink is dark, which `Logo.qml` and the generated covers follow |
 | shapes | `radius(role, height, textSize)`, `coverRadius`, `chipFill`, `chipInk`, `chipEdge` and the sizes of switch, slider and field |
-| sizes of covers | `coverScale(offset)`, a factor for the cover that many places from the selected one. The row is laid out from it, and takes as many covers as fit, at most `coverPlaces`. The selected one (0) has to be the largest: the focus ring, the room above the row and the size at which art is read follow from it. All covers have the shape `coverAspect` |
+| sizes of covers | `coverScale(offset)`, a factor for the cover that many places from the selected one. The row is laid out from it, and takes as many covers as fit, at most `coverPlaces`. The selected one (0) has to be the largest: the focus ring, the room above the row and the size at which art is read follow from it. Covers have the shape `coverAspect`, widened by `coverStretch(offset)` |
+| the row | `coverGap`, `coverLift` (0 stands on the floor, 1 lifts the small ones to the top of the selected one), `coverFade(offset)`, `coverLead` (covers kept before the selected one while keys or wheel step, -1 for scrolling only as needed), `peekOpacity` and `peekBefore`, `coverTilt`, `moveTime`, `hoverHold` (how far, in card widths, the pointer has to go on from where it selected before it selects again) |
+| more | `wideCard` (the selected card shows `WideCover.qml` and has the decoration too, and the facts are one pane without logo and title), `frost` (panels draw `Frost.qml`), `artBlur` |
 | buttons | `hoverLayer`, `pressLayer`, `focusLayer`, and `decoration` |
 
 `ui/Decor.qml` lies on every chip, the play button, every close button and the
-settings rows, over the fill and under the contents. It draws the state layer,
+settings rows, over the fill and under the contents, in a design with `wideCard`
+also on the selected card, and on the search field. It draws the state layer,
 and makes the `decoration` of the design, if there is one, with a property
 `button`: the Decor, with `radius`, `ink`, `hovered`, `pressed` (by the
-pointer) and `focused`.
+pointer), `focused`, `marked` (the current one of several), `inset` (it is cut at
+its edges) and `quiet` (a cover), and a signal `flashed` for what is done without
+a press: Enter, the pad, a key.
 A decoration may animate, but has to stand still at rest (no frames), and not
 move at all with `Theme.animations` off.
 
@@ -628,6 +633,29 @@ take `popupTransparency`, but no less than their text needs.
 
 Not taken over: the ripple of a press, `buttonColorMode`, the settings for single
 widgets, and the theme by name (the colours are in `dms-colors.json`).
+
+**`modern`** (`ui/ModernDesign.qml`):
+
+- **The row.** The selected card is wide (`ui/WideCover.qml`: the large picture
+  and the logo, else the cover over a blurred copy of itself, else the generated
+  ground with the title), its neighbours get smaller and fainter with distance,
+  and one stays before it while stepping. What is in the input mask is the cards
+  where they end up: it does not move along with what is drawn. A selection by
+  the pointer moves other cards under it, so it must go on by 0.4 of a card
+  before the next one is selected.
+- **Glass.** The wallpaper is on another surface and cannot be blurred, and is
+  not captured. The panels draw a small, blurred copy of the game's picture
+  (`ui/Frost.qml`) under a tint which `Colour.cover` (`ui/Colour.js`) makes as
+  opaque as its text needs over white.
+- **Colour.** A `ColorQuantizer` looks at each picture once, scaled to 64
+  pixels; `Colour.accent` picks a colour of it, with saturation and lightness kept
+  in a range. It changes over 450 ms.
+- **Light** (`ui/Light.qml`, its decoration): a still glow while the button is
+  hovered, focused or marked, and one lap of 0.76 s round its outline when it
+  becomes so (0.9 s on a card), of 0.44 s with a flash when it does something.
+  Only one selection lap runs at a time; a press and what it does make one. The
+  shapes of the running light exist only while it runs, so at rest no frame is
+  drawn, and with `Theme.animations` off there is none.
 
 ## The library: scanning and launching
 
@@ -904,8 +932,8 @@ To edit the file by hand, stop GameSnack or save it in one step.
 
 The debug interface (`GAMESNACK_DEBUG=1`, target `gamesnack-debug`) has
 `setCategory`, `nextCategory`, `setSearch`, `toggleFavorite`, `setHidden`,
-`move`, `view`, `ui`, `game` and `report` (where everything is) for tests and
-scripts. It exists only while the output does; `page` there is what is where on
+`move`, `view`, `ui`, `game`, `looks`, `lights` and `report` (where everything
+is) for tests and scripts. It exists only while the output does; `page` there is what is where on
 the settings page. `gamesnack status` includes `hidden`, `category`, `search` and
 `settings` (the page is open); `games` there counts the games shown.
 
@@ -1144,7 +1172,12 @@ colours and the contrast of the design `dms` from screenshots. Tests run with th
 design they find by default, `dms`; those which check what the classic one looks
 like (`ground`, `logo` and `settings` of `tests/ui/`) say `classic` with
 `set_design` of `lib.sh`, and `alone-classic.test.sh` is `alone.test.sh` with
-it. The settings page is covered
+it. `tests/ui/modern.test.sh` has the design `modern`: the shapes of its row,
+the mask while it moves, the colour of the art, when a light runs (the debug
+target has `lights`), rest, and the contrast on screenshots;
+`pointer-modern.test.sh` and `alone-modern.test.sh` are `pointer.test.sh` and
+`alone.test.sh` with it. `GAMESNACK_LIGHT_SLOW` stretches the laps, for
+pictures. The settings page is covered
 by `tests/shell/page.test.sh` (keys, pointer, pad, the monitor on trial, the
 key), `games.test.sh` (own games and pictures, with the real `manual.sh` and
 scan; `GAMESNACK_MANUAL_SCRIPT` and `GAMESNACK_MANUAL_LIMIT_MS` stand a slow or
