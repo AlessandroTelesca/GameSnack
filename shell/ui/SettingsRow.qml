@@ -89,6 +89,8 @@ Rectangle {
         ink: Theme.text
         hovered: pointer.containsMouse
         pressed: pointer.pressed
+        focused: row.focused
+        ownFocus: true
     }
 
     Press {

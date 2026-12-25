@@ -593,7 +593,8 @@ there), an option in `PaneDisplay.qml`, and the docs and tests.
 `ui/Decor.qml` lies on every chip, the play button, every close button and the
 settings rows, over the fill and under the contents. It draws the state layer,
 and makes the `decoration` of the design, if there is one, with a property
-`button`: the Decor, with `radius`, `ink`, `hovered`, `pressed` and `focused`.
+`button`: the Decor, with `radius`, `ink`, `hovered`, `pressed` (by the
+pointer) and `focused`.
 A decoration may animate, but has to stand still at rest (no frames), and not
 move at all with `Theme.animations` off.
 
