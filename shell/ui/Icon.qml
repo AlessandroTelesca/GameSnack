@@ -6,7 +6,7 @@ Item {
     id: icon
 
     // "star", "star-outline", "search", "close", "gear", "chevron" (down),
-    // "right" or "warning".
+    // "right", "check" or "warning".
     property string name
     readonly property bool outlined: name === "star-outline"
     property color color: Theme.text
@@ -145,6 +145,24 @@ Item {
             startY: icon.size * 0.12
             PathLine { x: icon.size * 0.68; y: icon.size * 0.5 }
             PathLine { x: icon.size * 0.32; y: icon.size * 0.88 }
+        }
+    }
+
+    Shape {
+        anchors.fill: parent
+        visible: icon.name === "check"
+        preferredRendererType: Shape.CurveRenderer
+
+        ShapePath {
+            strokeColor: icon.color
+            strokeWidth: Math.max(1.5, icon.size * 0.13)
+            fillColor: "transparent"
+            capStyle: ShapePath.RoundCap
+            joinStyle: ShapePath.RoundJoin
+            startX: icon.size * 0.16
+            startY: icon.size * 0.52
+            PathLine { x: icon.size * 0.4; y: icon.size * 0.76 }
+            PathLine { x: icon.size * 0.86; y: icon.size * 0.28 }
         }
     }
 

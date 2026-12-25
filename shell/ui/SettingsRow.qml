@@ -27,7 +27,7 @@ Rectangle {
     readonly property int smallSize: page.smallSize
     // A field has its box to set it apart. With less around it the form for a
     // new game is there down to Save at 1920x1080 and 2560x1440.
-    readonly property int padding: Math.round(textSize * (kind === "field" ? 0.4 : 0.55))
+    readonly property int padding: Math.round(textSize * (kind === "field" ? 0.4 : Theme.style.rowPadding))
     // Of the line with the label; it does not change with the focus.
     readonly property int lineHeight: Math.round(smallSize * 2.05)
 
@@ -35,9 +35,9 @@ Rectangle {
     readonly property bool plate: kind === "button" && (spec.action ?? "") === ""
 
     height: column.height + 2 * (note ? Math.round(padding * 0.6) : padding)
-    radius: Math.round(textSize * 0.6)
-    color: lit ? "#40f2b25c" : focused ? "#24ffffff" : plate ? "#14ffffff" : "transparent"
-    border.width: focused ? Math.max(2, Math.round(textSize * 0.13)) : plate ? 1 : 0
+    radius: Theme.style.radius("row", height, textSize)
+    color: lit ? Theme.style.rowLit : focused ? Theme.style.rowFocus : plate ? Theme.style.rowPlate : "transparent"
+    border.width: focused ? Math.max(2, Math.round(textSize * 0.13)) : plate ? Theme.style.rowPlateEdge : 0
     border.color: focused ? Theme.accent : Theme.edge
 
     // What is where, for the tests. Never what a field holds.
@@ -52,7 +52,7 @@ Rectangle {
             labelCut: label.visible && label.truncated,
             // Only a text that is meant to be on one line may be cut.
             detailCut: (detail.visible && detail.truncated) && !(spec.elide ?? false),
-            value: kind === "slider" ? spec.text : "", mark: spec.mark ?? "", on: spec.on ?? null,
+            value: kind === "slider" ? spec.text : kind === "choice" ? spec.value : "", mark: spec.mark ?? "", on: spec.on ?? null,
             markCut: mark.visible && mark.truncated, lit: lit, fill: String(row.color),
             sign: noteSign.visible ? rect(noteSign) : detailSign.visible ? rect(detailSign) : null,
             reset: reset.visible ? rect(reset) : null,
@@ -60,6 +60,13 @@ Rectangle {
             action: action.visible ? action.text : "",
             track: slider.visible ? rect(slider) : null
         };
+        if (kind === "choice") {
+            found.choices = [];
+            for (let i = 0; i < options.count; i++) {
+                const chip = options.itemAt(i);
+                found.choices.push({ label: chip.text, marked: chip.marked, rect: rect(chip) });
+            }
+        }
         if (kind === "field" && spec.masked) {
             const entry = page.session.entry;
             found.field = { length: entry.text.length, revealed: page.revealed, caret: caret.visible,
@@ -75,7 +82,17 @@ Rectangle {
         return found;
     }
 
+    // The focus has a fill of its own already.
+    Decor {
+        visible: !row.note && row.usable
+        radius: row.radius
+        ink: Theme.text
+        hovered: pointer.containsMouse
+        pressed: pointer.pressed
+    }
+
     Press {
+        id: pointer
         anchors.fill: parent
         visible: !row.note
         activateOnPress: true
@@ -101,11 +118,11 @@ Rectangle {
             leftPadding: row.warning ? row.signRoom : 0
             text: row.spec.text ?? ""
             textFormat: Text.PlainText
-            color: row.warning ? Theme.accentBright : row.spec.strong ? Theme.text : Theme.textDim
-            opacity: row.warning || row.spec.strong ? 1 : 0.8
+            color: row.warning ? Theme.style.warning : row.spec.strong ? Theme.text : Theme.textDim
+            opacity: row.warning || row.spec.strong ? 1 : Theme.style.soften(0.8)
             font.family: Theme.font
             font.pixelSize: row.spec.strong ? row.textSize : row.smallSize
-            font.weight: row.warning ? Font.DemiBold : Font.Normal
+            font.weight: row.warning ? Theme.strong : Theme.regular
             wrapMode: Text.Wrap
 
             // Beside the first line, so that colour is not all that tells a
@@ -114,7 +131,7 @@ Rectangle {
                 id: noteSign
                 visible: row.note && row.warning
                 name: "warning"
-                color: Theme.accentBright
+                color: Theme.style.warning
                 size: row.smallSize
                 y: Math.round((noteText.contentHeight / Math.max(1, noteText.lineCount) - size) / 2)
             }
@@ -140,7 +157,7 @@ Rectangle {
                 opacity: row.usable ? 1 : 0.65
                 font.family: Theme.font
                 font.pixelSize: row.textSize
-                font.weight: Font.DemiBold
+                font.weight: Theme.strong
                 elide: Text.ElideRight
             }
 
@@ -168,11 +185,11 @@ Rectangle {
                     width: Math.min(implicitWidth, Math.round(column.width * (row.lit ? 0.6 : 0.4)))
                     text: row.kind === "slider" ? row.spec.text : row.spec.mark ?? ""
                     textFormat: Text.PlainText
-                    color: row.lit ? Theme.accentBright : row.spec.mark === "Current" ? Theme.accent : Theme.textDim
+                    color: row.lit ? Theme.style.accentBright : row.spec.mark === "Current" ? Theme.accent : Theme.textDim
                     opacity: row.usable ? 1 : 0.65
                     font.family: Theme.font
                     font.pixelSize: row.lit ? row.textSize : row.smallSize
-                    font.weight: row.lit ? Font.DemiBold : Font.Medium
+                    font.weight: row.lit ? Theme.strong : Theme.medium
                     elide: Text.ElideRight
                 }
 
@@ -192,25 +209,65 @@ Rectangle {
                     }
                 }
 
+                // One of a few: side by side, the current one marked.
+                Row {
+                    id: choice
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: row.kind === "choice"
+                    opacity: row.usable ? 1 : 0.6
+                    spacing: Math.round(row.textSize * 0.3)
+
+                    Repeater {
+                        id: options
+                        model: row.kind === "choice" ? row.spec.options.length : 0
+
+                        Chip {
+                            required property int index
+                            readonly property var option: row.spec.options?.[index] ?? null
+                            role: "segment"
+                            textSize: row.smallSize
+                            text: option?.label ?? ""
+                            marked: option !== null && option.value === row.spec.value
+                            activateOnPress: true
+                            onTouched: row.page.session.keysTaken()
+                            onActivated: {
+                                row.page.select(row.modelData, false);
+                                if (row.usable) row.spec.set(option.value);
+                            }
+                        }
+                    }
+                }
+
                 // A switch: a knob which is at the right and lit when on.
                 Rectangle {
+                    id: toggle
+                    readonly property bool on: row.spec.on ?? false
                     anchors.verticalCenter: parent.verticalCenter
                     visible: row.kind === "switch"
                     opacity: row.usable ? 1 : 0.6
-                    width: Math.round(row.textSize * 2.6)
-                    height: Math.round(row.textSize * 1.4)
-                    radius: height / 2
-                    color: row.spec.on ? Theme.accent : "#40ffffff"
+                    width: Theme.style.switchWidth(row.textSize)
+                    height: Theme.style.switchHeight(row.textSize)
+                    radius: Theme.style.radius("switch", height, row.textSize)
+                    color: on ? Theme.style.switchOn : Theme.style.switchOff
                     border.width: 1
-                    border.color: row.spec.on ? Theme.accent : "#70ffffff"
+                    border.color: on ? Theme.style.switchOnEdge : Theme.style.switchOffEdge
 
                     Rectangle {
-                        width: parent.height - 6
+                        width: parent.height - 2 * Theme.style.switchInset(row.textSize)
+                            - (toggle.on ? 0 : Theme.style.thumbShrink(row.textSize))
                         height: width
-                        radius: width / 2
-                        y: 3
-                        x: row.spec.on ? parent.width - width - 3 : 3
-                        color: row.spec.on ? Theme.accentText : Theme.text
+                        radius: Theme.style.radius("thumb", height, row.textSize)
+                        y: Math.round((parent.height - height) / 2)
+                        x: toggle.on ? parent.width - width - y : y
+                        color: toggle.on ? Theme.style.thumbOn : Theme.style.thumbOff
+
+                        Icon {
+                            anchors.centerIn: parent
+                            visible: Theme.style.switchCheck && toggle.on
+                            name: "check"
+                            color: Theme.text
+                            size: Math.round(parent.width * 0.7)
+                        }
                     }
                 }
             }
@@ -220,11 +277,11 @@ Rectangle {
             id: slider
             visible: row.kind === "slider"
             width: parent.width
-            height: Math.round(row.textSize * 1.5)
+            height: Theme.style.sliderHeight(row.textSize)
 
             readonly property real ratio: row.kind === "slider"
                 ? Math.max(0, Math.min(1, (row.spec.value - row.spec.from) / (row.spec.to - row.spec.from))) : 0
-            readonly property int knob: Math.round(row.textSize * 1.15)
+            readonly property int knob: Theme.style.knobWidth(row.textSize)
 
             function setAt(x: real): void {
                 const spec = row.spec;
@@ -239,15 +296,15 @@ Rectangle {
                 x: slider.knob / 2
                 anchors.verticalCenter: parent.verticalCenter
                 width: parent.width - slider.knob
-                height: Math.max(4, Math.round(row.textSize * 0.3))
-                radius: height / 2
-                color: "#60ffffff"
+                height: Theme.style.trackHeight(row.textSize)
+                radius: Theme.style.radius("track", height, row.textSize)
+                color: Theme.style.track
 
                 Rectangle {
                     width: parent.width * slider.ratio
                     height: parent.height
-                    radius: height / 2
-                    color: row.usable ? Theme.accent : "#80ffffff"
+                    radius: parent.radius
+                    color: row.usable ? Theme.accent : Theme.style.trackOff
                 }
             }
 
@@ -255,9 +312,11 @@ Rectangle {
                 x: (parent.width - width) * slider.ratio
                 anchors.verticalCenter: parent.verticalCenter
                 width: slider.knob
-                height: width
-                radius: width / 2
-                color: row.usable ? Theme.text : "#909090"
+                height: Theme.style.knobHeight(row.textSize)
+                radius: Math.min(width, Theme.style.radius("thumb", height, row.textSize)) / (height > width ? 2 : 1)
+                color: row.usable ? Theme.style.knob : Theme.style.knobOff
+                border.width: Theme.style.knobEdgeWidth(row.textSize)
+                border.color: Theme.style.knobEdge
             }
 
             MouseArea {
@@ -283,11 +342,11 @@ Rectangle {
             id: field
             visible: row.kind === "field"
             width: parent.width
-            height: Math.round(row.textSize * 2.15)
-            radius: Math.round(row.textSize * 0.5)
-            color: "#60000000"
-            border.width: row.warning ? 2 : 1
-            border.color: row.warning ? Theme.accentBright : row.focused ? Theme.accent : "#60ffffff"
+            height: Theme.style.fieldHeight(row.textSize)
+            radius: Theme.style.radius("field", height, row.textSize)
+            color: Theme.style.field
+            border.width: row.warning ? 2 : row.focused ? Theme.style.fieldFocusWidth : 1
+            border.color: row.warning ? Theme.style.warning : row.focused ? Theme.accent : Theme.style.fieldEdge
 
             readonly property var entry: row.page.session.entry
             readonly property string value: row.kind !== "field" ? ""
@@ -353,7 +412,7 @@ Rectangle {
                         anchors.verticalCenter: parent.verticalCenter
                         width: field.widthTo(field.entry.selectionEnd) - x
                         height: Math.round(row.textSize * 1.35)
-                        color: "#60f2b25c"
+                        color: Theme.style.selection
                     }
 
                     Text {
@@ -367,6 +426,7 @@ Rectangle {
                         color: Theme.text
                         font.family: Theme.font
                         font.pixelSize: row.textSize
+                        font.weight: Theme.regular
                     }
 
                     // Does not blink: that would draw for as long as it is there.
@@ -391,7 +451,7 @@ Rectangle {
                     text: row.spec.placeholder ?? ""
                     textFormat: Text.PlainText
                     color: Theme.textDim
-                    opacity: 0.65
+                    opacity: Theme.style.soften(0.65)
                     font: letters.font
                     elide: Text.ElideRight
                 }
@@ -405,12 +465,12 @@ Rectangle {
             leftPadding: row.warning ? row.signRoom : 0
             text: row.spec.detail ?? ""
             textFormat: Text.PlainText
-            color: row.warning ? Theme.accentBright : Theme.textDim
+            color: row.warning ? Theme.style.warning : Theme.textDim
             // Never brighter than the label above it.
-            opacity: row.warning ? 1 : row.usable ? 0.75 : 0.62
+            opacity: row.warning ? 1 : row.usable ? Theme.style.soften(0.75) : 0.62
             font.family: Theme.font
             font.pixelSize: row.smallSize
-            font.weight: row.warning ? Font.DemiBold : Font.Normal
+            font.weight: row.warning ? Theme.strong : Theme.regular
             wrapMode: (row.spec.elide ?? false) ? Text.NoWrap : Text.Wrap
             elide: (row.spec.elide ?? false) ? Text.ElideRight : Text.ElideNone
 
@@ -418,7 +478,7 @@ Rectangle {
                 id: detailSign
                 visible: detail.visible && row.warning
                 name: "warning"
-                color: Theme.accentBright
+                color: Theme.style.warning
                 size: row.smallSize
                 y: Math.round((detail.contentHeight / Math.max(1, detail.lineCount) - size) / 2)
             }

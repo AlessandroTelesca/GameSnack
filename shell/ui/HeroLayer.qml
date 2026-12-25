@@ -51,8 +51,8 @@ Item {
                     opacity: root.kind === "gradient" ? 0.45 : 0
                     gradient: Gradient {
                         orientation: Gradient.Horizontal
-                        GradientStop { position: 0.2; color: Qt.hsla(root.hue, 0.45, 0.2, 1) }
-                        GradientStop { position: 1; color: Qt.hsla((root.hue + 0.12) % 1, 0.5, 0.38, 1) }
+                        GradientStop { position: 0.2; color: Theme.style.tone(root.hue, 0.45, 0.2) }
+                        GradientStop { position: 1; color: Theme.style.tone((root.hue + 0.12) % 1, 0.5, 0.38) }
                     }
                 }
 

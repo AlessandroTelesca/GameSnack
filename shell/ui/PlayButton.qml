@@ -19,7 +19,7 @@ Item {
     signal touched
 
     implicitWidth: Math.round(textSize * 0.7) + row.spacing + Math.ceil(play.advanceWidth) + textSize * 2.8
-    implicitHeight: Math.round(textSize * 2.7)
+    implicitHeight: Theme.style.playHeight(textSize)
 
     TextMetrics {
         id: play
@@ -32,14 +32,21 @@ Item {
         radius: face.radius
         blur: button.textSize
         offset.y: button.textSize * 0.25
-        color: "#80000000"
+        color: Theme.style.buttonShadow
     }
 
     Rectangle {
         id: face
         anchors.fill: parent
-        radius: height / 2
-        color: pointer.containsMouse ? Theme.accentBright : Theme.accent
+        radius: Theme.style.radius("button", height, button.textSize)
+        color: pointer.containsMouse ? Theme.style.playHover : Theme.accent
+
+        Decor {
+            radius: face.radius
+            ink: Theme.accentText
+            hovered: pointer.containsMouse
+            pressed: pointer.pressed
+        }
 
         Row {
             id: row
@@ -71,7 +78,7 @@ Item {
                 color: Theme.accentText
                 font.family: Theme.font
                 font.pixelSize: button.textSize
-                font.weight: Font.DemiBold
+                font.weight: Theme.strong
             }
         }
     }

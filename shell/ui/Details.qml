@@ -49,7 +49,7 @@ Rectangle {
     // the height.
     implicitHeight: whole.height + facts.height + lift + favorite.height
         + 2 * apart + 2 * padding
-    radius: Math.round(textSize * 0.9)
+    radius: Theme.style.radius("panel", height, textSize)
     color: Theme.panel
     border.width: 1
     border.color: Theme.edge
@@ -77,7 +77,7 @@ Rectangle {
             color: Theme.text
             font.family: Theme.font
             font.pixelSize: Math.round(panel.textSize * 1.35)
-            font.weight: Font.Bold
+            font.weight: Theme.bold
             wrapMode: Text.Wrap
             maximumLineCount: panel.tight ? 1 : 2
             elide: Text.ElideRight
@@ -102,9 +102,10 @@ Rectangle {
                         text: entry.modelData[0]
                         textFormat: Text.PlainText
                         color: Theme.textDim
-                        opacity: 0.65
+                        opacity: Theme.style.soften(0.65)
                         font.family: Theme.font
                         font.pixelSize: panel.textSize
+                        font.weight: Theme.regular
                         elide: Text.ElideRight
                     }
 
@@ -115,7 +116,7 @@ Rectangle {
                         color: Theme.text
                         font.family: Theme.font
                         font.pixelSize: panel.textSize
-                        font.weight: Font.Medium
+                        font.weight: Theme.medium
                         elide: Text.ElideRight
                     }
                 }
@@ -131,7 +132,7 @@ Rectangle {
                 id: favorite
                 textSize: panel.textSize
                 icon: panel.game?.favorite ? "star" : "star-outline"
-                iconColor: panel.game?.favorite ? Theme.accent : Theme.textDim
+                iconColor: marked ? labelColor : Theme.textDim
                 text: panel.game?.favorite ? "Unfavorite" : "Favorite"
                 marked: panel.game?.favorite ?? false
                 activateOnPress: panel.activateOnPress

@@ -29,26 +29,33 @@ Item {
     // Of the covers: at size 1, and as set. Larger ones only as far as the facts
     // keep their room above the row, which in a low window is not much.
     readonly property int plainCardWidth: Math.round(Math.min(Math.max(width * 0.105, unit * 0.15), height * 0.20))
-    readonly property int detailsText: Math.max(12, Math.round(unit * 0.0165))
+    readonly property int detailsText: Theme.style.type(Math.max(12, Math.round(unit * 0.0165)), 14, unit)
     readonly property int largestCardWidth: Math.floor(
-        (floorY - plainShelfSpace - 16 * detailsText - Math.round(margin * 0.3)) / (1.5 * 1.22))
+        (floorY - plainShelfSpace - 16 * detailsText - Math.round(margin * 0.3))
+        / (Theme.style.coverAspect * Theme.style.coverScale(0)))
     readonly property int cardWidth: Theme.cardSize <= 1
         ? Math.round(plainCardWidth * Theme.cardSize)
         : Math.max(plainCardWidth, Math.min(Math.round(plainCardWidth * Theme.cardSize), largestCardWidth))
-    readonly property int cardHeight: Math.round(cardWidth * 1.5)
-    readonly property int grownWidth: Math.round(cardWidth * 1.22)
-    readonly property int grownHeight: Math.round(cardHeight * 1.22)
-    readonly property int gap: Math.max(2, Math.round(cardWidth * 0.11))
-    // How many covers the row holds: five, or fewer in a narrow window.
-    readonly property int places: Math.max(1, Math.min(5,
-        Math.floor((width - 2 * margin - (grownWidth - cardWidth) + gap) / Math.max(1, cardWidth + gap))))
-    readonly property int rowWidth: places * cardWidth + (grownWidth - cardWidth) + (places - 1) * gap
+    // The plain size; what each has in its place is the design's (coverScale).
+    readonly property int cardHeight: Math.round(cardWidth * Theme.style.coverAspect)
+    readonly property int grownWidth: coverWidth(0)
+    readonly property int grownHeight: coverHeight(0)
+    readonly property int gap: Math.max(2, Math.round(cardWidth * Theme.style.coverGap))
+    // How many covers the row holds: as many as the design allows, or fewer in
+    // a narrow window.
+    readonly property int places: {
+        let most = Theme.style.coverPlaces;
+        while (most > 1 && widthOfRow(most) > width - 2 * margin) most--;
+        return most;
+    }
+    readonly property int rowWidth: widthOfRow(places)
     readonly property int rowTop: floorY - grownHeight
-    readonly property int barText: Math.max(12, Math.round(unit * 0.0172))
+    readonly property int barText: Theme.style.type(Math.max(12, Math.round(unit * 0.0172)), 14, unit)
+    readonly property int barHeight: Theme.style.chipHeight(barText)
     // Kept free above the row for the categories, with room around them also in
     // a low window. A tall window has its room from its height.
     readonly property int plainShelfSpace: Math.max(Math.round(unit * 0.085), Math.round(height * 0.065),
-        Math.round(barText * 2.05) + 2 * Math.max(6, Math.round(unit * 0.02)))
+        barHeight + 2 * Math.max(6, Math.round(unit * 0.02)))
     // The focus ring grows with the covers, and reaches up into that room.
     readonly property int shelfSpace: plainShelfSpace
         + 2 * Math.max(0, ringReach(cardWidth) - ringReach(plainCardWidth))
@@ -148,9 +155,38 @@ Item {
         return found;
     }
 
-    // How far the focus ring of a card of this width reaches, see Card.
+    // How far the focus ring reaches with covers of this plain size, see Card.
     function ringReach(cardWidth: int): int {
-        return 2 * Math.max(2, Math.round(Math.round(cardWidth * 1.22) * 0.022));
+        return 2 * Math.max(2, Math.round(Math.round(cardWidth * Theme.style.coverScale(0)) * Theme.style.ringRatio));
+    }
+
+    // Of the cover "offset" places from the selected one.
+    function coverWidth(offset: int): int {
+        return Math.round(cardWidth * Theme.style.coverScale(offset));
+    }
+
+    function coverHeight(offset: int): int {
+        return Math.round(cardHeight * Theme.style.coverScale(offset));
+    }
+
+    // Of a row of this many covers, wherever in it the selection is.
+    function widthOfRow(count: int): int {
+        let most = 0;
+        for (let selected = 0; selected < count; selected++) {
+            let sum = (count - 1) * gap;
+            for (let i = 0; i < count; i++) sum += coverWidth(i - selected);
+            most = Math.max(most, sum);
+        }
+        return most;
+    }
+
+    // Where a cover starts, from the left end of the row: "column" is its place
+    // in the row, -1 before it, and "offset" its place from the selected one.
+    function coverLeft(column: int, offset: int): int {
+        let x = 0;
+        for (let i = 0; i < column; i++) x += coverWidth(i - column + offset) + gap;
+        for (let i = column; i < 0; i++) x -= coverWidth(i - column + offset) + gap;
+        return x;
     }
 
     function clamp(value: int, low: int, high: int): int {
@@ -351,11 +387,12 @@ Item {
 
     Shade {
         visible: shelf.count > 0 || shelf.empty
-        plainWidth: shelf.height > shelf.width ? shelf.width : Math.round(shelf.width * 0.62)
+        plainWidth: shelf.height > shelf.width ? shelf.width : Math.round(shelf.width * Theme.style.shadeSpan)
         mostWidth: shelf.width
         height: shelf.height
-        solidFrom: play.y - shelf.unit * 0.18
-        textRight: info.x + info.width
+        solidFrom: play.y - shelf.unit * Theme.style.shadeRise
+        // One which holds behind the text does so as far as there is text.
+        textRight: Theme.style.shadeHold > 0 ? info.x + info.drawnWidth + shelf.margin : info.x + info.width
     }
 
     InfoPanel {
@@ -370,7 +407,7 @@ Item {
         logoWidth: Math.round(Math.min(width, shelf.unit * 0.48))
         logoHeight: Math.round(shelf.height * 0.19)
         titleSize: Math.max(12, Math.round(shelf.unit * 0.058))
-        factSize: Math.max(13, Math.round(shelf.unit * 0.02))
+        factSize: Theme.style.type(Math.max(13, Math.round(shelf.unit * 0.02)), 16, shelf.unit)
     }
 
     Text {
@@ -383,11 +420,11 @@ Item {
         textFormat: Text.PlainText
         color: Theme.text
         font.family: Theme.font
-        font.pixelSize: Math.max(13, Math.round(shelf.unit * 0.028))
-        font.weight: Font.Medium
+        font.pixelSize: Theme.style.type(Math.max(13, Math.round(shelf.unit * 0.028)), 20, shelf.unit)
+        font.weight: Theme.medium
         elide: Text.ElideRight
         style: Text.Raised
-        styleColor: "#c0000000"
+        styleColor: Theme.style.emptyHalo
     }
 
     PlayButton {
@@ -397,7 +434,7 @@ Item {
         y: shelf.rowTop - shelf.shelfSpace - height
         width: Math.round(implicitWidth)
         height: implicitHeight
-        textSize: Math.max(14, Math.round(shelf.unit * 0.021))
+        textSize: Theme.style.type(Math.max(14, Math.round(shelf.unit * 0.021)), 16, shelf.unit)
         busy: shelf.session.launchingId !== "" && shelf.session.launchingId === shelf.session.selectedId
         activateOnPress: shelf.session.navActive
         onActivated: shelf.activate(shelf.session.selected)
@@ -407,6 +444,7 @@ Item {
     // Opens the panel with the facts.
     Chip {
         id: more
+        role: "icon"
         visible: play.visible
         x: play.x + play.width + Math.round(play.textSize * 0.6)
         y: play.y
@@ -456,6 +494,7 @@ Item {
     // there without them as well: an empty library may need a setting.
     Chip {
         id: gear
+        role: "icon"
         visible: shelf.session.library.ready
         x: stow.x - bar.gap - width
         y: bar.middle - Math.round(height / 2)
@@ -472,6 +511,7 @@ Item {
     // Puts GameSnack away to the right. Outermost in that row.
     Chip {
         id: stow
+        role: "icon"
         visible: gear.visible
         x: shelf.width - shelf.margin - width
         y: gear.y
@@ -490,7 +530,7 @@ Item {
         id: outline
         width: shelf.grownWidth
         height: shelf.grownHeight
-        radius: Math.round(width * 0.065)
+        radius: Theme.style.coverRadius(width, shelf.unit)
         visible: false
         layer.enabled: true
         layer.smooth: true
@@ -532,10 +572,11 @@ Item {
             grown: Qt.size(shelf.grownWidth, shelf.grownHeight)
             mask: outline
 
-            width: selected ? shelf.grownWidth : shelf.cardWidth
-            height: selected ? shelf.grownHeight : shelf.cardHeight
-            x: shelf.margin + column * (shelf.cardWidth + shelf.gap)
-               + (gameIndex > selectedIndex ? shelf.grownWidth - shelf.cardWidth : 0)
+            readonly property int offset: gameIndex - selectedIndex
+
+            width: shelf.coverWidth(offset)
+            height: shelf.coverHeight(offset)
+            x: shelf.margin + shelf.coverLeft(column, offset)
             y: shelf.floorY - height
 
             onPointed: (position, entered) => shelf.pointAt(gameIndex, position, entered)
@@ -555,14 +596,14 @@ Item {
         width: shelf.rowWidth
         height: Math.max(2, Math.round(shelf.unit * 0.003))
         radius: height / 2
-        color: "#80909090"
+        color: Theme.style.scrollTrack
 
         Rectangle {
             height: parent.height
             radius: height / 2
             width: Math.max(height * 4, parent.width * shelf.places / Math.max(1, shelf.count))
             x: (parent.width - width) * shelf.first / Math.max(1, shelf.count - shelf.places)
-            color: Theme.text
+            color: Theme.style.scrollThumb
             Behavior on x { NumberAnimation { duration: Theme.move; easing.type: Easing.OutCubic } }
 
             // Keeps it apart from a bright wallpaper.
@@ -572,7 +613,7 @@ Item {
                 radius: height / 2
                 color: "transparent"
                 border.width: 1
-                border.color: "#60000000"
+                border.color: Theme.style.scrollRim
             }
         }
     }
@@ -635,7 +676,7 @@ Item {
         // The settings page shows its own.
         visible: shelf.session.navActive && !shelf.session.settingsOpen
         keys: shelf.keyHints
-        textSize: Math.max(11, Math.round(shelf.unit * 0.0142))
+        textSize: Theme.style.type(Math.max(11, Math.round(shelf.unit * 0.0142)), 12, shelf.unit)
         room: shelf.width - 2 * shelf.margin
         x: shelf.margin
         y: Math.min(shelf.height - implicitHeight - 1,

@@ -26,14 +26,14 @@ Item {
     readonly property int unit: Math.min(width, height)
     readonly property bool upright: height > width
     // Not smaller than on the panel with the facts.
-    readonly property int smallSize: Math.max(12, Math.round(unit * 0.0165))
-    readonly property int textSize: Math.max(13, Math.round(unit * 0.018))
+    readonly property int smallSize: Theme.style.type(Math.max(12, Math.round(unit * 0.0165)), 12, unit)
+    readonly property int textSize: Theme.style.type(Math.max(13, Math.round(unit * 0.018)), 14, unit)
     readonly property int margin: Math.max(8, Math.round(unit * 0.03))
-    readonly property int padding: Math.round(textSize * 0.9)
+    readonly property int padding: Math.round(textSize * Theme.style.pagePadding)
     // From the edge of a row to what is in it, and so the left edge of the title,
     // the tabs and the banner as well.
     readonly property int inset: Math.round(textSize * 0.55) + Math.round(textSize * 0.15)
-    readonly property color paper: "#121216"
+    readonly property color paper: Theme.style.paper
 
     // The sections, in the order of the tabs. A new one is a Pane here.
     readonly property var sections: [display, behaviour, launchers, games, hidden, artwork, pad]
@@ -70,7 +70,7 @@ Item {
         output: "Monitor", autoNavigation: "Controls work on an empty desktop",
         onlineArtwork: "Download missing pictures", steamGridDbKey: "API key", cardSize: "Cover size",
         backdrop: "Wallpaper through the pictures", animations: "Animations",
-        sources: "Launchers", buttons: "Controller"
+        sources: "Launchers", buttons: "Controller", design: "Design"
     })
     readonly property string banner: {
         if (prefs.fileError !== "")
@@ -88,11 +88,12 @@ Item {
         const found = [];
         const spec = focusId === "@tabs" ? null : pane.row(focusId);
         const usable = spec !== null && (spec.enabled ?? true);
-        const verb = spec === null ? "" : spec.kind === "switch" ? "Toggle" : spec.kind === "field"
+        const verb = spec === null ? "" : spec.kind === "switch" ? "Toggle" : spec.kind === "choice" ? "Next"
+            : spec.kind === "field"
             ? spec.verb ?? "Save" : spec.kind === "button" ? (spec.action || "Choose") : "";
         // A switch says it all with "Toggle".
         const onTabs = focusId === "@tabs";
-        const changes = onTabs || (usable && spec.kind === "slider");
+        const changes = onTabs || (usable && (spec.kind === "slider" || spec.kind === "choice"));
         const leave = tabbed ? "Close" : trial.active ? "Go back" : "Back";
         const resets = usable && spec.reset !== undefined;
         // Every button of a pad is taken as the answer then.
@@ -308,6 +309,7 @@ Item {
         const spec = pane.row(focusId);
         if (spec === null || !(spec.enabled ?? true)) return;
         if (spec.kind === "switch") spec.set(!spec.on);
+        else if (spec.kind === "choice") spec.set(spec.options[(chosen(spec) + 1) % spec.options.length].value);
         else if (spec.activate !== undefined) spec.activate();
     }
 
@@ -323,7 +325,15 @@ Item {
         } else if (spec.kind === "slider") {
             const value = Math.max(spec.from, Math.min(spec.to, Math.round((spec.value + step * spec.step) * 100) / 100));
             if (value !== spec.value) spec.set(value);
+        } else if (spec.kind === "choice") {
+            const at = Math.max(0, Math.min(spec.options.length - 1, chosen(spec) + step));
+            if (spec.options[at].value !== spec.value) spec.set(spec.options[at].value);
         }
+    }
+
+    // Which option of a row of kind "choice" is the current one.
+    function chosen(spec: var): int {
+        return spec.options.findIndex(option => option.value === spec.value);
     }
 
     function reset(): void {
@@ -536,7 +546,7 @@ Item {
             : sheet.height - 2 * sheet.margin
         x: sheet.upright ? sheet.margin : sheet.width - width - sheet.margin
         y: sheet.upright ? Math.max(sheet.margin, Math.round(sheet.rowTop) - sheet.margin - height) : sheet.margin
-        radius: Math.round(sheet.textSize * 0.9)
+        radius: Theme.style.radius("panel", height, sheet.textSize)
         // Nearly opaque: covers showing through a panel this large distract.
         color: sheet.paper
         border.width: 1
@@ -559,6 +569,7 @@ Item {
             Chip {
                 id: back
                 visible: sheet.sub !== null && !sheet.trial.active
+                role: "button"
                 x: sheet.inset
                 anchors.verticalCenter: parent.verticalCenter
                 textSize: sheet.smallSize
@@ -578,7 +589,7 @@ Item {
                 color: Theme.text
                 font.family: Theme.font
                 font.pixelSize: Math.round(sheet.textSize * 1.4)
-                font.weight: Font.Bold
+                font.weight: Theme.bold
                 elide: Text.ElideRight
             }
 
@@ -603,10 +614,18 @@ Item {
             y: header.y + header.height + Math.round(sheet.textSize * 0.4)
             width: header.width
             height: visible ? flow.height + 2 * edge : 0
-            radius: Math.round(sheet.textSize * 0.9)
+            radius: Theme.style.radius("tabs", height, sheet.textSize)
             // With the focus the current tab is filled; a ring here would be a
             // second one around it.
-            color: sheet.focusId === "@tabs" ? "#24ffffff" : "transparent"
+            color: sheet.focusId === "@tabs" ? Theme.style.tabsFocus : "transparent"
+
+            Rectangle {
+                visible: Theme.style.tabLine
+                anchors.bottom: parent.bottom
+                width: parent.width
+                height: 1
+                color: Theme.edge
+            }
 
             Flow {
                 id: flow
@@ -621,6 +640,7 @@ Item {
 
                     Chip {
                         required property int index
+                        role: "tab"
                         textSize: sheet.smallSize
                         text: sheet.sections[index].title
                         note: sheet.sections[index].note
@@ -647,9 +667,10 @@ Item {
             width: box.width - x - sheet.padding
             text: sheet.banner
             textFormat: Text.PlainText
-            color: Theme.accentBright
+            color: Theme.style.warning
             font.family: Theme.font
             font.pixelSize: sheet.smallSize
+            font.weight: Theme.regular
             wrapMode: Text.Wrap
             maximumLineCount: 5
             elide: Text.ElideRight
@@ -675,7 +696,7 @@ Item {
                 id: list
                 y: -view.contentY
                 width: parent.width - (marker.visible ? marker.width + 4 : 0)
-                spacing: Math.round(sheet.textSize * 0.2)
+                spacing: Math.round(sheet.textSize * Theme.style.rowGap)
                 onHeightChanged: sheet.scroll(0)
 
                 Repeater {
@@ -727,7 +748,7 @@ Item {
                 height: Math.max(width * 4, view.height * view.height / Math.max(1, list.height))
                 y: (view.height - height) * view.contentY / Math.max(1, list.height - view.height)
                 radius: width / 2
-                color: "#90ffffff"
+                color: Theme.style.marker
             }
 
             // Over the rows, which would take the wheel; it takes no clicks.
@@ -751,10 +772,11 @@ Item {
                 height: Math.round(sheet.smallSize * 1.4)
                 text: sheet.status
                 textFormat: Text.PlainText
-                color: sheet.failed ? Theme.accentBright : Theme.textDim
+                color: sheet.failed ? Theme.style.warning : Theme.textDim
                 horizontalAlignment: Text.AlignHCenter
                 font.family: Theme.font
                 font.pixelSize: sheet.smallSize
+                font.weight: Theme.regular
                 elide: Text.ElideRight
             }
 

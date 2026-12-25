@@ -7,7 +7,8 @@ import QtQuick
 // there the upper left would stay pale beside it.
 //
 // With the art weaker it takes less of the wallpaper, but never behind the
-// text: black at 0.6 over white leaves 5.3:1 for the light text.
+// text: black at 0.6 over white leaves 5.3:1 for the light text. Colour and
+// strength are the design's.
 Item {
     id: shade
 
@@ -30,7 +31,9 @@ Item {
         readonly property real strength: Theme.artCover
         // Of the least shade behind the text: none at full strength, where it is
         // as it is, and all of it from 0.9 down.
-        readonly property real least: Math.min(1, (1 - strength) * 10)
+        readonly property real least: Math.max(Theme.style.shadeHold, Math.min(1, (1 - strength) * 10))
+        readonly property color ink: Theme.style.shade
+        readonly property real most: Theme.style.shadeAlpha
         // Where the text ends; does not matter at full strength.
         readonly property real reach: least > 0
             ? Math.max(0, Math.min(1, shade.textRight / Math.max(1, shade.width))) : 0
@@ -43,6 +46,8 @@ Item {
         transform: Scale { xScale: shade.width / paint.width; yScale: shade.height / paint.height }
         onFullChanged: requestPaint()
         onStrengthChanged: requestPaint()
+        onInkChanged: requestPaint()
+        onMostChanged: requestPaint()
         onReachChanged: requestPaint()
         onPlainChanged: requestPaint()
         onAtTopChanged: requestPaint()
@@ -53,13 +58,13 @@ Item {
             // Many stops along one curve, so that no edge shows anywhere.
             const fill = (gradient, alpha) => {
                 for (let i = 0; i <= 32; i++)
-                    gradient.addColorStop(i / 32, Qt.rgba(0, 0, 0, alpha(i / 32)));
+                    gradient.addColorStop(i / 32, Qt.rgba(ink.r, ink.g, ink.b, alpha(i / 32)));
                 context.fillStyle = gradient;
             };
             const usual = x => 1 - smooth(Math.min(1, x / plain) ** 2);
             const behind = x => x <= reach || reach >= 1 ? 1 : 1 - smooth((x - reach) / (1 - reach));
             fill(context.createLinearGradient(0, 0, width, 0),
-                 x => 0.6 * Math.max(strength * usual(x), least * behind(x)));
+                 x => most * Math.max(strength * usual(x), least * behind(x)));
             context.fillRect(0, 0, width, height);
             context.globalCompositeOperation = "destination-in";
             fill(context.createLinearGradient(0, 0, 0, height * full), t => atTop + (1 - atTop) * smooth(t));

@@ -19,8 +19,10 @@ Item {
     readonly property alias facts: facts.text
     // As drawn, without the transparent padding of its file.
     readonly property size logoSize: Qt.size(logo.width, logo.height)
-    // Height of what is drawn, up from the bottom edge.
+    // Height of what is drawn, up from the bottom edge, and its width.
     readonly property alias used: column.height
+    readonly property real drawnWidth: game === null ? 0 : Math.max(usesLogo ? logo.width : title.contentWidth,
+        facts.contentWidth + (star.visible ? star.width + factRow.spacing : 0))
 
     // Appears rather than jumps when another game is shown.
     property string shownId: ""
@@ -50,8 +52,8 @@ Item {
         layer.enabled: true
         layer.effect: MultiEffect {
             shadowEnabled: true
-            shadowColor: "black"
-            shadowOpacity: 0.85
+            shadowColor: Theme.style.halo
+            shadowOpacity: Theme.style.haloStrength
             shadowBlur: 0.6
             shadowVerticalOffset: 2
         }
@@ -73,7 +75,7 @@ Item {
             color: Theme.text
             font.family: Theme.font
             font.pixelSize: panel.titleSize
-            font.weight: Font.Bold
+            font.weight: Theme.bold
             font.letterSpacing: -panel.titleSize * 0.015
             lineHeight: 0.95
             wrapMode: Text.Wrap
@@ -105,7 +107,7 @@ Item {
                 color: Theme.text
                 font.family: Theme.font
                 font.pixelSize: panel.factSize
-                font.weight: Font.DemiBold
+                font.weight: Theme.strong
                 elide: Text.ElideRight
             }
         }

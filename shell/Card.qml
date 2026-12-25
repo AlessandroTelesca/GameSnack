@@ -61,7 +61,7 @@ Item {
         visible: opacity > 0
 
         readonly property real radius: card.mask.radius * width / Math.max(1, card.grown.width)
-        readonly property int ring: Math.max(2, Math.round(card.grown.width * 0.022))
+        readonly property int ring: Math.max(2, Math.round(card.grown.width * Theme.style.ringRatio))
         // Thinner while searching, or it would drown the outline of the field.
         readonly property int stroke: card.searching ? Math.max(1, Math.round(card.grown.width * 0.008)) : ring
 
@@ -74,7 +74,7 @@ Item {
             radius: face.radius
             blur: card.grown.width * (card.selected ? 0.16 : 0.09)
             offset.y: card.grown.width * 0.045
-            color: card.selected ? "#a0000000" : "#70000000"
+            color: card.selected ? Theme.style.coverShadowSelected : Theme.style.coverShadow
         }
 
         // Keeps the ring apart from a bright wallpaper.
@@ -85,7 +85,7 @@ Item {
             radius: face.radius + card.ringReach + 1
             color: "transparent"
             border.width: 1
-            border.color: "#80000000"
+            border.color: Theme.style.ringEdge
             antialiasing: true
         }
 
@@ -97,7 +97,7 @@ Item {
             radius: face.radius + card.ringReach
             color: "transparent"
             border.width: face.stroke
-            border.color: Theme.accent
+            border.color: Theme.style.ringColor
             antialiasing: true
         }
 
@@ -121,8 +121,8 @@ Item {
                 scale: face.width / Math.max(1, card.grown.width)
                 visible: cover.status !== Image.Ready
                 gradient: Gradient {
-                    GradientStop { position: 0; color: Qt.hsla(card.hue, 0.42, 0.4, 1) }
-                    GradientStop { position: 1; color: Qt.hsla((card.hue + 0.1) % 1, 0.5, 0.13, 1) }
+                    GradientStop { position: 0; color: Theme.style.tone(card.hue, 0.42, 0.4) }
+                    GradientStop { position: 1; color: Theme.style.tone((card.hue + 0.1) % 1, 0.5, 0.13) }
                 }
 
                 Text {
@@ -133,10 +133,10 @@ Item {
                     }
                     text: card.game?.title ?? ""
                     textFormat: Text.PlainText
-                    color: Theme.text
+                    color: Theme.style.coverText
                     font.family: Theme.font
                     font.pixelSize: Math.max(9, Math.round(card.grown.width * 0.115))
-                    font.weight: Font.DemiBold
+                    font.weight: Theme.strong
                     verticalAlignment: Text.AlignBottom
                     wrapMode: Text.Wrap
                     maximumLineCount: 6
@@ -156,8 +156,8 @@ Item {
             // Sets the unselected covers back a little.
             Rectangle {
                 anchors.fill: parent
-                color: "black"
-                opacity: card.selected ? 0 : 0.18
+                color: Theme.style.coverDimColor
+                opacity: card.selected ? 0 : Theme.style.coverDim
                 Behavior on opacity { NumberAnimation { duration: Theme.move } }
             }
 
@@ -174,7 +174,7 @@ Item {
             anchors.centerIn: parent
             width: Math.min(parent.width, Math.ceil(wait.implicitWidth + wait.font.pixelSize * 1.6))
             height: Math.round(wait.font.pixelSize * 2.2)
-            radius: height / 2
+            radius: Theme.style.radius("pill", height, wait.font.pixelSize)
             color: Theme.panel
             border.width: 1
             border.color: Theme.accent
@@ -187,7 +187,7 @@ Item {
                 color: Theme.text
                 font.family: Theme.font
                 font.pixelSize: Math.max(10, Math.round(card.grown.width * 0.09))
-                font.weight: Font.DemiBold
+                font.weight: Theme.strong
             }
         }
 
@@ -199,9 +199,9 @@ Item {
             x: parent.width - width - Math.round(width * 0.25)
             y: Math.round(width * 0.25)
             radius: width / 2
-            color: "#d0101013"
+            color: Theme.style.badge
             border.width: 1
-            border.color: "#40ffffff"
+            border.color: Theme.style.badgeEdge
 
             Icon {
                 anchors.centerIn: parent
@@ -217,8 +217,8 @@ Item {
             anchors.fill: parent
             radius: face.radius
             color: "transparent"
-            border.width: 1
-            border.color: "#80ffffff"
+            border.width: Theme.style.restWidth
+            border.color: Theme.style.restLine
         }
     }
 

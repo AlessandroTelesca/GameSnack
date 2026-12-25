@@ -45,7 +45,7 @@ Rectangle {
         Math.ceil(lines.x + Math.max(message.implicitWidth, failure ? why.implicitWidth : 0)) + textGap
         + (failure ? 0 : undo.width + linkWidth + padding) + cross.width + padding)
     implicitHeight: undo.height + 2 * padding
-    radius: height / 2
+    radius: Theme.style.radius("pill", height, textSize)
     color: Theme.panel
     border.width: 1
     border.color: Theme.edge
@@ -70,6 +70,7 @@ Rectangle {
             color: Theme.text
             font.family: Theme.font
             font.pixelSize: toast.textSize
+            font.weight: Theme.regular
             elide: Text.ElideRight
         }
 
@@ -83,6 +84,7 @@ Rectangle {
             color: Theme.textDim
             font.family: Theme.font
             font.pixelSize: Math.round(toast.textSize * 0.85)
+            font.weight: Theme.regular
             elide: Text.ElideRight
         }
     }

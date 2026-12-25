@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import "ui"
 
 // What is left of GameSnack while it is put away: a thin bar at the right edge
 // of its monitor, which brings it back. The surface is no larger than what
@@ -40,7 +41,7 @@ PanelWindow {
         width: window.barWidth
         height: window.barHeight
         radius: width / 2
-        color: pointer.containsMouse ? "#f4d6d4d0" : "#c0a0a0a4"
+        color: pointer.containsMouse ? Theme.style.handleHover : Theme.style.handle
 
         Rectangle {
             anchors.fill: parent
@@ -48,7 +49,7 @@ PanelWindow {
             radius: width / 2
             color: "transparent"
             border.width: 1
-            border.color: "#90000000"
+            border.color: Theme.style.handleRim
         }
     }
 

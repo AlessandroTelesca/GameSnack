@@ -14,6 +14,8 @@ Rectangle {
     readonly property int padding: Math.round(textSize * 0.9)
     readonly property int spacing: Math.round(textSize * 1.25)
     readonly property var shown: {
+        // A change of the type, which the measurements below do not tell of.
+        void [bold.font, plain.font];
         const widths = keys.map(hint => Math.ceil(bold.advanceWidth(hint.key))
             + Math.ceil(plain.advanceWidth(hint.label)) + Math.round(textSize * 0.35));
         const kept = keys.map(() => true);
@@ -28,20 +30,21 @@ Rectangle {
 
     implicitWidth: row.width + 2 * padding
     implicitHeight: Math.round(textSize * 1.85)
-    radius: height / 2
+    radius: Theme.style.radius("pill", height, textSize)
     color: Theme.chip
 
     FontMetrics {
         id: bold
         font.family: Theme.font
         font.pixelSize: hints.textSize
-        font.weight: Font.Bold
+        font.weight: Theme.bold
     }
 
     FontMetrics {
         id: plain
         font.family: Theme.font
         font.pixelSize: hints.textSize
+        font.weight: Theme.regular
     }
 
     Row {
@@ -68,7 +71,7 @@ Rectangle {
                     text: hint.modelData.label
                     textFormat: Text.PlainText
                     color: Theme.textDim
-                    opacity: 0.85
+                    opacity: Theme.style.soften(0.85)
                     font: plain.font
                 }
             }

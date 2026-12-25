@@ -1,0 +1,255 @@
+import QtQuick
+
+// What a design may change: colours, type, shapes, the geometry of the covers
+// and what is drawn over a button. As it stands this is the design "classic";
+// another one is a file which sets or overrides what it does differently, see
+// DmsDesign.qml and docs/layer.md. Nothing here may use Theme, which holds it.
+QtObject {
+    id: design
+
+    // Dark ink on a light ground.
+    property bool light: false
+
+    // ---------------------------------------------------------------- colours
+    property color accent: "#f2b25c"
+    property color accentBright: "#ffc77a"
+    property color accentText: "#22160a"
+    property color text: "#f8f6f3"
+    property color textDim: "#e8e5e0"
+    // Behind controls and panels, dark enough to carry text on any wallpaper.
+    property color chip: "#c40e0e11"
+    property color chipHover: "#e6363640"
+    property color panel: "#ec121216"
+    // The settings page, nearly opaque.
+    property color paper: "#121216"
+    property color edge: "#2effffff"
+    // Behind everything, where the ground has no picture, and how much of it
+    // lies over the ground's picture.
+    property color ground: "#101014"
+    property real groundWash: 0.6
+    property color warning: accentBright
+    // Behind the selected part of a text.
+    property color selection: "#60f2b25c"
+
+    // The shade behind the facts (Shade.qml): its colour and how much of it
+    // there is at most, how wide it is in a wide window, from how far above the
+    // play button it is full, as a part of the shorter side, and how much of it
+    // stays behind the text whatever the art does, from 0 to 1.
+    property color shade: "black"
+    property real shadeAlpha: 0.6
+    property real shadeSpan: 0.62
+    property real shadeRise: 0.18
+    property real shadeHold: 0
+    // Around the letters of the facts and the logo, and of the line which says
+    // that there are no games.
+    property color halo: "black"
+    property real haloStrength: 0.85
+    property color emptyHalo: "#c0000000"
+
+    // How far dimmed text is dimmed: 1 as written, 0 not at all.
+    property real dimming: 1
+
+    function soften(opacity: real): real {
+        return 1 - (1 - opacity) * dimming;
+    }
+
+    // The tint of a game without a picture, from its hue.
+    function tone(hue: real, saturation: real, lightness: real): color {
+        return Qt.hsla(hue, saturation, lightness, 1);
+    }
+
+    // ---------------------------------------------------------------- type
+    property string font: {
+        const installed = Qt.fontFamilies();
+        return ["Inter", "Cantarell", "Noto Sans"].find(name => installed.includes(name)) ?? "sans-serif";
+    }
+    property int regular: Font.Normal
+    property int medium: Font.Medium
+    property int strong: Font.DemiBold
+    property int bold: Font.Bold
+
+    // A size of type: "own" is what follows from the size of the window, "dp"
+    // what a desktop shell would take, "unit" the shorter side of the window.
+    function type(own: int, dp: int, unit: int): int {
+        return own;
+    }
+
+    // ---------------------------------------------------------------- shapes
+    // The corners of a thing of this height with text of this size. Roles:
+    // "button", "icon", "chip" (a category), "segment", "tab", "tabs" (their
+    // strip), "pill" (a small plate), "bar" (the search field), "panel", "row",
+    // "field", "switch", "thumb" and "track".
+    function radius(role: string, height: real, textSize: real): real {
+        if (role === "panel" || role === "tabs") return Math.round(textSize * 0.9);
+        if (role === "row") return Math.round(textSize * 0.6);
+        if (role === "field") return Math.round(textSize * 0.5);
+        return height / 2;
+    }
+
+    // ---------------------------------------------------------------- the covers
+    // Height over width, the gap between them as a part of the width, and how
+    // many the row holds at most.
+    property real coverAspect: 1.5
+    property real coverGap: 0.11
+    property int coverPlaces: 5
+    // The focus ring, as a part of the width of the selected cover.
+    property real ringRatio: 0.022
+
+    // The size of the cover "offset" places from the selected one, which is 0,
+    // as a factor of the plain size. The row is laid out from these.
+    function coverScale(offset: int): real {
+        return offset === 0 ? 1.22 : 1;
+    }
+
+    function coverRadius(width: real, unit: int): real {
+        return Math.round(width * 0.065);
+    }
+
+    property color ringColor: accent
+    // Keeps the ring apart from a bright wallpaper.
+    property color ringEdge: "#80000000"
+    // Around the selected cover without the focus.
+    property color restLine: "#80ffffff"
+    property int restWidth: 1
+    property color coverShadow: "#70000000"
+    property color coverShadowSelected: "#a0000000"
+    // Sets the unselected covers back a little.
+    property color coverDimColor: "black"
+    property real coverDim: 0.18
+    property color coverText: text
+    property color badge: "#d0101013"
+    property color badgeEdge: "#40ffffff"
+    property color scrollTrack: "#80909090"
+    property color scrollThumb: text
+    property color scrollRim: "#60000000"
+
+    // ---------------------------------------------------------------- buttons
+    function chipHeight(textSize: int): int {
+        return Math.round(textSize * 2.05);
+    }
+
+    // Beside the contents of a chip, both sides together.
+    function chipPadding(textSize: int): real {
+        return textSize * 1.5;
+    }
+
+    // "marked": the current one; "filled": the current one with the focus.
+    function chipFill(role: string, marked: bool, filled: bool, hovered: bool): color {
+        return filled ? accent : hovered ? chipHover : chip;
+    }
+
+    function chipInk(role: string, marked: bool, filled: bool): color {
+        return filled ? accentText : marked ? accent : text;
+    }
+
+    function chipNote(role: string, marked: bool, filled: bool): color {
+        return filled ? accentText : textDim;
+    }
+
+    function chipEdge(role: string, marked: bool): color {
+        return marked ? accent : edge;
+    }
+
+    function chipEdgeWidth(role: string, marked: bool, textSize: int): int {
+        return marked ? Math.max(1, Math.round(textSize * 0.09)) : 1;
+    }
+
+    // A line under the current tab, and one under their strip.
+    property bool tabLine: false
+
+    function playHeight(textSize: int): int {
+        return Math.round(textSize * 2.7);
+    }
+
+    property color playHover: accentBright
+    property color buttonShadow: "#80000000"
+
+    // Over the fill of a button or row, in its ink: how opaque under the
+    // pointer, pressed and with the focus. See Decor.
+    property real hoverLayer: 0
+    property real pressLayer: 0
+    property real focusLayer: 0
+    // Drawn over every button and row, or null. It has a property "button",
+    // the Decor, with "radius", "ink", "hovered", "pressed" and "focused". What
+    // it animates has to come to rest.
+    property Component decoration: null
+
+    // ---------------------------------------------------------------- settings
+    // As parts of the size of the text: around the page, above and below what
+    // is in a row, and between the rows.
+    property real pagePadding: 0.9
+    property real rowPadding: 0.55
+    property real rowGap: 0.2
+    property color rowFocus: "#24ffffff"
+    // A row which is a button, and one which waits for something.
+    property color rowPlate: "#14ffffff"
+    property int rowPlateEdge: 1
+    property color rowLit: "#40f2b25c"
+    property color tabsFocus: "#24ffffff"
+    property color marker: "#90ffffff"
+
+    function switchWidth(textSize: int): int {
+        return Math.round(textSize * 2.6);
+    }
+
+    function switchHeight(textSize: int): int {
+        return Math.round(textSize * 1.4);
+    }
+
+    // Around the thumb of a switch which is on, and how much smaller it is off.
+    function switchInset(textSize: int): int {
+        return 3;
+    }
+
+    function thumbShrink(textSize: int): int {
+        return 0;
+    }
+
+    property bool switchCheck: false
+    property color switchOn: accent
+    property color switchOff: "#40ffffff"
+    property color switchOnEdge: accent
+    property color switchOffEdge: "#70ffffff"
+    property color thumbOn: accentText
+    property color thumbOff: text
+
+    function sliderHeight(textSize: int): int {
+        return Math.round(textSize * 1.5);
+    }
+
+    function trackHeight(textSize: int): int {
+        return Math.max(4, Math.round(textSize * 0.3));
+    }
+
+    function knobWidth(textSize: int): int {
+        return Math.round(textSize * 1.15);
+    }
+
+    function knobHeight(textSize: int): int {
+        return knobWidth(textSize);
+    }
+
+    function knobEdgeWidth(textSize: int): int {
+        return 0;
+    }
+
+    property color track: "#60ffffff"
+    property color trackOff: "#80ffffff"
+    property color knob: text
+    property color knobOff: "#909090"
+    property color knobEdge: "transparent"
+
+    function fieldHeight(textSize: int): int {
+        return Math.round(textSize * 2.15);
+    }
+
+    property color field: "#60000000"
+    property color fieldEdge: "#60ffffff"
+    property int fieldFocusWidth: 1
+    property color barField: panel
+
+    // ---------------------------------------------------------------- the handle
+    property color handle: "#c0a0a0a4"
+    property color handleHover: "#f4d6d4d0"
+    property color handleRim: "#90000000"
+}

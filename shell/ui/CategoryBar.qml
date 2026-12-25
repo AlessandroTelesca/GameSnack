@@ -36,7 +36,9 @@ Item {
     property int used: start
     property real wheelTurn: 0
 
-    readonly property int chipHeight: Math.round(textSize * 2.05)
+    readonly property int chipHeight: Theme.style.chipHeight(textSize)
+    // All that the widths of the chips follow from, beside the text size.
+    readonly property string look: [Theme.font, Theme.strong, Theme.medium, Theme.style.chipPadding(textSize)].join()
     readonly property int gap: Math.round(textSize * 0.4)
     readonly property int chipStart: start + chipHeight + 2 * gap
 
@@ -58,7 +60,7 @@ Item {
     // As Chip measures itself.
     function chipWidth(category: var): int {
         return Math.max(chipHeight, Math.ceil(names.advanceWidth(category.name) + Math.round(textSize * 0.4)
-                                              + counts.advanceWidth(String(category.count)) + textSize * 1.5)) + 1;
+                                              + counts.advanceWidth(String(category.count)) + Theme.style.chipPadding(textSize))) + 1;
     }
 
     // Places the categories. If they do not all fit, the row scrolls only as far
@@ -149,6 +151,8 @@ Item {
     onStartChanged: Qt.callLater(arrange)
     onEndChanged: Qt.callLater(arrange)
     onTextSizeChanged: Qt.callLater(arrange)
+    onLookChanged: Qt.callLater(arrange)
+    onChipHeightChanged: Qt.callLater(arrange)
     onVisibleChanged: Qt.callLater(arrange)
     Component.onCompleted: arrange()
 
@@ -156,18 +160,19 @@ Item {
         id: names
         font.family: Theme.font
         font.pixelSize: bar.textSize
-        font.weight: Font.DemiBold
+        font.weight: Theme.strong
     }
 
     FontMetrics {
         id: counts
         font.family: Theme.font
         font.pixelSize: Math.round(bar.textSize * 0.82)
-        font.weight: Font.Medium
+        font.weight: Theme.medium
     }
 
     Chip {
         id: searchButton
+        role: "icon"
         visible: !bar.fieldShown
         x: bar.start
         y: bar.middle - Math.round(height / 2)
@@ -182,6 +187,7 @@ Item {
 
     Chip {
         id: earlier_
+        role: "icon"
         visible: bar.arrows
         x: bar.chipStart
         y: searchButton.y
@@ -202,6 +208,7 @@ Item {
 
         Chip {
             required property int index
+            role: "chip"
             readonly property var category: bar.categories[index] ?? null
             readonly property var place: bar.places[index] ?? null
 
@@ -223,6 +230,7 @@ Item {
 
     Chip {
         id: later_
+        role: "icon"
         visible: bar.arrows
         y: searchButton.y
         width: bar.chipHeight
@@ -243,8 +251,8 @@ Item {
         y: searchButton.y
         width: Math.max(bar.chipHeight * 2, Math.min(bar.end - bar.start, Math.round(bar.textSize * 19)))
         height: bar.chipHeight
-        radius: height / 2
-        color: Theme.panel
+        radius: Theme.style.radius("bar", height, bar.textSize)
+        color: Theme.style.barField
         border.width: bar.typing ? Math.max(1, Math.round(bar.textSize * 0.09)) : 1
         border.color: bar.typing ? Theme.accent : Theme.edge
 
@@ -296,7 +304,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     width: line.width_(bar.selectionEnd) - x
                     height: Math.round(bar.textSize * 1.35)
-                    color: "#60f2b25c"
+                    color: Theme.style.selection
                 }
 
                 Text {
@@ -307,7 +315,7 @@ Item {
                     color: Theme.text
                     font.family: Theme.font
                     font.pixelSize: bar.textSize
-                    font.weight: Font.Medium
+                    font.weight: Theme.medium
                 }
 
                 // Does not blink: that would draw for as long as it is there.
@@ -329,7 +337,7 @@ Item {
                 text: "Search games"
                 textFormat: Text.PlainText
                 color: Theme.textDim
-                opacity: 0.55
+                opacity: Theme.style.soften(0.55)
                 font: typed.font
             }
         }

@@ -11,6 +11,13 @@ Item {
     signal touched
     signal activated
 
+    Decor {
+        radius: Theme.style.radius("icon", height, button.sign * 1.5)
+        ink: Theme.text
+        hovered: pointer.containsMouse
+        pressed: pointer.pressed
+    }
+
     Icon {
         anchors.centerIn: parent
         name: "close"

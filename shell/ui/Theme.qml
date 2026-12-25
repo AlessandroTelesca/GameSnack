@@ -2,26 +2,30 @@ pragma Singleton
 import QtQuick
 import Quickshell
 
-// Colours, type and timing of everything that is drawn.
+// Colours, type and timing of everything that is drawn. What differs from one
+// design to another is in "style" (Design.qml); the names used everywhere are
+// repeated here.
 Singleton {
-    readonly property color accent: "#f2b25c"
-    readonly property color accentBright: "#ffc77a"
-    readonly property color accentText: "#22160a"
-    readonly property color text: "#f8f6f3"
-    readonly property color textDim: "#e8e5e0"
-    // Behind controls and panels, dark enough to carry text on any wallpaper.
-    readonly property color chip: "#c40e0e11"
-    readonly property color chipHover: "#e6363640"
-    readonly property color panel: "#ec121216"
-    readonly property color edge: "#2effffff"
+    id: theme
 
-    readonly property string font: {
-        const installed = Qt.fontFamilies();
-        return ["Inter", "Cantarell", "Noto Sans"].find(name => installed.includes(name)) ?? "sans-serif";
-    }
+    readonly property Design style: classic
+    readonly property Design classic: Design {}
 
-    // Behind everything, where the ground has no picture.
-    readonly property color ground: "#101014"
+    readonly property color accent: style.accent
+    readonly property color accentBright: style.accentBright
+    readonly property color accentText: style.accentText
+    readonly property color text: style.text
+    readonly property color textDim: style.textDim
+    readonly property color chip: style.chip
+    readonly property color chipHover: style.chipHover
+    readonly property color panel: style.panel
+    readonly property color edge: style.edge
+    readonly property color ground: style.ground
+    readonly property string font: style.font
+    readonly property int regular: style.regular
+    readonly property int medium: style.medium
+    readonly property int strong: style.strong
+    readonly property int bold: style.bold
 
     // What settings.json says (see Settings.qml): the factor for the size of the
     // covers, and how much the pictures cover the wallpaper.

@@ -18,8 +18,8 @@ Item {
         visible: ground.of.kind === "gradient"
         gradient: Gradient {
             orientation: Gradient.Horizontal
-            GradientStop { position: 0.2; color: Qt.hsla(ground.of.hue, 0.45, 0.11, 1) }
-            GradientStop { position: 1; color: Qt.hsla((ground.of.hue + 0.12) % 1, 0.5, 0.22, 1) }
+            GradientStop { position: 0.2; color: Theme.style.tone(ground.of.hue, 0.45, 0.11) }
+            GradientStop { position: 1; color: Theme.style.tone((ground.of.hue + 0.12) % 1, 0.5, 0.22) }
         }
     }
 
@@ -48,7 +48,7 @@ Item {
         Rectangle {
             anchors.fill: parent
             color: Theme.ground
-            opacity: 0.6
+            opacity: Theme.style.groundWash
         }
     }
 

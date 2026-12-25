@@ -4,6 +4,9 @@ import QtQuick
 Rectangle {
     id: chip
 
+    // What it is, which a design may draw differently: "button", "icon", "chip"
+    // (a category), "segment" (one of a choice) or "tab".
+    property string role: "button"
     property string icon
     property color iconColor: labelColor
     property string text
@@ -14,19 +17,38 @@ Rectangle {
     // Filled with the accent: the current one, with the focus.
     property bool filled: false
     property alias activateOnPress: pointer.activateOnPress
-    readonly property color labelColor: filled ? Theme.accentText : marked ? Theme.accent : Theme.text
+    readonly property color labelColor: Theme.style.chipInk(role, marked, filled)
 
     signal touched
     signal activated
     signal wheeled(delta: real)
 
     // Also the width of a chip with these, for those who place it beforehand.
-    implicitWidth: Math.max(implicitHeight, Math.ceil(row.implicitWidth + textSize * 1.5))
-    implicitHeight: Math.round(textSize * 2.05)
-    radius: height / 2
-    color: filled ? Theme.accent : pointer.containsMouse ? Theme.chipHover : Theme.chip
-    border.width: marked ? Math.max(1, Math.round(textSize * 0.09)) : 1
-    border.color: marked ? Theme.accent : Theme.edge
+    implicitWidth: Math.max(implicitHeight, Math.ceil(row.implicitWidth + Theme.style.chipPadding(textSize)))
+    implicitHeight: Theme.style.chipHeight(textSize)
+    radius: Theme.style.radius(role, height, textSize)
+    color: Theme.style.chipFill(role, marked, filled, pointer.containsMouse)
+    border.width: Theme.style.chipEdgeWidth(role, marked, textSize)
+    border.color: Theme.style.chipEdge(role, marked)
+
+    Decor {
+        radius: chip.radius
+        ink: chip.labelColor
+        hovered: pointer.containsMouse
+        pressed: pointer.pressed
+        focused: chip.filled
+    }
+
+    // Under the current tab.
+    Rectangle {
+        visible: Theme.style.tabLine && chip.role === "tab" && chip.marked
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        width: Math.max(0, parent.width - chip.textSize)
+        height: Math.max(2, Math.round(chip.textSize * 0.2))
+        radius: height / 2
+        color: Theme.accent
+    }
 
     Row {
         id: row
@@ -51,7 +73,7 @@ Rectangle {
             color: chip.labelColor
             font.family: Theme.font
             font.pixelSize: chip.textSize
-            font.weight: Font.DemiBold
+            font.weight: Theme.strong
             elide: Text.ElideRight
         }
 
@@ -60,11 +82,11 @@ Rectangle {
             visible: text !== ""
             text: chip.note
             textFormat: Text.PlainText
-            color: chip.filled ? Theme.accentText : Theme.textDim
-            opacity: 0.8
+            color: Theme.style.chipNote(chip.role, chip.marked, chip.filled)
+            opacity: Theme.style.soften(0.8)
             font.family: Theme.font
             font.pixelSize: Math.round(chip.textSize * 0.82)
-            font.weight: Font.Medium
+            font.weight: Theme.medium
         }
     }
 
