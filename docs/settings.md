@@ -8,7 +8,8 @@ desktop, never as a window. There you
 
 - choose the monitor (GameSnack asks to keep it, and goes back after 15 s if you
   don't),
-- choose the cover size, how much of your wallpaper shows, and animations,
+- choose the [design](#designs), the cover size, how much of your wallpaper
+  shows, and animations,
 - choose whether controls work on an empty desktop, and which launchers are
   listed,
 - bring back hidden games, set up [online pictures](library.md#online-artwork), add
@@ -19,6 +20,30 @@ setting. Escape or B goes back and closes the page. Typing needs a keyboard
 (Ctrl+V pastes).
 
 ![The settings page, open at Display](images/settings.webp)
+
+## Designs
+
+**Classic** is GameSnack's own look. **DMS** looks like a part of
+[DankMaterialShell](https://github.com/AvengeMedia/DankMaterialShell): its
+shapes, and from its files its colours, light or dark, corner radius, font, text
+size and see-through panels, followed as they change. Panels are never more
+see-through than their text allows. What GameSnack reads:
+
+| File | What |
+|---|---|
+| `~/.cache/DankMaterialShell/dms-colors.json` | the colours |
+| `~/.local/state/DankMaterialShell/session.json` | light or dark |
+| `~/.config/DankMaterialShell/settings.json` | `cornerRadius`, `fontFamily`, `fontWeight`, `fontScale`, `popupTransparency` |
+
+(or under `$XDG_CACHE_HOME`, `$XDG_STATE_HOME` and `$XDG_CONFIG_HOME`). It only
+reads them. Without DankMaterialShell the design uses dark colours of its own,
+and says so in the log.
+
+DankMaterialShell writes `dms-colors.json` with
+[matugen](https://github.com/InioX/matugen), for the dynamic theme and for a
+chosen one. Without matugen it does not write the file, and GameSnack uses its
+own colours, or those still in the file from before. Colours in which text could
+not be read are not taken either.
 
 ## The settings file
 
@@ -34,6 +59,7 @@ keys it does not know and leaves the file readable by you alone (0600).
 |---|---|---|
 | `output` | `"DP-2"` | the output to show on (see `niri msg outputs`); while it is not connected, nothing is shown |
 | `autoNavigation` | `true` | navigation mode turns on by itself on the empty desktop |
+| `design` | `"classic"` | how it looks, see [Designs](#designs): `"classic"` or `"dms"` |
 | `cardSize` | `1` | size of the covers, from `0.8` to `1.3` |
 | `backdrop` | `0.5` | how much the pictures cover the wallpaper, from `0` (only the wallpaper) over `0.5` (the large picture fades into the wallpaper) to `1` (only the game's picture); the page shows the reverse, the share of wallpaper |
 | `animations` | `true` | `false`: nothing moves or fades |

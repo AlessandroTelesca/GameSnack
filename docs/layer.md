@@ -50,7 +50,9 @@ Sizes follow the window, those of the covers also `cardSize`.
 
 A logo is cut down to what there is to see in it. Steam's logos are made for a
 light or a dark background, so parts which the dark behind them would swallow are
-drawn once more in the colour of the text (`ui/Logo.qml`). The logo is looked at
+drawn once more in the colour of the text (`ui/Logo.qml`). Where the design is
+light, it is the near-white, cream and pale grey parts which are lost, and are
+drawn dark. The logo is looked at
 once when it is shown, on a copy 256 pixels wide. What hangs together and is to
 85% nearly black, dark grey or navy (under 2:1 against the dark, of little
 colour) is lost; if that is at least 2% of what is drawn, it is made light. Dark
@@ -563,6 +565,63 @@ scrolling and hints follow from the kind.
 - **A change of the own games:** `page.expect(page.own.run(steps, form), pane,
   word)`; then the pane's `done(reply)` or `broke(message)` is called.
 
+## Designs
+
+`design` of the settings picks how everything looks. It takes effect at once:
+what is drawn binds to `Theme`, and nothing is loaded anew. Keys, pointer, pad,
+input mask and focus are the same in all of them.
+
+`ui/Design.qml` holds what a design may change, and as it stands is `classic`:
+colours, the font and its weights and sizes, the radius of each kind of thing,
+the geometry of the covers, chips, buttons, switches, sliders, fields and rows.
+`Theme.style` is the design in effect; the common colours and weights are
+repeated in `Theme`.
+
+**Another design** is a file `ui/<Name>Design.qml` with a `Design` at its root
+which sets the properties and redeclares the functions it does differently. It
+must not use `Theme`. Then: an instance and a case of `style` in `Theme.qml`, its
+name in `designs` of `Settings.qml` and of `settings.sh` (with the message
+there), an option in `PaneDisplay.qml`, and the docs and tests.
+
+| For | |
+|---|---|
+| colours | all are properties; with alpha for what is see-through. `light` says that the ink is dark, which `Logo.qml` and the generated covers follow |
+| shapes | `radius(role, height, textSize)`, `coverRadius`, `chipFill`, `chipInk`, `chipEdge` and the sizes of switch, slider and field |
+| sizes of covers | `coverScale(offset)`, a factor for the cover that many places from the selected one. The row is laid out from it, and takes as many covers as fit, at most `coverPlaces`. The selected one (0) has to be the largest: the focus ring, the room above the row and the size at which art is read follow from it. All covers have the shape `coverAspect` |
+| buttons | `hoverLayer`, `pressLayer`, `focusLayer`, and `decoration` |
+
+`ui/Decor.qml` lies on every chip, the play button, every close button and the
+settings rows, over the fill and under the contents. It draws the state layer,
+and makes the `decoration` of the design, if there is one, with a property
+`button`: the Decor, with `radius`, `ink`, `hovered`, `pressed` and `focused`.
+A decoration may animate, but has to stand still at rest (no frames), and not
+move at all with `Theme.animations` off.
+
+**`dms`** (`ui/DmsDesign.qml`) is Material 3 as DankMaterialShell draws it: flat
+surfaces of the `surface_container` family, corners from `cornerRadius`, the
+current thing filled with `primary`, state layers of 8, 12 and 16% for hover,
+press and focus, tabs with a line. `Dms.qml`, made only while the design is in
+effect, reads and follows the three files (see
+[Designs](settings.md#designs)), and `ui/Dms.js` checks them:
+
+- A colour must be `#rrggbb`. If one which is used is missing or not one, or
+  text could not be read in them (under 4.5:1), all of that mode are replaced by
+  the baseline colours of Material 3.
+- Numbers are cut to their range (`cornerRadius` 0 to 32, `fontScale` 0.75 to
+  1.5), others take their default. A font which is not installed is tried
+  without ` Variable`, then Inter and the others.
+- A file which is half written is read once more before it is given up. One
+  which is not there, perhaps with its directory, is looked for every 3 s.
+- One line in the log says that the colours are not used, and why.
+
+The wallpaper behind the text may be anything, so the shade is as opaque as the
+ink needs over white (dark mode) or black (light mode), at least 0.66 or 0.74,
+and unlike the classic one stays behind the text at every `backdrop`. Panels
+take `popupTransparency`, but no less than their text needs.
+
+Not taken over: the ripple of a press, `buttonColorMode`, the settings for single
+widgets, and the theme by name (the colours are in `dms-colors.json`).
+
 ## The library: scanning and launching
 
 `Scanner.qml` runs `backend/scan.sh`, which writes `library.json` only if it has
@@ -650,6 +709,7 @@ out. The shell reads it (`Settings.qml`), as do `scan.sh` (`sources`) and
 | `steamGridDbKey` | letters, digits, `._~+/=-`, up to 200 | none | see [Art fetch](#art-fetch) |
 | `onlineArtwork` | `true`, `false` | `true` | the same |
 | `cardSize` | 0.8 to 1.3 | `1` | factor for the covers, see below |
+| `design` | `"classic"`, `"dms"` | `"classic"` | how everything looks, see [Designs](#designs) |
 | `backdrop` | 0 to 1 | `0.5` | how much the pictures cover the wallpaper |
 | `animations` | `true`, `false` | `true` | `false`: nothing moves or fades |
 | `sources` | `{"<adapter>": false}` | all on | a launcher which is off is not scanned and its games are not listed; a change starts a scan |
@@ -686,7 +746,9 @@ read, gives all defaults and one line; for the scan it means every launcher.
   one layer of that small size, so that its opacity is that of the whole, and
   in a crossfade the new picture comes in over the old one, which stays opaque.
   It exists only above 0.5, so the default costs nothing more. The surface ends
-  where bars reserve room: behind a translucent bar the wallpaper stays.
+  where bars reserve room: behind a translucent bar the wallpaper stays. The
+  colour, and how much of the picture is mixed towards it, are the design's; so
+  is the shade below, described here as the classic design has it.
 
   Behind the facts, title and empty-library line a shade of black at 0.6 stays
   whatever the value, which leaves about 5.3:1 over a white wallpaper (4.5:1 is
@@ -736,11 +798,11 @@ another change is still running, 78 the file is not valid. Success:
 
 | Member | |
 |---|---|
-| `output`, `autoNavigation`, `onlineArtwork`, `cardSize`, `backdrop`, `animations` | the values in effect |
+| `output`, `autoNavigation`, `onlineArtwork`, `design`, `cardSize`, `backdrop`, `animations` | the values in effect |
 | `sources`, `sourceOn(name)` | launchers which are off are `false`; names and titles are `Session.sourceNames` |
 | `buttons` | every button with its action |
 | `hasArtworkKey`, `artworkAllowed` | the key itself is not there |
-| `defaults`, `ranges`, `buttonDefaults`, `actionNames`, `fixedButtons`, `requiredActions` | the rules |
+| `defaults`, `designs`, `ranges`, `buttonDefaults`, `actionNames`, `fixedButtons`, `requiredActions` | the rules |
 | `outputs`, `screenOf(name)` | `[{name, model}]` of the connected outputs, and the screen of one |
 | `ignored`, `fileError` | keys whose values are not used; why the file as a whole is not |
 | `writable`, `writeProblem`, `check()` | whether a change could be saved; call `check()` when opening the page |
@@ -1040,8 +1102,8 @@ focus, keys, pointer, output, automatic mode, scanner and launch tests
 (`tests/ui/controls.test.sh` has the pointer on the controls, narrow and
 portrait windows and the starting sign). They run with
 `autoNavigation` off unless they switch it on, and with `GAMESNACK_NO_SCAN=1`
-and no adapters, so that no test reads what is installed. `XDG_CACHE_HOME` and
-`XDG_DATA_HOME` are private, and `GAMESNACK_ARTWORK_SCRIPT` is an empty script, so
+and no adapters, so that no test reads what is installed. `XDG_CACHE_HOME`,
+`XDG_DATA_HOME` and `XDG_STATE_HOME` are private, and `GAMESNACK_ARTWORK_SCRIPT` is an empty script, so
 that nothing reaches the network. `state.test.sh` and `filter.test.sh` cover the
 state file and the filters; `artfetch.test.sh` stands its own script in, with
 `GAMESNACK_ARTWORK_PERIOD_MS`, `GAMESNACK_ARTWORK_RETRY_MS` and
@@ -1069,7 +1131,10 @@ it can take pictures in the middle of one. `tests/ui/logo.test.sh` draws
 generated logos, dark, light and broken, and compares them on screenshots with
 those of a copy of GameSnack which changes none. `tests/ui/cards-small.test.sh`
 and `cards-large.test.sh` run the layout checks of `controls.test.sh` at both ends
-of `cardSize`, through `GAMESNACK_TEST_SETTINGS`. The settings page is covered
+of `cardSize`, through `GAMESNACK_TEST_SETTINGS`. `tests/ui/design.test.sh`
+changes, breaks and removes made-up files of DankMaterialShell, and reads the
+colours and the contrast of the design `dms` from screenshots; `alone-dms.test.sh`
+is `alone.test.sh` with that design. The settings page is covered
 by `tests/shell/page.test.sh` (keys, pointer, pad, the monitor on trial, the
 key), `games.test.sh` (own games and pictures, with the real `manual.sh` and
 scan; `GAMESNACK_MANUAL_SCRIPT` and `GAMESNACK_MANUAL_LIMIT_MS` stand a slow or
