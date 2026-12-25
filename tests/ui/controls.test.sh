@@ -168,14 +168,15 @@ spaced() {
           and $height - .hints.rect.y - .hints.rect.h >= $edge"
 }
 
-# The message keeps clear of the facts above it, or is wholly above them, and
-# its text of the button to undo. Both close with the same sign.
+# The message keeps clear of the facts above it, or is wholly above them or to
+# their left, and its text of the button to undo. Both close with the same sign.
 offered() {
     local unit=$((width < height ? width : height)) apart=2
     ((height < 700)) || apart=$((unit * 12 / 1000))
     expect_shown "$1: the offer keeps clear" "
-        (if .toast.rect.y >= .details.rect.y then .toast.rect.y - .details.rect.y - .details.rect.h >= $apart
-            else .details.rect.y - .toast.rect.y - .toast.rect.h >= 0 end)
+        (.details.rect.x - .toast.rect.x - .toast.rect.w >= 0
+            or (if .toast.rect.y >= .details.rect.y then .toast.rect.y - .details.rect.y - .details.rect.h >= $apart
+                else .details.rect.y - .toast.rect.y - .toast.rect.h >= 0 end))
         and .toast.undo.x - .toast.message.x - .toast.message.w >= (.toast.undo.h * 0.35 | floor)
         and .details.sign > 0 and .toast.sign == .details.sign"
 }

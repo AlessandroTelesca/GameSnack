@@ -1141,10 +1141,12 @@ and `cards-large.test.sh` run the layout checks of `controls.test.sh` at both en
 of `cardSize`, through `GAMESNACK_TEST_SETTINGS`. `tests/ui/design.test.sh`
 changes, breaks and removes made-up files of DankMaterialShell, and reads the
 colours and the contrast of the design `dms` from screenshots. Tests run with the
-design they find by default, `dms`; those which check what the classic one looks
-like (`ground`, `logo` and `settings` of `tests/ui/`) say `classic` with
-`set_design` of `lib.sh`, and `alone-classic.test.sh` is `alone.test.sh` with
-it. The settings page is covered
+default design, `dms`. Those which check what the classic one looks like
+(`ground`, `logo` and `settings` of `tests/ui/`) say `classic` with `set_design`
+of `lib.sh`, as do `cards-small` and `cards-large` through their settings.
+`alone-classic.test.sh`, `controls-classic.test.sh` and `page-classic.test.sh`
+run `alone`, `controls` and `page` once more with the classic design. The
+settings page is covered
 by `tests/shell/page.test.sh` (keys, pointer, pad, the monitor on trial, the
 key), `games.test.sh` (own games and pictures, with the real `manual.sh` and
 scan; `GAMESNACK_MANUAL_SCRIPT` and `GAMESNACK_MANUAL_LIMIT_MS` stand a slow or

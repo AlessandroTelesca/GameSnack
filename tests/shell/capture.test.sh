@@ -261,7 +261,7 @@ waiting
 expect_page "asking" "$(row action:details).mark == \"Press a button…\" and (.hints.text | test(\"Press a button\"))"
 says action:details "^Press a button on the gamepad .not the d-pad.. To cancel, press Esc or wait 4 s.$"
 # The wait does not look like the focus.
-expect_page "lit" "$(row action:details) | .lit and .focused and .fill == \"#40f2b25c\" and (.markCut | not)"
+expect_page "lit" "$(row action:details) | .lit and .focused and .fill == \"#29d0bcff\" and (.markCut | not)"
 expect_page "that one only" '[.rows[] | select(.lit) | .id] == ["action:details"]'
 deliver "repeat a" "release a"
 waiting
@@ -275,7 +275,7 @@ at action:details
 # The answer, swapped with what it did before.
 deliver "press y"
 over "^Details is now on Y. Favorite moved to X.$"
-expect_page "no longer lit" "$(row action:details) | (.lit | not) and .sign == null and .fill != \"#40f2b25c\""
+expect_page "no longer lit" "$(row action:details) | (.lit | not) and .sign == null and .fill != \"#29d0bcff\""
 marks A B Y X LB RB Start Guide
 saved '. == {x: "favorite", y: "details"}'
 (($(writes) == 1)) || die "not one change: $(cat "$FAKE_DIR/writes")"
