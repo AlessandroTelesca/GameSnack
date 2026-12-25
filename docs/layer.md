@@ -594,8 +594,10 @@ there), an option in `PaneDisplay.qml`, and the docs and tests.
 | colours | all are properties; with alpha for what is see-through. `light` says that the ink is dark, which `Logo.qml` and the generated covers follow |
 | shapes | `radius(role, height, textSize)`, `coverRadius`, `chipFill`, `chipInk`, `chipEdge` and the sizes of switch, slider and field |
 | sizes of covers | `coverScale(offset)`, a factor for the cover that many places from the selected one. The row is laid out from it, and takes as many covers as fit, at most `coverPlaces`. The selected one (0) has to be the largest: the focus ring, the room above the row and the size at which art is read follow from it. Covers have the shape `coverAspect`, widened by `coverStretch(offset)` |
-| the row | `coverGap`, `coverLift` (0 stands on the floor, 1 lifts the small ones to the top of the selected one), `coverFade(offset)`, `coverLead` (covers kept before the selected one while keys or wheel step, -1 for scrolling only as needed), `peekOpacity` and `peekBefore`, `coverTilt`, `moveTime`, `hoverHold` (how far, in card widths, the pointer has to go on from where it selected before it selects again) |
-| more | `wideCard` (the selected card shows `WideCover.qml` and has the decoration too, and the facts are one pane without logo and title), `frost` (panels draw `Frost.qml`), `artBlur` |
+| the row | `coverGap`, `coverLift` (0 stands on the floor, 1 lifts the small ones to the top of the selected one), `coverFade(offset)`, `coverShade(offset)`, `coverLead` (covers kept before the selected one while keys or wheel step, -1 for scrolling only as needed), `peekOpacity`, `peekBefore` and `peekCut` (the one after the row is cut by the window's edge), `coverTilt`, `moveTime`, `hoverHold` (how far, in card widths, the pointer has to go on from where it selected before it selects again) |
+| a low window | `selectedScale(height)` (instead of `coverScale(0)`), `gapLeast(height, reach)`, `barAir(height)` |
+| the settings page | `panelWidth(unit)`, `tabPadding(textSize)`, `rowRingWidth(textSize)`, `rowIndent(textSize)` and the colours and paddings of rows |
+| more | `wideCard` (the selected card shows `WideCover.qml` and has the decoration too, and the facts are one pane without logo and title), `frost` (panels draw `Frost.qml`), `artBlur`, `artBleeds` (the art of a tall window runs off its right edge), `wideTrack`, `factStar`, `arrowIcons` and `awayIcon` |
 | buttons | `hoverLayer`, `pressLayer`, `focusLayer`, and `decoration` |
 
 `ui/Decor.qml` lies on every chip, the play button, every close button and the
@@ -603,9 +605,10 @@ settings rows, over the fill and under the contents, in a design with `wideCard`
 also on the selected card, and on the search field. It draws the state layer,
 and makes the `decoration` of the design, if there is one, with a property
 `button`: the Decor, with `radius`, `ink`, `hovered`, `pressed` (by the
-pointer), `focused`, `marked` (the current one of several), `inset` (it is cut at
-its edges) and `quiet` (a cover), and a signal `flashed` for what is done without
-a press: Enter, the pad, a key.
+pointer), `focused`, `calm` (its focus says what Enter does, not where the input
+is: the play button), `marked` (the current one of several), `inset` (it is cut
+at its edges: a settings row, which has a ring of its own) and `quiet` (a cover),
+and a signal `flashed` for what is done without a press: Enter, the pad, a key.
 A decoration may animate, but has to stand still at rest (no frames), and not
 move at all with `Theme.animations` off.
 
@@ -638,24 +641,32 @@ widgets, and the theme by name (the colours are in `dms-colors.json`).
 
 - **The row.** The selected card is wide (`ui/WideCover.qml`: the large picture
   and the logo, else the cover over a blurred copy of itself, else the generated
-  ground with the title), its neighbours get smaller and fainter with distance,
-  and one stays before it while stepping. What is in the input mask is the cards
+  ground with the title), its neighbours get smaller and darker with distance,
+  and one stays before it while stepping. All of them are opaque; only the two
+  which wait outside the row are faint. What is in the input mask is the cards
   where they end up: it does not move along with what is drawn. A selection by
   the pointer moves other cards under it, so it must go on by 0.4 of a card
   before the next one is selected.
 - **Glass.** The wallpaper is on another surface and cannot be blurred, and is
   not captured. The panels draw a small, blurred copy of the game's picture
   (`ui/Frost.qml`) under a tint which `Colour.cover` (`ui/Colour.js`) makes as
-  opaque as its text needs over white.
+  opaque as its text needs over white. The settings page, the facts and the
+  message lie over the shelf, and have an opaque ground below all of that
+  (`solid`).
 - **Colour.** A `ColorQuantizer` looks at each picture once, scaled to 64
   pixels; `Colour.accent` picks a colour of it, with saturation and lightness kept
-  in a range. It changes over 450 ms.
-- **Light** (`ui/Light.qml`, its decoration): a still glow while the button is
-  hovered, focused or marked, and one lap of 0.76 s round its outline when it
-  becomes so (0.9 s on a card), of 0.44 s with a flash when it does something.
-  Only one selection lap runs at a time; a press and what it does make one. The
-  shapes of the running light exist only while it runs, so at rest no frame is
-  drawn, and with `Theme.animations` off there is none.
+  in a range. A game without a picture gives the colour it is drawn in. It
+  changes over 450 ms.
+- **Light** (`ui/Light.qml`, its decoration): one lap of 0.76 s round a button's
+  outline when it is hovered, focused or marked (0.9 s on a card), of 0.44 s with
+  a flash when it does something. A still glow stays only where the input is,
+  under the pointer or with the focus; a marked chip is tinted instead
+  (`chipFill`), and a settings row has its ring. Only one selection lap runs at a
+  time; a press and what it does make one. The running light is a band of the
+  outline in parts, four sides and four corners (`ui/LightBand.qml`), filled
+  with a gradient whose ends move with it, so that it falls off in one piece
+  from head to tail without a custom shader. It exists only while it runs, so at
+  rest no frame is drawn, and with `Theme.animations` off there is none.
 
 ## The library: scanning and launching
 

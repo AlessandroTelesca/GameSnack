@@ -31,15 +31,21 @@ see-through than their text allows. **Classic** is GameSnack's own, dark look
 with amber. **Modern** is bolder:
 
 - the selected game is a wide card with its large picture and logo, between
-  covers which get smaller away from it, and the row moves on around it;
-- panels and buttons are dark glass, with a blurred piece of the game's picture
-  behind them;
-- the colour of buttons and glow is taken from the picture of the selected game
-  (a pale blue for one without a picture or without colour);
+  covers which get smaller and darker away from it, and the row moves on around
+  it;
+- the buttons and facts on the shelf are dark glass, with a blurred piece of the
+  game's picture behind them; the panels which open over the shelf let nothing
+  of it through;
+- the colour of buttons and glow is taken from the picture of the selected game,
+  for one without a picture from the colour it is drawn in (a pale blue for a
+  grey picture);
 - a light runs once round a button when you select it, by pointer, keys or
   controller, and a quicker, brighter one when it does something. A still glow
-  stays for as long as it is selected. With `animations` off there is only the
-  still glow.
+  stays around the one thing under the pointer or with the focus; the current
+  category and an open `i` are only tinted. With `animations` off there is only
+  the still glow;
+- in a window under 450 pixels high the selected card is a little smaller, for
+  air around it.
 
 Classic and Modern need none of what follows. What the DMS design reads:
 
