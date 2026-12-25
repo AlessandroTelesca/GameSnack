@@ -714,11 +714,15 @@ at "game:steam:$((number + 1))"
 in_sight "after showing one"
 view_is ".hidden | index(\"${at#game:}\") == null" || die "still hidden: $at"
 jq -e ".hidden | index(\"${at#game:}\") == null" "$state" >/dev/null || die "still hidden in the file"
-# The wheel moves the list, and the focus stays.
-kept=$(focused)
+# The wheel moves the list, and the focus stays. The pointer is put there first:
+# one which moves onto a row gives it the focus, which is not the wheel's doing,
+# and whether this move counts as one depends on where the pointer was before.
 rect .view
+pointer move $((x + w / 2)) $((y + h / 2))
+sleep 0.3
+kept=$(focused)
 top=$(page | jq .contentY)
-pointer move $((x + w / 2)) $((y + h / 2)) scroll -1
+pointer scroll -1
 expect_page "scrolled back" ".contentY < $top and .focus == \"$kept\""
 pointer scroll 1
 expect_page "and on" ".contentY > $top - 1"

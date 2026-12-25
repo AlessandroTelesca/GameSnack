@@ -586,7 +586,10 @@ done
 set_to '{"backdrop": 1}' '.backdrop == 1'
 for scale in 1.5 1; do
     niri msg output winit scale "$scale" >/dev/null
-    read -r width height < <(niri msg --json outputs | jq -r '.winit.logical | "\(.width) \(.height)"')
+    # From the mode: what niri reports as the logical size is cut off, while a
+    # surface is as large as the rounded one.
+    read -r width height < <(niri msg --json outputs | jq -r '.winit | .logical.scale as $scale
+        | .modes[.current_mode] | "\(.width / $scale | round) \(.height / $scale | round)"')
     height=$((height - top))
     expect_shown "scale $scale" ".window == {w: $width, h: $height}"
     for game in 1 2 3; do
