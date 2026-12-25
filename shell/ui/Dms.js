@@ -1,4 +1,5 @@
 .pragma library
+.import "Colour.js" as Colour
 
 // What DankMaterialShell's files say, checked: anything which is missing or not
 // as expected is replaced. See DmsDesign.qml.
@@ -21,9 +22,6 @@ const own = {
     }
 };
 
-const white = { r: 1, g: 1, b: 1 };
-const black = { r: 0, g: 0, b: 0 };
-
 function isObject(value) {
     return value !== null && typeof value === "object" && !Array.isArray(value);
 }
@@ -34,31 +32,6 @@ function rgb(hex) {
         g: parseInt(hex.slice(3, 5), 16) / 255,
         b: parseInt(hex.slice(5, 7), 16) / 255
     };
-}
-
-// As WCAG has them.
-function luminance(colour) {
-    const linear = c => c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
-    return 0.2126 * linear(colour.r) + 0.7152 * linear(colour.g) + 0.0722 * linear(colour.b);
-}
-
-function contrast(one, other) {
-    const a = luminance(one), b = luminance(other);
-    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-}
-
-// "over" with the opacity "alpha" on "under", as it is drawn.
-function mix(over, under, alpha) {
-    const part = c => over[c] * alpha + under[c] * (1 - alpha);
-    return { r: part("r"), g: part("g"), b: part("b") };
-}
-
-// The least opacity with which "base" over whatever "behind" is keeps "ink"
-// readable on it, 1 if none does.
-function cover(base, behind, ink, ratio) {
-    for (let step = 0; step < 100; step++)
-        if (contrast(ink, mix(base, behind, step / 100)) >= ratio) return step / 100;
-    return 1;
 }
 
 function parsed(colours) {
@@ -76,9 +49,9 @@ function parsed(colours) {
 function colours(data, mode) {
     const given = isObject(data) && isObject(data.colors) ? data.colors[mode] : null;
     const found = isObject(given) ? parsed(given) : null;
-    if (found === null || contrast(found.on_surface, found.surface_container_highest) < 4.5
-            || contrast(found.on_surface_variant, found.surface_container) < 4.5
-            || contrast(found.on_primary, found.primary) < 3)
+    if (found === null || Colour.contrast(found.on_surface, found.surface_container_highest) < 4.5
+            || Colour.contrast(found.on_surface_variant, found.surface_container) < 4.5
+            || Colour.contrast(found.on_primary, found.primary) < 3)
         return null;
     return found;
 }

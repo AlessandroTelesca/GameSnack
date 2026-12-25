@@ -1,4 +1,5 @@
 import QtQuick
+import "Colour.js" as Colour
 import "Dms.js" as Dms
 
 // The design "dms": as DankMaterialShell draws, with its colours, light or dark,
@@ -15,14 +16,14 @@ Design {
     readonly property var given: Dms.options(files?.settings)
     readonly property var md: Dms.palette(files?.colors, light)
     // The wallpaper which is worst for the text.
-    readonly property var worst: light ? Dms.black : Dms.white
+    readonly property var worst: light ? Colour.black : Colour.white
     // Of panels and chips: DankMaterialShell's "popupTransparency", but no less
     // than keeps their text readable.
     readonly property real solid: {
         let least = given.transparency;
         for (const base of [md.surface_container, md.surface_container_high])
             for (const ink of [md.on_surface_variant, md.primary, md.error])
-                least = Math.max(least, Dms.cover(base, worst, ink, 4.6));
+                least = Math.max(least, Colour.cover(base, worst, ink, 4.6));
         return least;
     }
 
@@ -49,7 +50,7 @@ Design {
 
     shade: ground
     // More than the text needs in light: less of it is a grey haze.
-    shadeAlpha: Math.max(light ? 0.74 : 0.66, Dms.cover(md.surface, worst, md.on_surface, 4.8))
+    shadeAlpha: Math.max(light ? 0.74 : 0.66, Colour.cover(md.surface, worst, md.on_surface, 4.8))
     shadeSpan: 0.72
     shadeRise: 0.24
     shadeHold: 1
