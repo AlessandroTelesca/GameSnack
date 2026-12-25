@@ -170,8 +170,10 @@ pointer move "$cx" "$cy"
 wait_for "the first move" status_is '.selected == 2'
 
 start_probe
-# Floating in a corner, so that it covers nothing of GameSnack.
+# Floating low in height in a corner, so that it covers nothing of GameSnack: it
+# may keep the full height it had as a column, over the right end of the row.
 niri msg action move-window-to-floating
+niri msg action set-window-height 200
 niri msg action move-floating-window -x $((width - 340)) -y 0
 
 # Hover selects, and a click activates.
