@@ -120,7 +120,7 @@ Design {
     }
 
     // Under the ink of a button or chip, opaque enough to carry it.
-    readonly property real filling: Math.max(solid, Dms.cover(md.surface_container_highest, worst, md.on_surface_variant, 4.6))
+    readonly property real filling: Math.max(solid, Colour.cover(md.surface_container_highest, worst, md.on_surface_variant, 4.6))
 
     // Tabs are text over a line; chips and buttons are filled, the current one
     // with "primary". What may stand on the wallpaper also has an edge: a fill
