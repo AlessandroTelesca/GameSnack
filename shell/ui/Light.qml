@@ -40,6 +40,8 @@ Item {
         }
         fast = quick;
         run.restart();
+        const at = mapToItem(null, 0, 0);
+        Theme.style.lightStarted({ x: at.x, y: at.y, w: width, h: height, quick: quick });
     }
 
     function halt(): void {
@@ -76,7 +78,11 @@ Item {
         to: 1
         duration: (light.fast ? 440 : light.button?.quiet ? 900 : 760) * Theme.lightSlow
         easing.type: light.fast ? Easing.OutSine : Easing.InOutSine
+        onRunningChanged: Theme.style.lightsRunning += running ? 1 : -1
     }
+
+    // Also one which goes in the middle of its lap.
+    Component.onDestruction: if (run.running) run.stop()
 
     // The still glow: an edge and what spills from it, outwards, or inwards
     // where it would be cut.

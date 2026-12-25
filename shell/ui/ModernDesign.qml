@@ -29,8 +29,10 @@ Design {
     Component.onCompleted: look()
 
     function look(): void {
-        // Without a picture the last accent stays, as while nothing is shown.
-        if (art === "") return;
+        if (art === "") {
+            wanted = plain;
+            return;
+        }
         const found = known[art];
         if (found !== undefined) {
             wanted = found === "" ? plain : found;

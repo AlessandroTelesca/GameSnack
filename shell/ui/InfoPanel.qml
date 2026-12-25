@@ -10,6 +10,9 @@ Item {
     property bool favorite: false
     // Where the game is from, in words.
     property string source
+    // How wide the pane of facts may be, which in a narrow window is more than
+    // the logo and the title take.
+    property real room: width
     // The most room a logo may take.
     property real logoWidth
     property real logoHeight
@@ -63,7 +66,7 @@ Item {
 
         readonly property int padding: Math.round(panel.factSize * 0.9)
         readonly property int spacing: Math.round(panel.factSize * 2)
-        readonly property real share: Math.max(0, panel.width - 2 * padding - (panel.labels.length - 1) * spacing)
+        readonly property real share: Math.max(0, panel.room - 2 * padding - (panel.labels.length - 1) * spacing)
             / Math.max(1, panel.labels.length)
 
         visible: panel.labels.length > 0

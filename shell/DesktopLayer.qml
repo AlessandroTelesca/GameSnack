@@ -176,6 +176,11 @@ PanelWindow {
             });
         }
 
+        // The lights of the design "modern".
+        function lights(): string {
+            return JSON.stringify({ running: Theme.style.lightsRunning, started: Theme.style.lit });
+        }
+
         // What is open, beside the view.
         function ui(): string {
             const session = window.session;

@@ -41,6 +41,21 @@ Item {
             }
         }
 
+        // Where there is no picture at all, the first letter of the title, large
+        // and faint.
+        Text {
+            visible: wide.art === "generated"
+            anchors.right: parent.right
+            anchors.rightMargin: wide.margin
+            anchors.verticalCenter: parent.verticalCenter
+            text: (wide.game?.title ?? "").charAt(0).toUpperCase()
+            textFormat: Text.PlainText
+            color: "#1affffff"
+            font.family: Theme.font
+            font.pixelSize: Math.max(1, Math.round(parent.height * 0.95))
+            font.weight: Theme.bold
+        }
+
         // The cover blurred, as a ground for itself. Read small.
         Image {
             id: soft
@@ -89,12 +104,14 @@ Item {
             asynchronous: true
         }
 
-        // Under the logo, whatever the art is like.
+        // Under the logo, whatever the art is like. A title in letters needs
+        // more of it, and higher up.
         Rectangle {
             anchors.fill: parent
             gradient: Gradient {
-                GradientStop { position: 0.4; color: "#00000000" }
-                GradientStop { position: 1; color: "#b8000000" }
+                GradientStop { position: wide.logoShown ? 0.4 : 0.2; color: "#00000000" }
+                GradientStop { position: wide.logoShown ? 0.7 : 0.55; color: wide.logoShown ? "#5c000000" : "#a0000000" }
+                GradientStop { position: 1; color: "#cc000000" }
             }
         }
 

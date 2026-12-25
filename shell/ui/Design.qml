@@ -218,6 +218,14 @@ QtObject {
     property Component decoration: null
     // The decoration which is running its light, so that there is one at a time.
     property Item lapping: null
+    // For the tests: how many lights are running, and the last ones which have
+    // started, the latest last: [{x, y, w, h, quick}].
+    property int lightsRunning: 0
+    property var lit: []
+
+    function lightStarted(light: var): void {
+        lit = lit.concat([light]).slice(-12);
+    }
 
     // ---------------------------------------------------------------- settings
     // As parts of the size of the text: around the page, above and below what

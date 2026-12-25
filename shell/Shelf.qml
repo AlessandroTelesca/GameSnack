@@ -462,6 +462,7 @@ Item {
         height: Math.max(0, Math.min(play.y - Math.round(shelf.height * 0.026), Math.round(shelf.height * 0.42)))
         y: play.y - Math.round(shelf.height * 0.026) - height
         visible: !(details.visible && shelf.stacked)
+        room: Math.max(width, shelf.width - 2 * shelf.margin - (shelf.stacked ? 0 : shelf.detailsWidth + shelf.gap))
         game: shelf.shown
         favorite: shelf.shown?.favorite ?? false
         source: !shelf.shown ? "" : shelf.shown.source === "manual" ? "Added by you"
