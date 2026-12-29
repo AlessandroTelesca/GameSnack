@@ -1,6 +1,7 @@
 import QtQuick
 
-// The art of one game over the wallpaper, faded into what is behind it,
+// The art of one game over the wallpaper, faded into what is behind it (at the
+// bottom instead of the top with the covers at the top),
 // crossfading to the next one. Behind it, over the whole item, the ground: the
 // same picture blurred and darkened, which takes the place of the wallpaper as
 // far as the settings say (Theme). Two layers take turns; the one out of sight
@@ -143,14 +144,16 @@ Item {
     Item {
         id: area
         x: hero.upright ? 0 : Math.round(hero.width * 0.2)
+        // Turned over with the rest: at the bottom, behind the text.
+        y: Theme.turned ? hero.height - height : 0
         width: hero.width - x
         height: Math.round(hero.upright ? Math.min(hero.height * 0.5, hero.width * 0.8) : hero.height * 0.74)
         opacity: Theme.artCover
 
-        // Runs to the top, and off the right edge of a wide window; fades to
-        // nothing towards the other sides. A fade at the top, however short,
-        // would be a bright line along the edge of the screen on a bright
-        // wallpaper. The ramps are linear: where the mask is applied they are
+        // Runs to the top, or turned to the bottom, and off the right edge of a
+        // wide window; fades to nothing towards the other sides. A fade at that
+        // edge, however short, would be a bright line along the edge of the
+        // screen on a bright wallpaper. The ramps are linear: where the mask is applied they are
         // smoothed (HeroLayer).
         Canvas {
             id: edges
@@ -161,6 +164,8 @@ Item {
             // Whether the art of a tall window runs off its right edge.
             readonly property bool bleeds: Theme.style.artBleeds
             onBleedsChanged: requestPaint()
+            readonly property bool turned: Theme.turned
+            onTurnedChanged: requestPaint()
             onPaint: {
                 const context = getContext("2d");
                 const ramp = (from, to, x) => Math.max(0, Math.min(1, (x - from) / (to - from)));
@@ -175,7 +180,8 @@ Item {
                      : bleeds ? x => ramp(0, 0.56, x) : x => ramp(0, 0.56, x) * (1 - ramp(0.74, 1, x)));
                 context.fillRect(0, 0, width, height);
                 context.globalCompositeOperation = "destination-in";
-                fill(context.createLinearGradient(0, 0, 0, height), y => 1 - ramp(0.42, 1, y));
+                fill(context.createLinearGradient(0, 0, 0, height),
+                     turned ? y => ramp(0, 0.58, y) : y => 1 - ramp(0.42, 1, y));
                 context.fillRect(0, 0, width, height);
             }
         }

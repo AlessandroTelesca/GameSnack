@@ -436,7 +436,7 @@ press Down
 wait_for "a row in focus" page_is '.rows | any(.focused and .id == "design")'
 dark "the page"
 before=$(laps)
-press Down Down Down Down Down
+press Down Down Down Down Down Down
 wait_for "the switch in focus" page_is '.rows | any(.focused and .id == "animations")'
 lit "$before" false "$(page | jq -c '.rows[] | select(.id == "animations") | .rect')" "a row in focus"
 dark "a row in focus"
@@ -532,7 +532,7 @@ done
 pointer move 3 3
 # Up from the last row to the first and on to the tabs, where the keys are on
 # the current one.
-press Up Up Up Up Up Up
+press Up Up Up Up Up Up Up
 wait_for "the first row" page_is '.rows | any(.focused and .id == "monitor")'
 dark "the first row"
 tab=$(of_page '.tabs[0].rect')

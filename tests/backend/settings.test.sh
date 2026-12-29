@@ -160,6 +160,16 @@ for value in '"neon"' '"DMS"' '""' 1 true '[]'; do
     refused 65 design "{\"design\": $value}"
 done
 has "what it must be" "$err" "design must be dms, classic or modern"
+for value in '"left"' '"Top"' '""' 0 -1 true '[]'; do
+    refused 65 cardPosition "{\"cardPosition\": $value}"
+done
+has "what it must be" "$err" "cardPosition must be bottom or top"
+for value in top bottom; do
+    ok "{\"cardPosition\": \"$value\"}"
+    eq "cardPosition $value" "\"$value\"" "$(content .cardPosition)"
+done
+ok '{"cardPosition": null}'
+eq "cardPosition removed with null" false "$(content 'has("cardPosition")')"
 for value in dms modern classic; do
     ok "{\"design\": \"$value\"}"
     eq "design $value" "\"$value\"" "$(content .design)"
@@ -443,7 +453,8 @@ eq "defaults" '["DP-2",true,true,"","dms",1,0.5,true,{},"accept","back"]' \
         .animations, .sources, .buttons.a, .buttons.b]' <<<"$out")"
 eq "designs" '["dms","classic","modern"]' "$(jq -c .designs <<<"$out")"
 eq "lights" '["circle","pulse","breathe","still"]' "$(jq -c .lights <<<"$out")"
-eq "new defaults" '[null,"circle"]' "$(jq -c '.defaults | [.selectedSize, .light]' <<<"$out")"
+eq "new defaults" '[null,"bottom","circle"]' "$(jq -c '.defaults | [.selectedSize, .cardPosition, .light]' <<<"$out")"
+eq "positions" '["bottom","top"]' "$(jq -c .positions <<<"$out")"
 eq "ranges" '{"cardSize":[0.7,1.5],"selectedSize":[0.7,1.5],"backdrop":[0,1]}' \
     "$(jq -c .ranges <<<"$out")"
 run bash "$settings_sh"

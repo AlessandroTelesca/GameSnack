@@ -8,8 +8,8 @@ desktop, never as a window. There you
 
 - choose the monitor (GameSnack asks to keep it, and goes back after 15 s if you
   don't),
-- choose the [design](#designs), the [size of the
-  covers](#sizes-of-the-covers), how much of your wallpaper shows,
+- choose the [design](#designs), the [size and position of the
+  covers](#size-and-position-of-the-covers), how much of your wallpaper shows,
   and animations; with `modern` also the [light](#the-light-of-modern),
 - choose whether controls work on an empty desktop, and which launchers are
   listed,
@@ -66,13 +66,18 @@ chosen one. Without matugen it does not write the file, and GameSnack uses its
 own colours, or those still in the file from before. Colours in which text could
 not be read are not taken either.
 
-## Sizes of the covers
+## Size and position of the covers
 
 In every design, under **Display**:
 
 - **Size of the other covers** (`cardSize`) and **Size of the selected cover**
   (`selectedSize`), each from 70% to 150%. Until you set the second it follows
   the first; `Reset` on it brings that back.
+- **Position of the cards** (`cardPosition`): **Bottom**, or **Top**, which turns
+  the screen over. The covers are then at the top, and below them, in this order,
+  the line which tells where you are in the list, the categories, the logo and
+  the facts, and the buttons; the large picture moves to the bottom. The key
+  hints stay where they are, and keys and pad work as before.
 
 What is too large for your window is cut to what fits: covers grow only as far
 as the facts keep their room, which in a low window is not at all.
@@ -103,7 +108,7 @@ optional. The settings page writes it through `backend/settings.sh`, which keeps
 keys it does not know and leaves the file readable by you alone (0600).
 
 ```json
-{ "output": "DP-2", "selectedSize": 1.2, "light": "breathe", "sources": { "heroic": false } }
+{ "output": "DP-2", "selectedSize": 1.2, "cardPosition": "top", "light": "breathe", "sources": { "heroic": false } }
 ```
 
 | Key | Default | Meaning |
@@ -111,8 +116,9 @@ keys it does not know and leaves the file readable by you alone (0600).
 | `output` | `"DP-2"` | the output to show on (see `niri msg outputs`); while it is not connected, nothing is shown |
 | `autoNavigation` | `true` | navigation mode turns on by itself on the empty desktop |
 | `design` | `"dms"` | how it looks, see [Designs](#designs): `"dms"`, `"classic"` or `"modern"` |
-| `cardSize` | `1` | size of the covers which are not selected, from `0.7` to `1.5`, see [above](#sizes-of-the-covers) |
+| `cardSize` | `1` | size of the covers which are not selected, from `0.7` to `1.5`, see [above](#size-and-position-of-the-covers) |
 | `selectedSize` | as `cardSize` | size of the selected cover, from `0.7` to `1.5` |
+| `cardPosition` | `"bottom"` | where the covers are, see [above](#size-and-position-of-the-covers): `"bottom"` or `"top"` |
 | `light` | `"circle"` | in the design `modern`, what happens round a selected card or button: `"circle"`, `"pulse"`, `"breathe"` or `"still"`, see [above](#the-light-of-modern) |
 | `backdrop` | `0.5` | how much the pictures cover the wallpaper, from `0` (only the wallpaper) over `0.5` (the large picture fades into the wallpaper) to `1` (only the game's picture); the page shows the reverse, the share of wallpaper |
 | `animations` | `true` | `false`: nothing moves or fades |

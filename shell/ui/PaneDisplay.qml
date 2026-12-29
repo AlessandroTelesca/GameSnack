@@ -5,7 +5,7 @@ Pane {
 
     key: "display"
     title: "Display"
-    ids: ["monitor", "design", "light", "cardSize", "selectedSize", "backdrop", "animations"]
+    ids: ["monitor", "design", "light", "cardSize", "selectedSize", "cardPosition", "backdrop", "animations"]
 
     readonly property Pane monitors: PaneMonitors { page: pane.page }
 
@@ -70,6 +70,17 @@ Pane {
                 detail: page.sizeSet() ? "" : "As the other covers.",
                 set: size => page.put("selectedSize", size),
                 reset: page.sizeSet() ? () => page.restore("selectedSize") : undefined
+            };
+        }
+        case "cardPosition": {
+            const value = page.value("cardPosition");
+            return {
+                kind: "choice", label: "Position of the cards", value: value,
+                options: [{ value: "top", label: "Top" }, { value: "bottom", label: "Bottom" }],
+                detail: "At the top the rest of the screen stands below them.",
+                enabled: prefs.writable,
+                set: position => page.put("cardPosition", position),
+                reset: value !== prefs.defaults.cardPosition ? () => page.restore("cardPosition") : undefined
             };
         }
         // The setting says how much the pictures cover; here it is what is left.

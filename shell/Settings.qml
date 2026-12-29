@@ -26,12 +26,14 @@ Scope {
     readonly property var ranges: ({ cardSize: [0.7, 1.5], selectedSize: [0.7, 1.5], backdrop: [0, 1] })
     // How it can look, see Theme.
     readonly property var designs: ["dms", "classic", "modern"]
+    // Where the row of covers is, see Shelf.qml.
+    readonly property var positions: ["bottom", "top"]
     // What happens round a selected card or button of "modern", see ui/Light.qml.
     readonly property var lights: ["circle", "pulse", "breathe", "still"]
     readonly property var defaults: ({
         output: "DP-2", autoNavigation: true, onlineArtwork: true, steamGridDbKey: "",
         cardSize: 1, selectedSize: null, backdrop: 0.5, animations: true, design: "dms",
-        light: "circle", sources: {}, buttons: buttonDefaults
+        cardPosition: "bottom", light: "circle", sources: {}, buttons: buttonDefaults
     })
 
     // The values in effect.
@@ -53,6 +55,7 @@ Scope {
     // made for another first (shell.qml).
     property string design: ""
     property string light: defaults.light
+    property string cardPosition: defaults.cardPosition
     // Launchers which are not shown are false here; see sourceOn().
     property var sources: ({})
     // Every button with its action.
@@ -153,6 +156,8 @@ Scope {
             return value === null || isKey(value);
         case "light":
             return lights.includes(value);
+        case "cardPosition":
+            return positions.includes(value);
         case "selectedSize":
             if (value === null) return true;
         // falls through
@@ -186,6 +191,7 @@ Scope {
         const chosen = value("selectedSize");
         selectedSizeSet = chosen !== null;
         selectedSize = selectedSizeSet ? chosen : cardSize;
+        cardPosition = value("cardPosition");
         light = value("light");
         backdrop = value("backdrop");
         animations = value("animations");

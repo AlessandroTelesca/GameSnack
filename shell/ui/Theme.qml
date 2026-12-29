@@ -45,6 +45,9 @@ Singleton {
     // cover the wallpaper.
     property real cardSize: 1
     property real selectedSize: 1
+    // The covers at the top and everything else below them: "cardPosition" of
+    // the settings.
+    property bool turned: false
     // What happens round what is selected in "modern": "light" of the settings,
     // which in a design is something else.
     property string lightStyle: "circle"

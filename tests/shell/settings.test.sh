@@ -168,14 +168,14 @@ wait_for "the surface" surface_up
 wait_for "the games" status_is '.games == 3'
 expect_got "the defaults" '.output == "winit" and (.autoNavigation | not) and .onlineArtwork and .cardSize == 1
     and .backdrop == 0.5 and .animations and .design == "dms" and .theme.design == "dms" and .sources == {} and (.hasArtworkKey | not) and .ignored == []
-    and .selectedSize == 1 and (.selectedSizeSet | not) and .light == "circle"
+    and .selectedSize == 1 and (.selectedSizeSet | not) and .cardPosition == "bottom" and (.theme.turned | not) and .light == "circle"
     and .theme.selectedSize == 1 and .theme.light == "circle" and .theme.awake
     and .fileError == "" and .writable and (.busy | not) and .error == ""
     and .buttons.a == "accept" and .pad == .buttons and .theme.move == 170
     and (.outputs | length == 1 and .[0].name == "winit" and (.[0] | has("model")))'
 # The same rules on both sides.
 [[ $(s rules | grep -m1 '^{' | jq -Sc .) == "$(bash "$REAL_SETTINGS" --json defaults |
-    jq -Sc '{defaults, designs, lights, ranges, actions, fixed, required}')" ]] ||
+    jq -Sc '{defaults, designs, lights, positions, ranges, actions, fixed, required}')" ]] ||
     die "the shell and settings.sh disagree: $(s rules) $(bash "$REAL_SETTINGS" --json defaults)"
 
 # ------------------------------------------------------------------ each one, and back
@@ -204,6 +204,17 @@ change '{"selectedSize": null, "cardSize": null}'
 expect_got "it follows again" '.selectedSize == 1 and (.selectedSizeSet | not)'
 expect_shown "as before again" "($own) == $chosen and .cards[-1].hit.w == $plain"
 in_file 'has("selectedSize") | not'
+
+# Where the covers are.
+usual=$(report | jq '[.cards[].hit.y] | min')
+change '{"cardPosition": "top"}'
+expect_got "on top" '.cardPosition == "top" and .theme.turned'
+expect_shown "the covers on top" "([.cards[].hit.y] | min) < $usual / 2"
+in_file '.cardPosition == "top"'
+change '{"cardPosition": null}'
+expect_got "below" '.cardPosition == "bottom" and (.theme.turned | not)'
+expect_shown "where they were" "([.cards[].hit.y] | min) == $usual"
+in_file 'has("cardPosition") | not'
 
 # The light of "modern".
 change '{"light": "breathe"}'
@@ -347,26 +358,26 @@ change '{"buttons": null}'
 
 : >"$log"
 bad='{"output":"winit","autoNavigation":"perhaps","onlineArtwork":"never","cardSize":"HUGE-VALUE",'
-bad+='"selectedSize":1.6,"light":"DISCO-VALUE","backdrop":0.4,"animations":false,"sources":{"beta":false},"buttons":{"a":"FLY-VALUE"},'
+bad+='"selectedSize":1.6,"light":"DISCO-VALUE","cardPosition":"UP-VALUE","backdrop":0.4,"animations":false,"sources":{"beta":false},"buttons":{"a":"FLY-VALUE"},'
 bad+='"steamGridDbKey":"'$key' with spaces"}'
 by_hand "$bad"
 # The good ones count.
 expect_got "one bad value costs itself" '.output == "winit" and .autoNavigation and (.onlineArtwork | not)
-    and .cardSize == 1 and .selectedSize == 1 and .light == "circle" and .backdrop == 0.4 and (.animations | not) and .sources == {beta: false}
+    and .cardSize == 1 and .selectedSize == 1 and .cardPosition == "bottom" and .light == "circle" and .backdrop == 0.4 and (.animations | not) and .sources == {beta: false}
     and .buttons.a == "accept" and (.hasArtworkKey | not) and .fileError == ""
-    and .ignored == ["autoNavigation","onlineArtwork","steamGridDbKey","cardSize","selectedSize",
+    and .ignored == ["autoNavigation","onlineArtwork","steamGridDbKey","cardSize","selectedSize","cardPosition",
         "light","buttons"]'
 wait_for "automatic mode, the default" status_is '.nav'
-for name in autoNavigation onlineArtwork cardSize selectedSize light buttons steamGridDbKey; do
+for name in autoNavigation onlineArtwork cardSize selectedSize cardPosition light buttons steamGridDbKey; do
     (($(lines "$log" "has an invalid \"$name\"") == 1)) || die "expected one line about $name"
 done
-(($(lines "$log" "gamesnack: settings: ") == 7)) || die "other lines about the settings"
-! grep -qE "HUGE-VALUE|FLY-VALUE|DISCO-VALUE|$key|perhaps|never" "$log" || die "a value in the log"
+(($(lines "$log" "gamesnack: settings: ") == 8)) || die "other lines about the settings"
+! grep -qE "HUGE-VALUE|FLY-VALUE|DISCO-VALUE|UP-VALUE|$key|perhaps|never" "$log" || die "a value in the log"
 # The same file again, and a new one with one of them put right.
 by_hand "$bad "
 sleep 0.5
-(($(lines "$log" "has an invalid") == 7)) || die "said again"
-change '{"cardSize": 1.2, "autoNavigation": false, "selectedSize": null, "light": null}'
+(($(lines "$log" "has an invalid") == 8)) || die "said again"
+change '{"cardSize": 1.2, "autoNavigation": false, "selectedSize": null, "cardPosition": null, "light": null}'
 expect_got "put right" '.cardSize == 1.2 and .ignored == ["onlineArtwork","steamGridDbKey","buttons"]'
 change '{"buttons": {"x": "details"}, "onlineArtwork": null, "steamGridDbKey": null}'
 expect_got "all right" '.ignored == []'

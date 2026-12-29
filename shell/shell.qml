@@ -167,6 +167,11 @@ ShellRoot {
     }
     Binding {
         target: Theme
+        property: "turned"
+        value: settings.cardPosition === "top"
+    }
+    Binding {
+        target: Theme
         property: "lightStyle"
         value: settings.light
     }
@@ -346,7 +351,7 @@ ShellRoot {
                 output: settings.output, autoNavigation: settings.autoNavigation,
                 onlineArtwork: settings.onlineArtwork, cardSize: settings.cardSize, backdrop: settings.backdrop,
                 selectedSize: settings.selectedSize, selectedSizeSet: settings.selectedSizeSet,
-                light: settings.light,
+                cardPosition: settings.cardPosition, light: settings.light,
                 animations: settings.animations, design: settings.design, sources: settings.sources, buttons: settings.buttons,
                 hasArtworkKey: settings.hasArtworkKey, ignored: settings.ignored, fileError: settings.fileError,
                 writable: settings.writable, writeProblem: settings.writeProblem, busy: settings.busy,
@@ -354,7 +359,7 @@ ShellRoot {
                 outputs: settings.outputs,
                 // As drawn and as the pad is read.
                 theme: { animations: Theme.animations, move: Theme.move, cardSize: Theme.cardSize,
-                    selectedSize: Theme.selectedSize, light: Theme.lightStyle,
+                    selectedSize: Theme.selectedSize, turned: Theme.turned, light: Theme.lightStyle,
                     awake: Theme.awake, backdrop: Theme.backdrop, design: Theme.design },
                 pad: padController.buttons
             });
@@ -365,7 +370,7 @@ ShellRoot {
             return JSON.stringify({
                 defaults: settings.defaults, ranges: settings.ranges, actions: settings.actionNames,
                 fixed: settings.fixedButtons, required: settings.requiredActions, designs: settings.designs,
-                lights: settings.lights
+                lights: settings.lights, positions: settings.positions
             });
         }
 

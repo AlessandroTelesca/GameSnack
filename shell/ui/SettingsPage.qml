@@ -18,8 +18,9 @@ Item {
     required property var own
     // The Controller.
     required property var controller
-    // Where the row of covers begins.
-    required property real rowTop
+    // The edge of the row of covers which a tall window stands the page on, or,
+    // with the covers at the top, hangs it from.
+    required property real rowEdge
     // A row has been acted on, for a design which shows it.
     signal acted(id: string)
     // Takes the pointer; a direct child of the window's origin, for the mask.
@@ -80,7 +81,7 @@ Item {
     readonly property var names: ({
         output: "Monitor", autoNavigation: "Controls work on an empty desktop",
         onlineArtwork: "Download missing pictures", steamGridDbKey: "API key", cardSize: "Size of the other covers",
-        selectedSize: "Size of the selected cover",
+        selectedSize: "Size of the selected cover", cardPosition: "Position of the cards",
         backdrop: "Wallpaper through the pictures", animations: "Animations",
         sources: "Launchers", buttons: "Controller", design: "Design", light: "Light"
     })
@@ -559,14 +560,18 @@ Item {
         width: sheet.upright ? sheet.width - 2 * sheet.margin
             : Math.round(Math.min(sheet.width - 2 * sheet.margin,
                 Math.max(sheet.textSize * 30, sheet.unit * 0.66, sheet.tabsNeed)))
-        // In a tall window it stands on the covers and leaves the art above it.
+        // In a tall window it stands on the covers and leaves the art above it, or
+        // the other way round.
+        readonly property real beyond: Theme.turned ? sheet.height - sheet.rowEdge : sheet.rowEdge
         height: sheet.upright
             ? Math.round(Math.min(sheet.textSize * 40,
-                                  Math.max(sheet.textSize * 30, sheet.rowTop - 2 * sheet.margin),
+                                  Math.max(sheet.textSize * 30, beyond - 2 * sheet.margin),
                                   sheet.height - 2 * sheet.margin))
             : sheet.height - 2 * sheet.margin
         x: sheet.upright ? sheet.margin : sheet.width - width - sheet.margin
-        y: sheet.upright ? Math.max(sheet.margin, Math.round(sheet.rowTop) - sheet.margin - height) : sheet.margin
+        y: !sheet.upright ? sheet.margin : Theme.turned
+            ? Math.min(sheet.height - sheet.margin - height, Math.round(sheet.rowEdge) + sheet.margin)
+            : Math.max(sheet.margin, Math.round(sheet.rowEdge) - sheet.margin - height)
         radius: Theme.style.radius("panel", height, sheet.textSize)
         // Nearly opaque: covers showing through a panel this large distract.
         color: Theme.style.frost ? "transparent" : sheet.paper

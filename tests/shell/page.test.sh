@@ -619,6 +619,23 @@ at cardSize
 press Delete
 filed 'has("cardSize") | not'
 
+# Where the covers are.
+to cardPosition
+expect_page "at the bottom" "$(row cardPosition).value == \"bottom\" and $(row cardPosition).reset == null
+    and [$(row cardPosition).choices[] | .label] == [\"Top\", \"Bottom\"]"
+height=$(report | jq '[.cards[].hit.y] | min')
+press Left
+filed '.cardPosition == "top"'
+expect_shown "the covers on top" "([.cards[].hit.y] | min) < $height / 2"
+press Right
+filed '.cardPosition == "bottom"'
+expect_shown "below again" "([.cards[].hit.y] | min) == $height"
+press Left
+filed '.cardPosition == "top"'
+press Delete
+filed 'has("cardPosition") | not'
+expect_shown "as it was" "([.cards[].hit.y] | min) == $height"
+
 # Tab goes down as Down does, Shift+Tab up.
 to cardSize
 press Tab
@@ -626,7 +643,7 @@ at selectedSize
 spare
 wtype -k "$spare_key" -M shift -k Tab -m shift
 at cardSize
-press Down Down
+press Down Down Down
 at backdrop
 expect_page "the default in words" "$(row backdrop).value == \"50%\""
 press Left
@@ -955,7 +972,7 @@ deliver "press right" "repeat right" "repeat right" "release right"
 filed '.cardSize == 1.15'
 tap x y
 filed 'has("cardSize") | not'
-tap down down right
+tap down down down right
 filed '.backdrop == 0.9'
 tap left
 filed '.backdrop == 1'
