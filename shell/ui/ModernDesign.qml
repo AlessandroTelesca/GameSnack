@@ -126,8 +126,8 @@ Design {
     peekCut: true
     peekOpacity: 0.22
     peekBefore: true
-    glowDrop: 0.01
-    glowBlur: 0.3
+    glowDrop: 0.008
+    glowBlur: 0.2
 
     function coverScale(offset: int): real {
         const away = Math.abs(offset);
@@ -176,7 +176,7 @@ Design {
     ringEdge: "#73000000"
     restLine: "#52ffffff"
     coverShadow: "#78000000"
-    coverShadowSelected: paint(accent, 0.62)
+    coverShadowSelected: paint(accent, 0.4)
     coverDimColor: "#06060c"
     badge: paint(tint, glass)
     badgeEdge: "#40ffffff"
@@ -236,9 +236,8 @@ Design {
     playHover: accentBright
     buttonShadow: "#73000000"
 
-    decoration: Component {
-        Light {}
-    }
+    buttonRing: 2
+    cardLight: true
 
     // ---------------------------------------------------------------- settings
     pagePadding: 1.15

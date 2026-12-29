@@ -48,10 +48,6 @@ Item {
     signal searchAsked
     signal searchCleared
 
-    function flashField(): void {
-        lit.flash();
-    }
-
     function turnWheel(delta: real): void {
         if (delta * wheelTurn < 0) wheelTurn = 0;
         wheelTurn += delta;
@@ -261,13 +257,6 @@ Item {
         color: Theme.style.barField
         border.width: bar.typing ? Math.max(1, Math.round(bar.textSize * 0.09)) : 1
         border.color: bar.typing ? Theme.accent : Theme.edge
-
-        Decor {
-            id: lit
-            radius: field.radius
-            focused: bar.typing
-            ownFocus: true
-        }
 
         Press {
             anchors.fill: parent

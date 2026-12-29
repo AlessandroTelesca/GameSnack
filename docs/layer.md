@@ -637,23 +637,15 @@ there), an option in `PaneDisplay.qml`, and the docs and tests.
 | the row | `coverGap`, `coverLift` (0 stands on the floor, 1 lifts the small ones to the top of the selected one), `coverFade(offset)`, `coverShade(offset)`, `coverLead` (covers kept before the selected one while keys or wheel step, -1 for scrolling only as needed), `peekOpacity`, `peekBefore` and `peekCut` (the one after the row is cut by the window's edge), `coverTilt`, `moveTime`, `hoverHold` (how far, in card widths, the pointer has to go on from where it selected before it selects again) |
 | a low window | `selectedScale(height)` (instead of `coverScale(0)`), `gapLeast(height, reach)`, `barAir(height)` |
 | the settings page | `tabPadding(textSize)`, `rowRingWidth(textSize)`, `rowIndent(textSize)` and the colours and paddings of rows |
-| more | `wideCard` (the selected card shows `WideCover.qml` and has the decoration too, and the facts are one pane without logo and title), `frost` (panels draw `Frost.qml`), `artBlur`, `artBleeds` (the art of a tall window runs off its right edge), `wideTrack`, `factStar`, `arrowIcons` and `awayIcon` |
-| buttons | `hoverLayer`, `pressLayer`, `focusLayer`, and `decoration` |
+| more | `wideCard` (the selected card shows `WideCover.qml`, and the facts are one pane without logo and title), `cardLight` (that card has `Light.qml`), `frost` (panels draw `Frost.qml`), `artBlur`, `artBleeds` (the art of a tall window runs off its right edge), `wideTrack`, `factStar`, `arrowIcons` and `awayIcon` |
+| buttons | `hoverLayer`, `pressLayer`, `focusLayer`, and `buttonRing` |
 
 `ui/Decor.qml` lies on every chip, the play button, every close button and the
-settings rows, over the fill and under the contents, in a design with `wideCard`
-also on the selected card, and on the search field. It draws the state layer,
-and makes the `decoration` of the design, if there is one, with a property
-`button`: the Decor, with `radius`, `ink`, `hovered`, `pressed` (by the
-pointer), `focused`, `calm` (its focus says what Enter does, not where the input
-is: the play button, which has neither halo nor lap from it), `marked` (the
-current one of several), `inset` (it is cut at its edges: a settings row, which
-has a ring of its own) and `quiet` (a cover),
-and a signal `flashed` for what is done without a press: Enter, the pad, a key.
-A decoration may animate, but has to stand still at rest (no frames; the light
-"breathe" of `modern`, which the user asks for, is the one exception), and not
-move at all with `Theme.animations` off. The Decor also has `resting`: a cover
-which is selected while the input is elsewhere.
+settings rows, over the fill and under the contents. It draws the state layer
+and, in a design with a `buttonRing`, a plain still outline in the accent colour
+on a button under the pointer or with the focus; on a fill of the accent it
+stands 2 px off the edge. Rows and the chips in them get none, as a row has its
+own ring.
 
 **`dms`** (`ui/DmsDesign.qml`) is Material 3 as DankMaterialShell draws it: flat
 surfaces of the `surface_container` family, corners from `cornerRadius`, the
@@ -703,34 +695,23 @@ widgets, and the theme by name (the colours are in `dms-colors.json`).
   pixels; `Colour.accent` picks a colour of it, with saturation and lightness kept
   in a range. A game without a picture gives the colour it is drawn in. It
   changes over 450 ms.
-- **Light** (`ui/Light.qml`, its decoration): one lap of 0.76 s round a button's
-  outline when the pointer comes onto it or the keys or the pad bring the focus to
-  it (0.9 s on a card, when it is selected), of 0.44 s with a flash when it does
-  something or becomes the current one. A button which comes under a resting
-  pointer has none: `DesktopLayer.qml` notes when the pointer moves
-  (`Design.pointerMovedAt`), and the focus which a moving or pressing pointer
-  brings is no arrival of its own. A still glow stays only where the input is,
-  under the pointer or with the focus; a marked chip is tinted instead
-  (`chipFill`), and a settings row has its ring. Only one selection lap runs at a
-  time; a press and what it does make one. The running light is a band of the
-  outline in parts, four sides and four corners (`ui/LightBand.qml`), filled
-  with a gradient whose ends move with it, so that it falls off in one piece
-  from head to tail without a custom shader. It exists only while it runs, so at
-  rest no frame is drawn, and with `Theme.animations` off there is none.
-  That is `light` `"circle"`, the default. The others draw no band:
-  - `"pulse"`: in the place of a lap a glow round the whole edge (an edge and
-    rings, drawn once) swells twice over 1.4 s (1.6 s on a card), for a press
-    once, brighter, in 0.52 s. It counts as a light as a lap does.
-  - `"breathe"`: nothing on arrival. The same glow goes from full down to 18%
-    and back in 3 s for as long as the thing is under the pointer or has the
-    focus of the keys, and for the selected card in navigation mode or under
-    the pointer. One at a time (`Theme.breather`: a button before a cover, the
-    last first). Only its opacity changes, by a timer at 30 steps a second, so
-    there are about 30 frames a second and no blur is made anew. It stops while
-    GameSnack is put away, without animations, and while the workspace of its
-    output has a window, as niri tells (`Theme.awake`).
-  - `"still"`: nothing but the still glow. A press has a flash in all but this
-    one.
+- **Light** (`ui/Light.qml`), on the selected card and nowhere else. It plays
+  once as another game becomes the selected one: `Shelf.qml` notes that
+  (`due`), and the card's light takes it, so that nothing else plays it again,
+  neither navigation mode, a panel, a setting, showing GameSnack again nor the
+  pointer on that card. A card left behind stops. A press or a start gives a
+  quick one with a flash (0.44 s, for `glow` 0.52 s).
+  - `"circle"`, the default: one lap of 0.9 s round the outline. The running
+    light is a band of the outline in parts, four sides and four corners
+    (`ui/LightBand.qml`), filled with a gradient whose ends move with it, so
+    that it falls off in one piece from head to tail without a custom shader.
+  - `"glow"`: rings outside the edge, drawn once, which fade in and out over 3 s
+    as one swell. They reach 4% of the card's height, at most 24 px.
+  - `"still"`: nothing.
+
+  Either exists only while it runs, so at rest no frame is drawn, and with
+  `Theme.animations` off there is none. The still glow of the selected card is
+  its coloured shadow (`coverShadowSelected`, `glowBlur`).
 
 ## The library: scanning and launching
 
@@ -841,7 +822,7 @@ out. The shell reads it (`Settings.qml`), as do `scan.sh` (`sources`) and
 | `outline` | 0 to 2 | `1` | factor for the ring round the selected cover, see below |
 | `design` | `"dms"`, `"classic"`, `"modern"` | `"dms"` | how everything looks, see [Designs](#designs) |
 | `cardPosition` | `"bottom"`, `"top"` | `"bottom"` | where the row of covers is, see below |
-| `light` | `"circle"`, `"pulse"`, `"breathe"`, `"still"` | `"circle"` | in `modern`, the light round what is selected |
+| `light` | `"circle"`, `"glow"`, `"still"` | `"circle"` | in `modern`, the light round the selected card; `pulse` and `breathe` are read as `glow` |
 | `backdrop` | 0 to 1 | `0.5` | how much the pictures cover the wallpaper |
 | `animations` | `true`, `false` | `true` | `false`: nothing moves or fades |
 | `sources` | `{"<adapter>": false}` | all on | a launcher which is off is not scanned and its games are not listed; a change starts a scan |
@@ -867,8 +848,7 @@ read, gives all defaults and one line; for the scan it means every launcher.
   (`ringWidth` of `Theme.qml`), at least a pixel while above 0; the gaps, the
   room above the row and the line follow. At 0 neither ring nor gap nor the dark
   edge outside them is drawn, in navigation mode the cover has the hairline it
-  has at rest (`bareLine`), and the glow of `pulse` and `breathe` on a cover is
-  without its pale edge. Buttons and settings rows keep their rings.
+  has at rest (`bareLine`). Buttons and settings rows keep their rings.
 - **`cardPosition`** at `top` (`turned` in `Theme.qml` and `Shelf.qml`) puts the
   categories with the gear and the arrow at the upper edge, as far from it as the
   hints are from the lower one, under them the line which tells where the row is,
@@ -1184,11 +1164,6 @@ Measured over the whole process tree (`qs`, `niri msg event-stream`,
 | a monitor on trial, with a pad | 0.56% | 1 a second, the countdown |
 | under a window, fullscreen or not; output missing; a launch waiting | 0 (no helper) | 0 |
 
-The one exception is the light `breathe` of the design `modern`: while something
-is selected and can be seen it draws about 30 frames a second, the opacity of a
-picture already made. Put away, under a window, or with animations off it is 0
-again. Its CPU has not been measured.
-
 The pad was a virtual one of SDL. Memory is about 250 MiB (PSS), nearly all of
 it `qs`. It does not grow with use: after 1400 steps through the shelf, 100
 openings of the settings page with a form, 100 times navigation off and on and
@@ -1319,9 +1294,7 @@ works.
   it.
 - At rest nothing is drawn: no frames, no Wayland messages, the event stream
   included. The same with navigation mode on, asked for or automatic, with the
-  search field, the facts or the settings page open. The one exception is the
-  light `"breathe"` of `modern`, which the user chooses: about 30 frames a
-  second for as long as something breathes. A scan which changes nothing
+  search field, the facts or the settings page open. A scan which changes nothing
   draws nothing. (Qt draws once more some 4 s after a key surface was first
   mapped.) What it costs: [At rest](#at-rest).
 - In automatic mode navigation mode is on whenever the desktop is empty, so a
@@ -1381,8 +1354,9 @@ and nothing lie over anything else at the ends, and the same of `outline`; `test
 the covers at the top: the order from the top in every design and size of window,
 the facts, the search, a message, an empty library, switching while it runs,
 clicks, and a bar panel at the top;
-`tests/ui/light.test.sh` has the four lights of `modern` (the debug function
-`breath`, and `GAMESNACK_LIGHT_SLOW`) and counts the frames of each at rest.
+`tests/ui/light.test.sh` has the lights of `modern`: what plays one and what does
+not (the debug target has `lights`), that no button has one, the outlines, the
+old values, and the frames at rest (`GAMESNACK_LIGHT_SLOW` slows them).
 `tests/ui/design.test.sh`
 changes, breaks and removes made-up files of DankMaterialShell, and reads the
 colours and the contrast of the design `dms` from screenshots. Tests run with the
@@ -1392,11 +1366,10 @@ of `lib.sh`, as do `cards-small` and `cards-large` through their settings.
 `alone-classic.test.sh`, `controls-classic.test.sh` and `page-classic.test.sh`
 run `alone`, `controls` and `page` once more with the classic design.
 `tests/ui/modern.test.sh` has the design `modern`: the shapes of its row, the
-mask while it moves, the colour of the art, when a light runs (the debug target
-has `lights`), rest, and the contrast on screenshots; `pointer-modern.test.sh`
+mask while it moves, the colour of the art, rest, and the contrast on screenshots; `pointer-modern.test.sh`
 and `alone-modern.test.sh` are `pointer.test.sh` and `alone.test.sh` with it,
 `controls-modern.test.sh` and `page-modern.test.sh` those of `tests/ui/`.
-`GAMESNACK_LIGHT_SLOW` stretches the laps, for pictures. The settings page is
+`GAMESNACK_LIGHT_SLOW` stretches the lights, for pictures. The settings page is
 covered
 by `tests/shell/page.test.sh` (keys, pointer, pad, the monitor on trial, the
 key), `games.test.sh` (own games and pictures, with the real `manual.sh` and

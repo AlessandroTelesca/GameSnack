@@ -193,12 +193,6 @@ ShellRoot {
     }
     Binding {
         target: Theme
-        property: "awake"
-        value: root.shown
-            && !(root.compositor.connected && !root.compositor.isEmpty(settings.screenOf(settings.output)))
-    }
-    Binding {
-        target: Theme
         property: "backdrop"
         value: settings.backdrop
     }
@@ -409,7 +403,7 @@ ShellRoot {
                 theme: { animations: Theme.animations, move: Theme.move, cardSize: Theme.cardSize,
                     selectedSize: Theme.selectedSize, outline: Theme.outline, turned: Theme.turned,
                     light: Theme.lightStyle,
-                    awake: Theme.awake, backdrop: Theme.backdrop, design: Theme.design },
+                    backdrop: Theme.backdrop, design: Theme.design },
                 pad: padController.buttons
             });
         }
@@ -421,15 +415,6 @@ ShellRoot {
                 fixed: settings.fixedButtons, required: settings.requiredActions, designs: settings.designs,
                 lights: settings.lights, positions: settings.positions
             });
-        }
-
-        // What breathes: where it is and how bright, 0 to 1.
-        function breath(): string {
-            const light = Theme.breather;
-            const at = light ? light.mapToItem(null, 0, 0) : null;
-            return JSON.stringify(light ? { rect: { x: at.x, y: at.y, w: light.width, h: light.height },
-                cover: light.cover, level: light.level, step: light.breathStep, wanting: Theme.breathers.length }
-                : { rect: null, wanting: Theme.breathers.length });
         }
 
         // What is drawn with, as the design has it.

@@ -169,7 +169,7 @@ wait_for "the games" status_is '.games == 3'
 expect_got "the defaults" '.output == "winit" and (.autoNavigation | not) and .onlineArtwork and .cardSize == 1
     and .backdrop == 0.5 and .animations and .design == "dms" and .theme.design == "dms" and .sources == {} and (.hasArtworkKey | not) and .ignored == []
     and .selectedSize == 1 and (.selectedSizeSet | not) and .cardPosition == "bottom" and (.theme.turned | not) and .light == "circle"
-    and .theme.selectedSize == 1 and .theme.light == "circle" and .theme.awake and .outline == 1 and .theme.outline == 1
+    and .theme.selectedSize == 1 and .theme.light == "circle" and .outline == 1 and .theme.outline == 1
     and .fileError == "" and .writable and (.busy | not) and .error == ""
     and .buttons.a == "accept" and .pad == .buttons and .theme.move == 170
     and (.outputs | length == 1 and .[0].name == "winit" and (.[0] | has("model")))'
@@ -225,8 +225,8 @@ expect_shown "where they were" "([.cards[].hit.y] | min) == $usual"
 in_file 'has("cardPosition") | not'
 
 # The light of "modern".
-change '{"light": "breathe"}'
-expect_got "the light" '.light == "breathe" and .theme.light == "breathe"'
+change '{"light": "glow"}'
+expect_got "the light" '.light == "glow" and .theme.light == "glow"'
 change '{"light": null}'
 expect_got "the usual light" '.light == "circle"'
 in_file 'has("light") | not'

@@ -140,6 +140,11 @@ Item {
     // Where the pointer was when it last selected a card.
     property point heldAt: Qt.point(-1, -1)
     property string hoverId: ""
+    // The game which was selected last, and, while its card has still to show
+    // that it has become that, the same in "due": only a selection of another
+    // game sets it, so nothing else plays a light again. The first one is none.
+    property string lastChosen: ""
+    property string due: ""
     // The selected game at the last update.
     property string lastId: ""
     property real wheelTurn: 0
@@ -453,10 +458,19 @@ Item {
     onWidthChanged: Qt.callLater(update)
     onHeightChanged: Qt.callLater(update)
     onPlacesChanged: Qt.callLater(update)
-    Component.onCompleted: update()
+    Component.onCompleted: {
+        lastChosen = session.selectedId;
+        update();
+    }
 
     Connections {
         target: shelf.session
+        function onSelectedIdChanged(): void {
+            const id = shelf.session.selectedId;
+            if (id === "" || id === shelf.lastChosen) return;
+            shelf.due = shelf.lastChosen === "" || !Theme.style.cardLight ? "" : id;
+            shelf.lastChosen = id;
+        }
         function onChanged(): void {
             // The keys and the wheel win over a pointer on its way.
             if (!shelf.pointing) {
@@ -467,26 +481,13 @@ Item {
         }
         function onSettingsOpenChanged(): void {
             hover.stop();
-            if (shelf.session.settingsOpen) gear.flash();
         }
-        // What the keys and the pad do is shown on the button for it, as far as
-        // there is one.
-        function onActed(name: string): void {
-            if (name !== "play") {
-                details.flash(name);
-                return;
-            }
-            play.flash();
+        // Also by the keys and the pad: the card shows it.
+        function onPlayAsked(): void {
             for (let i = 0; i < cards.count; i++) {
                 const card = cards.itemAt(i);
                 if (card.selected) card.flash();
             }
-        }
-        function onSearchingChanged(): void {
-            if (shelf.session.searching) Qt.callLater(bar.flashField);
-        }
-        function onPutAwayChanged(): void {
-            if (shelf.session.putAway) stow.flash();
         }
     }
 
@@ -735,6 +736,8 @@ Item {
             }
 
             selected: gameIndex === selectedIndex
+            due: shelf.due === gameId
+            onPlayed: shelf.due = ""
             favorite: game?.favorite ?? false
             starting: shelf.session.launchingId === gameId
             interactive: gameIndex >= 0 && column >= 0 && column < shelf.places
@@ -748,7 +751,6 @@ Item {
             // is selected.
             read: Qt.size(Math.max(shelf.basisWidth, shelf.restWidth), Math.max(shelf.grownHeight, shelf.restHeight))
             navActive: shelf.session.navActive && !shelf.session.settingsOpen
-            live: shelf.session.navActive
             searching: shelf.session.searching
             grown: Qt.size(shelf.grownWidth, shelf.grownHeight)
             mask: selected ? chosenOutline : outline

@@ -248,28 +248,13 @@ QtObject {
     property real hoverLayer: 0
     property real pressLayer: 0
     property real focusLayer: 0
-    // Drawn over every button and row, or null. It has a property "button",
-    // the Decor, with "radius", "ink", "hovered", "pressed", "focused",
-    // "marked" and "inset", and the signal "flashed". What it animates has to
-    // come to rest. With "wideCard" the covers have one as well.
-    property Component decoration: null
-    // The decoration which is running its light, so that there is one at a time.
-    property Item lapping: null
-    // When the pointer was last seen to move, as DesktopLayer.qml tells, and to
-    // press or let go, as Light.qml does.
-    property real pointerMovedAt: 0
-    property real pointerPressedAt: 0
-    // It has just come to where it is: it moved, and has not pressed since. What
-    // comes under a resting one, or one which has pressed, is not arrived at.
-    function pointerCame(): bool {
-        return Date.now() - pointerMovedAt < 150 && pointerMovedAt > pointerPressedAt;
-    }
-    // It is what happens now.
-    function pointerActs(): bool {
-        return Date.now() - Math.max(pointerMovedAt, pointerPressedAt) < 150;
-    }
+    // How thick the outline of a button under the pointer or with the focus is,
+    // 0 for none. See Decor.
+    property int buttonRing: 0
+    // The selected cover has a light (Light.qml), with "wideCard".
+    property bool cardLight: false
     // For the tests: how many lights are running, and the last ones which have
-    // started, the latest last: [{x, y, w, h, quick}].
+    // started, the latest last: [{name, x, y, w, h, quick}].
     property int lightsRunning: 0
     property int lightsStarted: 0
     property var lit: []

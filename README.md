@@ -50,11 +50,11 @@ on other wlroots compositors only the [basics](docs/install.md#compositors) work
   </tr>
   <tr>
     <td width="50%"><a href="docs/images/design-modern.webp"><img src="docs/images/design-modern.webp" alt="The Modern design with the same game: the selected game is a wide card, the covers after it get smaller, and buttons and frame have the teal of its picture"></a></td>
-    <td width="50%"><a href="docs/images/design-modern-light.webp"><img src="docs/images/design-modern-light.webp" alt="Modern in motion: a light runs round each selected card, and round the play button when it is selected and pressed"></a></td>
+    <td width="50%"><a href="docs/images/design-modern-light.webp"><img src="docs/images/design-modern-light.webp" alt="Modern in motion: a light runs round each selected card"></a></td>
   </tr>
   <tr>
     <td valign="top"><b>Modern</b> has a wide card for the selected game, dark glass, and colours taken from the game's picture.</td>
-    <td valign="top">In Modern, a light runs round what you select or press.</td>
+    <td valign="top">In Modern, a light runs once round the game you select, or its glow swells once.</td>
   </tr>
 </table>
 
