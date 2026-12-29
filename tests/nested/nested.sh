@@ -53,6 +53,8 @@ else
         die "sway not found, which keeps the test windows off your desktop; GAMESNACK_TEST_VISIBLE=1 shows them there instead" 77
 fi
 live_niri=${NIRI_SOCKET-}
+# The tests are not to read, let alone write, the config of the user's niri.
+unset NIRI_CONFIG
 
 run=""
 launcher=""

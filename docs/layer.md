@@ -379,6 +379,17 @@ or click, and shows no facts, message or hints of its own.
 `All hidden` in the message about a hidden game, and `gamesnack settings` (IPC
 `openSettings`). All of them turn navigation mode on where needed.
 
+**Hotkeys** (the Behavior section) are the compositor's. `Hotkeys.qml` runs
+`backend/hotkeys.sh`, which holds all that knows niri: the binds go to
+`gamesnack.kdl` beside niri's config, and the one include line is added at the
+top of the config, once, after `ui/PaneInclude.qml` has asked. At the top, so
+that whatever the user binds comes later and wins: niri lets the later of two
+binds of a combination across includes win, without an error. Both files are
+checked by `niri validate` before they take their place. While a row waits for
+its keys, `Session.keyWanted` is set and `KeyGrabber` hands every press to
+`Session.keyTaken` with its scan code, from which the script makes the XKB name
+niri matches: the one of the key without Shift.
+
 **Ways out:** Escape and B close one thing at a time (the sub-page, then the
 page); `×`, Start and Ctrl+, close the page. The shelf is then as it was, with
 the facts, the search and the selection. Navigation mode stays on. Besides
@@ -583,7 +594,8 @@ scrolling and hints follow from the kind.
   and Enter calls `activate()`. A field which must be masked is begun by its
   pane instead, as `PaneKey.qml` does with `session.beginEntry(…, true)`.
 - **A wait:** set `waiting` while the pane waits for something; `cancel()` has
-  to end it. Escape, moving on and closing the page call it. Mark the row which
+  to end it. For a wait for keys, set `waitsForKey` too and
+  `session.keyWanted`, and take them from `session.keyTaken`. Escape, moving on and closing the page call it. Mark the row which
   waits with `lit`.
 - **A change of the own games:** `page.expect(page.own.run(steps, form), pane,
   word)`; then the pane's `done(reply)` or `broke(message)` is called.
@@ -1258,6 +1270,10 @@ units of the real user manager, which it stops by name, and a fake `systemctl` o
 or hangs. The pointer is `tests/nested/vpointer.c`
 (`zwlr_virtual_pointer_v1`); `tests/shell/probe` is a window that logs what it
 gets, and `tests/shell/floor` a background surface that proves click-through.
+`hotkeys.test.sh` sets hotkeys on the page and presses them, with
+`tests/nested/vkey.c`: a virtual keyboard of the headless sway, as niri reads
+the physical keys and `wtype` makes up its own. It writes to the config of the
+nested niri only, and refuses any other.
 `controller.test.sh` stands a script in for `gamesnack-pad`, which prints what
 is written into a fifo, and locks the nested session with `tests/shell/lock`;
 `controller-pad.test.sh` builds the real one and hides every device from it.

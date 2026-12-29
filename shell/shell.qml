@@ -67,6 +67,7 @@ ShellRoot {
     readonly property Settings settingsState: settings
     readonly property MonitorTrial trialState: trial
     readonly property OwnGames ownGames: own
+    readonly property Hotkeys hotkeysState: hotkeys
     // The monitor on which the settings page is to open again once GameSnack is
     // back on it, or "".
     property string comeBack: ""
@@ -216,6 +217,8 @@ ShellRoot {
         onChanged: scanner.scan()
     }
 
+    Hotkeys { id: hotkeys }
+
     // Lives outside the window so that it survives the output going away.
     Session {
         id: session
@@ -312,6 +315,7 @@ ShellRoot {
             settings: root.settingsState
             trial: root.trialState
             own: root.ownGames
+            hotkeys: root.hotkeysState
         }
     }
 

@@ -8,6 +8,8 @@ import QtQuick
 //   {kind: "choice", label, detail, value, options: [{value, label}], set(value)}
 //   {kind: "slider", label, detail, value, from, to, step, text, set(value)}
 //   {kind: "button", label, detail, mark, action, activate()}
+//     with "reset" under another name in "resetLabel", and "resetShown" for it
+//     to be there without the focus
 //   {kind: "field", label, detail, value, placeholder, store(text), activate()}
 //   {kind: "note", text}  never focused; its id starts with "note:"
 // "enabled: false" greys it out, and "reset()", if there, puts its setting back
@@ -40,8 +42,10 @@ QtObject {
     function opened(): void {}
     function closed(): void {}
 
-    // It waits for something, which "cancel()" ends, as Escape and moving on do.
+    // It waits for something, which "cancel()" ends, as Escape and moving on do:
+    // a button of the pad, or keys.
     property bool waiting: false
+    property bool waitsForKey: false
     function cancel(): void {}
 
     // Of a change of the own games which it has started, see SettingsPage.expect().

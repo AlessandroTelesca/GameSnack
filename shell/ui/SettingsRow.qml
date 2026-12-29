@@ -16,6 +16,9 @@ Rectangle {
     readonly property bool usable: spec.enabled ?? true
     // The row the page is on, and whether that shows: only with the keys here.
     readonly property bool current: page.focusId === modelData
+    // A row which grows while it has the focus, by a message or by waiting for
+    // keys, is to stay in sight as a whole.
+    onHeightChanged: if (current) Qt.callLater(page.reveal)
     readonly property bool focused: current && page.keyboard
     // It waits for something, which has to look unlike the focus.
     readonly property bool lit: spec.lit ?? false
@@ -191,9 +194,10 @@ Rectangle {
                     id: reset
                     anchors.verticalCenter: parent.verticalCenter
                     // Stays without the keyboard: nothing is to move for that.
-                    visible: row.current && row.usable && row.spec.reset !== undefined
+                    visible: (row.current || (row.spec.resetShown ?? false)) && row.usable
+                        && row.spec.reset !== undefined
                     textSize: row.smallSize
-                    text: "Reset"
+                    text: row.spec.resetLabel ?? "Reset"
                     activateOnPress: true
                     onTouched: row.page.session.keysTaken()
                     onActivated: row.spec.reset()

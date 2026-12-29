@@ -11,8 +11,8 @@ desktop, never as a window. There you
 - choose the [design](#designs), the [size and position of the
   covers](#size-and-position-of-the-covers), how much of your wallpaper shows,
   and animations; with `modern` also the [light](#the-light-of-modern),
-- choose whether controls work on an empty desktop, and which launchers are
-  listed,
+- choose whether controls work on an empty desktop, set
+  [hotkeys](usage.md#hotkeys), and choose which launchers are listed,
 - bring back hidden games, set up [online pictures](library.md#online-artwork), add
   [your own games](library.md#your-own-games) and change the gamepad's buttons.
 

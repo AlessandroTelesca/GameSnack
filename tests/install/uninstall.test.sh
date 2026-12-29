@@ -41,4 +41,30 @@ for file in "$XDG_CONFIG_HOME/gamesnack/settings.json" "$XDG_DATA_HOME/gamesnack
 done
 check "paths printed" has "$XDG_DATA_HOME/gamesnack"
 
+# Hotkeys from the settings page. niri includes the file, so it stays, empty of
+# binds; the config is not touched.
+config=$XDG_CONFIG_HOME/niri/config.kdl
+ours=$XDG_CONFIG_HOME/niri/gamesnack.kdl
+mkdir -p "${config%/*}"
+printf 'include "gamesnack.kdl"\nbinds { }\n' >"$config"
+printf 'binds {\n    Super+G hotkey-overlay-title="Show or hide GameSnack" { spawn "gamesnack" "toggle"; }\n}\n' >"$ours"
+installer
+before=$(snapshot)
+installer --uninstall --dry-run
+check "dry run leaves the hotkeys" [ "$(snapshot)" = "$before" ]
+check "dry run says so" has "hotkeys.sh uninstall"
+text=$(<"$config")
+installer --uninstall
+check "uninstall with hotkeys" [ "$status" = 0 ]
+check "file kept for the include" [ -f "$ours" ]
+check "without binds" [ "$(grep -c binds "$ours")" = 0 ]
+check "config untouched" [ "$(<"$config")" = "$text" ]
+check "what is left is said" has 'delete the line include "gamesnack.kdl"'
+
+# Not included: the file goes.
+printf 'binds { }\n' >"$config"
+installer
+installer --uninstall
+check "a file nobody includes is removed" absent "$ours"
+
 exit "$fails"

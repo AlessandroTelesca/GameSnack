@@ -15,7 +15,7 @@ unset CC WAYLAND_DISPLAY NIRI_SOCKET DBUS_SESSION_BUS_ADDRESS GAMESNACK_INSTALL_
 mkdir -p "$HOME" "$XDG_RUNTIME_DIR" "$tmp/bin"
 : >"$LOG"
 
-for tool in bash env dirname readlink mkdir mktemp mv rm ln chmod cat flock sleep awk jq find timeout setpriv cmp sha256sum od; do
+for tool in bash env dirname readlink mkdir mktemp mv rm ln chmod cat flock sleep awk jq find timeout setpriv cmp sha256sum od realpath; do
     real=$(command -v "$tool") || { echo "$tool not found"; exit 77; }
     ln -s "$real" "$tmp/bin/$tool"
 done
@@ -32,7 +32,7 @@ done
 # checkout DIR: a copy of what install.sh needs.
 checkout() {
     mkdir -p -- "$1"
-    cp -R -- "$repo/install.sh" "$repo/bin" "$repo/systemd" "$repo/native" "$1/"
+    cp -R -- "$repo/install.sh" "$repo/bin" "$repo/backend" "$repo/systemd" "$repo/native" "$1/"
 }
 
 co=$tmp/checkout

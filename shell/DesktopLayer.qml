@@ -14,6 +14,7 @@ PanelWindow {
     required property Settings settings
     required property MonitorTrial trial
     required property OwnGames own
+    required property Hotkeys hotkeys
     // How far GameSnack has gone out to the right, from 0 to 1.
     required property real slide
     // GameSnack has been brought back and this surface is new: it says when it
@@ -81,6 +82,7 @@ PanelWindow {
                     prefs: window.settings
                     trial: window.trial
                     own: window.own
+                    hotkeys: window.hotkeys
                     controller: window.controller
                     rowEdge: shelf.pageEdge
                 }

@@ -16,6 +16,8 @@ Item {
     required property var trial
     // The OwnGames.
     required property var own
+    // The Hotkeys.
+    required property var hotkeys
     // The Controller.
     required property var controller
     // The edge of the row of covers which a tall window stands the page on, or,
@@ -115,7 +117,8 @@ Item {
         const resets = usable && spec.reset !== undefined;
         // Every button of a pad is taken as the answer then.
         if (pane.waiting)
-            return [session.padActive ? hint("Press", "a button", 10) : hint("Esc", "Cancel", 10)];
+            return [session.padActive && !pane.waitsForKey ? hint("Press", "a button", 10)
+                : hint("Esc", "Cancel", 10)];
         if (session.padActive) {
             const add = (action, label, rank) => {
                 const name = Pads.button(prefs.buttons, action);
@@ -123,7 +126,7 @@ Item {
             };
             if (changes) found.push(hint("←→", onTabs ? "Section" : "Change", 7));
             if (usable && verb !== "" && spec.kind !== "field") add("accept", verb, 8);
-            if (resets) add("details", "Reset", 5);
+            if (resets) add("details", spec.resetLabel ?? "Reset", 5);
             const sectionKeys = [Pads.button(prefs.buttons, "previousCategory"),
                 Pads.button(prefs.buttons, "nextCategory")].filter(name => name !== "").join("/");
             if (tabbed && !onTabs && sectionKeys !== "") found.push(hint(sectionKeys, "Section", 6));
@@ -134,7 +137,7 @@ Item {
             found.push(hint("↑↓", "Move", 6));
             if (changes) found.push(hint("←→", onTabs ? "Section" : "Change", 7));
             if (usable && verb !== "") found.push(hint("Enter", verb, 8));
-            if (resets) found.push(hint("Del", "Reset", 5));
+            if (resets) found.push(hint("Del", spec.resetLabel ?? "Reset", 5));
             found.push(hint("Esc", leave, 10));
         }
         return found;
@@ -462,6 +465,7 @@ Item {
         const at = sections.findIndex(other => other.key === session.settingsSection);
         section = Math.max(0, at);
         if (sections[section] === games) own.refresh();
+        hotkeys.refresh();
         enter();
     }
     Component.onDestruction: {
@@ -469,7 +473,11 @@ Item {
         if (sub !== null) sub.closed();
         session.endEntry();
     }
-    onSectionChanged: if (sections[section] === games) own.refresh()
+    onSectionChanged: {
+        if (sections[section] === games) own.refresh();
+        // The config may have been edited meanwhile.
+        else if (sections[section] === behaviour) hotkeys.refresh();
+    }
 
     Connections {
         target: sheet.session.entry

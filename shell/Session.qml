@@ -47,6 +47,10 @@ Scope {
     property bool settingsOpen: false
     // The section it was asked to open on, "" for the first one.
     property string settingsSection: ""
+    // The settings page waits for a combination of keys, which then goes to it
+    // whole and does nothing else.
+    property bool keyWanted: false
+    signal keyTaken(key: int, scan: int, mods: int)
     // Navigation mode turned itself on (see AutoNav).
     property bool navAutomatic: false
     // The text field of the settings page which is being typed into. What it
