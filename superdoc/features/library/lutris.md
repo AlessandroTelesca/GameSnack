@@ -5,7 +5,7 @@
 ## How it works
 
 - No `pga.db` means `[]`. A database that cannot be read, or has no `games` table, fails the adapter. This includes a missing `sqlite3`.
-- **WAL databases are copied**, with their `-wal` file, and the copy is read. *Why:* reading a WAL database creates or updates the files next to it, even with `mode=ro`. The copy is retried three times if Lutris writes meanwhile. A rollback-journal database is read in place, read-only. Do not query the original directly.
+- **WAL databases are copied**, with their `-wal` file, and the copy is read. *Why:* reading a WAL database creates or updates the files next to it, even with `mode=ro`. The copy is tried up to three times while Lutris keeps writing. A rollback-journal database is read in place, read-only. Do not query the original directly.
 - All columns are selected, because they differ between Lutris versions.
 - Left out: not installed; hidden (category `.hidden`, or the older `hidden` column); runner `steam` (reason not recorded, commit `5d4312c`).
 - A game without a name takes its slug; without both it is skipped.

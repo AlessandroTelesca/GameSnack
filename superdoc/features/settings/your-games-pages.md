@@ -12,7 +12,7 @@ The settings section where the user adds, edits and removes own games, and sets 
 - Picture fields start empty, even when a picture is set, and an empty field is not sent. *Why:* the kept copy has a name which says nothing. Removing is its own row (`clear:<kind>`), which acts at once.
 - The command line is split by `shell/ui/Typed.js:split` into arguments; there are no variables, patterns or pipes. `quote` shows a saved command so that it splits back the same.
 - Choosing an installed app adds it at once, with `add --desktop <id>.desktop`. Keep the `.desktop` suffix, because an id that ends in it could find another entry.
-- A `manual.sh` error that ends in a picture's path is shown at that field (`broke`).
+- A `manual.sh` error that names a typed picture path is shown at that field (`broke`).
 - `Pictures for <title>` is offered only for the game selected on the shelf when the page was opened (`SettingsPage.shelfGame`) and only if it is not an own game.
 - No message of `manual.sh` is logged, because it may hold what was typed.
 - The new-game form's texts are short so that Save is in sight without scrolling; `tests/ui/page.test.sh` checks it.

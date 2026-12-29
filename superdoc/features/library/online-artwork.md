@@ -21,6 +21,8 @@ Two separate commands:
 
 **Hidden games** (ids in `hidden` of `state.json`): nothing is sent about them (commit `5aaf2e6`). The ids are read again before every request, image downloads and redirects included. Art already there stays in use. A missing or empty `state.json`, or a `hidden` that is not an array, means nothing is hidden. Hiding is by id: the same title listed under another id is not covered.
 
+The key and `onlineArtwork` are read only at the start of a run. Switching off or removing the key stops the shell's fetch (`shell/ArtFetch.qml`), not one started by hand, and a changed key applies to the next run.
+
 **What is sent**, for each game that is not hidden and lacks art:
 
 | To | Content |
@@ -42,9 +44,9 @@ User-Agent is `gamesnack`. As with any request, the server sees the IP address.
 
 - Store: `~/.local/share/gamesnack/artwork/steamgriddb/`, files `SHA256(id)-kind.ext` and `index.json` with an outcome per kind. A changed title discards the old results of a non-Steam game.
 - A title match needs one result of that name, or one verified one among several (`backend/artwork.sh:search_match`).
-- Retried: not found after 30 days, rejected image after 1 day, errors next run. Never tried games come first, then recently played.
+- Retried: not found after 30 days, rejected image after 1 day, errors next run. Never tried games come first, then those tried longest ago; recently played breaks ties.
 - A run does at most 50 games and starts none after 600 s; 500 ms between requests. A long `Retry-After` is stored as `notBefore` (at most 1 h).
-- `shell/ArtFetch.qml:due`: at most hourly, sooner for new games, changed settings or games left (after 60 s). `shownAgain` makes it due when a hidden game is shown and lacks art (`shell/Session.qml:setHidden`).
+- `shell/ArtFetch.qml:due`: at most hourly, sooner for new games, changed settings, or games left if the run downloaded or ruled out something (after 60 s). `shownAgain` makes it due when a hidden game is shown and lacks art (`shell/Session.qml:setHidden`).
 - `shell/ArtFetch.qml:waiting` and `due` clamp their waits, because the clock may be set back (commit `9822c66`).
 - Exit 69: not before 30 min. Exit 77 (key rejected): not until the settings change.
 - The child runs under `setpriv --pdeathsig` and is stopped when fetching is switched off.

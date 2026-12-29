@@ -5,7 +5,7 @@
 ## How it works
 
 - **Read side:** `shell/Settings.qml` watches the file, parses it in `apply` and takes the values over in `adopt`. A bad value costs only its own key (`valid`), and the log names the key, never the value. A file that is not a JSON object gives all defaults.
-- `onlineArtwork` fails closed: anything but `true` or a missing key is off. *Why:* a slip in the file must not send what was meant to be switched off.
+- `onlineArtwork` fails closed: a missing key means on, and any present value other than `true` means off. *Why:* a slip in the file must not send what was meant to be switched off.
 - `design` is `""` until the file has been read. *Why:* so that nothing of one design is made before the right one is known.
 - **Write side:** `Settings.change(patch)` queues a patch and runs `backend/settings.sh --json set`. Patches that arrive within 100 ms, or while a write runs, go out as one (`join`), so one refusal drops the whole batch. Then `saved` or `failed` follows.
 - The patch goes on stdin. *Why:* it may hold the SteamGridDB key, which must never be in an argument list. Do not pass it as an argument, log it or echo it.
@@ -37,8 +37,8 @@ The default `output` is a fixed connector name; no reason for it is recorded. Wh
 
 ## Recipe: add a setting
 
-1. `shell/Settings.qml`: the `defaults` map, a property, a `case` in `valid`, a line in `adopt`. A new list of allowed values or a range is a property too. A new map-like key also needs the special cases in `change` and `join`.
-2. `backend/settings.sh`: the key table in the head comment, `defaults` and `valid` in `schema`, and a message in `merge`'s `expected` (without one it says "must be true or false"). A new list or range goes into `schema` and `do_defaults`.
+1. `shell/Settings.qml`: the `defaults` map, a property, a `case` in `valid`, a line in `adopt`. A new list of allowed values or a range is a property too. A new map-like key also needs the special cases in `change` and `join`. Name the property as the key, because `SettingsPage.value` reads `prefs[key]`.
+2. `backend/settings.sh`: the key table in the head comment, `defaults` and `valid` in `schema`, and a message in `merge`'s `expected` (without one it says "must be true or false"). A new list or range goes into `schema` and `do_defaults`. A map-like key also needs cases in `acceptable`, `entry_default` and `put` of `merge`.
 3. `shell/shell.qml`: the `get()` IPC (tests read it), `rules()` if there is a new list, and a `Binding` or property that hands the value to its user. A visual value also needs the property in `shell/ui/Theme.qml`.
 4. A new list also goes into the jq filter of the rules comparison in `tests/shell/settings.test.sh`.
 5. A row on the page ([Settings page](settings-page.md)) and its name in `shell/ui/SettingsPage.qml:names`, which the "not understood" banner uses.

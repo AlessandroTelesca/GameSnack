@@ -18,7 +18,7 @@ then a scan -> adapters/manual.sh and scan.sh read it
 - **Pictures** (`backend/manual.sh:store_art`): PNG, JPEG or WebP up to 30 MiB, copied to `artwork/manual/` under the hash of the content, so a new image has a new path. Copies no longer named are removed at the end of a run that held the lock.
 - For a `manual:` id, `art` changes the game itself; for any other id it writes the `art` map, which [scanning](scanning.md) applies over the adapter's art.
 - `shell/OwnGames.qml` runs one job at a time (`run` returns 0 while busy), with `--json`, and keeps unsaved form drafts. It outlives the settings page. Do not log messages of `manual.sh` there, because they may hold what was typed.
-- Adapter entries have `lastPlayed` 0: the history of these games is the shell's, see [user state](../shelf/user-state.md).
+- The manual adapter's entries have `lastPlayed` and `playtimeMin` 0: the history of these games is the shell's, see [user state](../shelf/user-state.md).
 
 ## Using it
 
