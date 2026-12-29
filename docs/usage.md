@@ -76,8 +76,9 @@ they can be shown again.
 Navigation mode also turns on by itself (setting `autoNavigation`, on by
 default) when GameSnack's monitor is the focused one and shows no window. It
 never pulls the focus over from another monitor. It ends when a window opens or
-you go elsewhere. After `nav off` or Escape it stays off until you have left that
-empty desktop, or ask for it again.
+you go elsewhere (an open [settings page](settings.md) stays where it is). After
+`nav off` or Escape it stays off until you have left that empty desktop, or ask
+for it again.
 
 ## Commands
 

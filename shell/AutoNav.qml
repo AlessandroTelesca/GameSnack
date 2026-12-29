@@ -47,11 +47,11 @@ Scope {
     }
 
     // Switched off on the settings page, the mode stays until that is closed, or
-    // the page would take itself away.
+    // the keys would be gone from under the user's hands.
     function leave(): void {
         // Not for "held" or "launched", which are set just before the mode is
         // ended anyway.
-        if (auto && !((enabled || session.settingsOpen) && desktop)) drop(enabled ? "desktop left" : "setting");
+        if (auto && !((enabled || session.settingsOpen) && desktop)) drop(desktop ? "setting" : "desktop left");
     }
 
     function forget(): void {
@@ -60,7 +60,12 @@ Scope {
         holdIfUnheard = false;
     }
 
-    onDesktopChanged: if (!desktop) forget()
+    onDesktopChanged: {
+        if (desktop) return;
+        forget();
+        // "wanted" says nothing of it with the setting off and the page open.
+        leave();
+    }
     onEnabledChanged: forget()
     onWantedChanged: {
         if (wanted) {

@@ -378,7 +378,7 @@ at action:favorite
 ask
 over "No button was pressed. Nothing changed."
 expect_page "a sign before it" "$(row action:details).sign != null"
-# Another surface takes the keyboard, which ends navigation mode as well.
+# Another surface takes the keyboard, which ends navigation mode and the wait.
 ask
 : >"$work/popup.log"
 qs --path "$work/popup" >>"$work/popup.log" 2>&1 </dev/null &
@@ -389,7 +389,10 @@ expect_pad "no capture" "(.capturing | not) and (.keyboard | not)"
 tap y
 kill "$popup_pid"
 wait "$popup_pid" || true
-expect_page "closed with navigation mode" '$p == null'
+# The page stays, without the keyboard, until it is told to close.
+expect_page "kept" '.section == "controller" and (.waiting | not) and .hints.text == "Click to continue"'
+expect 0 "" nav off
+expect_page "closed" '$p == null'
 opened
 ask
 press Escape

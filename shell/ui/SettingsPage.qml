@@ -68,6 +68,9 @@ Item {
     // The change which a pane waits for: {token, pane, word}.
     property var awaited: null
     readonly property bool revealed: sub !== null && sub.key === "key" && sub.revealed
+    // The keys are GameSnack's. Without them the page shows no focus, and says
+    // how to get them back.
+    readonly property bool keyboard: session.navActive
 
     // Changes which are on their way to the file, so that a second step goes on
     // from the first.
@@ -98,6 +101,7 @@ Item {
 
     readonly property var keyHints: {
         const hint = (key, label, rank) => ({ key: key, label: label, rank: rank });
+        if (!keyboard) return [hint("Click", "to continue", 10)];
         const found = [];
         const spec = focusId === "@tabs" ? null : pane.row(focusId);
         const usable = spec !== null && (spec.enabled ?? true);
@@ -397,8 +401,9 @@ Item {
     // the window, not at what the rows report.
     function hovered(position: point): void {
         // Nor while something else would be lost: what is being typed into a
-        // field, or the wait for a button.
-        if (pane.waiting || (session.entry.active && !session.entry.masked)) {
+        // field, or the wait for a button. Without the keyboard the page stays
+        // as it was left, also under a pointer on its way back.
+        if (!keyboard || pane.waiting || (session.entry.active && !session.entry.masked)) {
             lastPointer = position;
             return;
         }
@@ -632,7 +637,8 @@ Item {
                 height: parent.height
                 sign: Math.round(sheet.textSize * 0.75)
                 activateOnPress: true
-                onTouched: sheet.session.keysTaken()
+                // Closing does not fetch the keys, only keeps those here.
+                onTouched: if (sheet.keyboard) sheet.session.keysTaken()
                 onActivated: sheet.session.closeSettings()
             }
         }
@@ -650,7 +656,7 @@ Item {
             radius: Theme.style.radius("tabs", height, sheet.textSize)
             // With the focus the current tab is filled; a ring here would be a
             // second one around it.
-            color: sheet.focusId === "@tabs" ? Theme.style.tabsFocus : "transparent"
+            color: sheet.focusId === "@tabs" && sheet.keyboard ? Theme.style.tabsFocus : "transparent"
 
             Rectangle {
                 visible: Theme.style.tabLine
@@ -678,7 +684,7 @@ Item {
                         text: sheet.sections[index].title
                         note: sheet.sections[index].note
                         marked: index === sheet.section
-                        filled: marked && sheet.focusId === "@tabs"
+                        filled: marked && sheet.focusId === "@tabs" && sheet.keyboard
                         activateOnPress: true
                         onTouched: sheet.session.keysTaken()
                         onActivated: {

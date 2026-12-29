@@ -56,8 +56,13 @@ PanelWindow {
             const box = entry.masked ? typing : plain;
             // Nothing typed into the other one stays behind.
             (entry.masked ? plain : typing).text = "";
+            // Read before the box is filled, which reports a cursor of its own.
+            const at = entry.cursor, from = entry.selectionStart, to = entry.selectionEnd;
             box.text = entry.text;
-            box.cursorPosition = box.length;
+            // Where it was: this may be a surface made anew, after the keyboard
+            // was away.
+            if (from < to) box.select(at === from ? to : from, at);
+            else box.cursorPosition = at;
             box.forceActiveFocus();
             reportEntry(box);
             return;

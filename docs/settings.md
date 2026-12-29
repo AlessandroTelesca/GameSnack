@@ -20,6 +20,13 @@ The arrows move and change values, Enter chooses, Delete resets the focused
 setting. Escape or B goes back and closes the page. Typing needs a keyboard
 (Ctrl+V pastes).
 
+The page stays open when you go elsewhere, such as to copy a path or a key from a
+browser on another monitor: it only gives up the keyboard, shows no focus and
+says `Click to continue`. Everything on it is as you left it. A click on it, or
+coming back to the empty desktop (with "Controls work on an empty desktop"),
+brings the keys back. It closes with `×`, Escape or B, Start, Ctrl+,, `gamesnack
+nav off`, `gamesnack hide`, or when its monitor goes.
+
 ![The settings page, open at Display with the choice of the design](images/settings.webp)
 
 ## Designs

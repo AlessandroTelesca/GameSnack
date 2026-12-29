@@ -170,7 +170,8 @@ keyboard away from an on-demand key surface, and Qt cancels the click. Hence
 - every control acts on the **press** while navigation mode is on, and on the
   release at rest;
 - a control which does not end the mode emits `Session.keysTaken()`, on which
-  `KeyGrabber` unmaps and maps its surface again. niri gives on-demand focus to
+  `KeyGrabber` unmaps and maps its surface again (on the settings page without
+  navigation mode it starts the mode, see [the settings page](#the-settings-page)). niri gives on-demand focus to
   a newly mapped surface, so the keys are back and the mode goes on. Should they
   not come, the usual 1 s timeout ends the mode. A cover or the play button does
   this only if nothing was started.
@@ -239,7 +240,7 @@ condition of the mode, and it does the rest by itself:
 | last window closed or moved away | switch to a workspace with windows | the desktop is empty again |
 | switch to an empty workspace | focus moves to another output | you come back |
 | coming back to the output | output gone or changed in the settings, GameSnack put away | it is there and empty |
-| setting switched on, event stream back | setting switched off (on the settings page: once it is closed), event stream lost | the reverse |
+| setting switched on, event stream back | setting switched off (on the settings page: once it is closed, or the desktop is left), event stream lost | the reverse |
 | | Escape, `nav off` | the desktop has been left and is empty again, `gamesnack nav`, or guide or start of a [gamepad](#gamepads) |
 | | a launch (Enter, pressing a cover or the play button) | the desktop has been left, the launch has failed, or 15 s without a new window |
 
@@ -380,9 +381,20 @@ or click, and shows no facts, message or hints of its own.
 
 **Ways out:** Escape and B close one thing at a time (the sub-page, then the
 page); `×`, Start and Ctrl+, close the page. The shelf is then as it was, with
-the facts, the search and the selection. Navigation mode stays on. Whatever ends
-navigation mode (a window, a click elsewhere, `nav off`, the output gone) closes
-the page.
+the facts, the search and the selection. Navigation mode stays on. Besides
+these only `nav off`, `gamesnack hide` and the output gone or changed close it
+(a monitor trial then opens it again, see below).
+
+**The page and the keyboard** are apart: `Session.settingsOpen` does not follow
+`navActive`. When navigation mode ends for any other reason (a window, a click
+elsewhere, another monitor or workspace), only the keys go. The page stays with
+its section, sub-page, scroll position, focused row and what was typed, and the
+text cursor. Meanwhile it shows no focus ring and no caret, its hint line says
+`Click to continue`, the pointer does not move the focus, a gamepad button being
+waited for is given up, and no key reaches it. A press on any of it but `×`
+emits `Session.keysTaken()`, which starts navigation mode again (`Session`); so
+do `gamesnack nav on` and `gamesnack settings`, and automatic mode on the empty
+desktop. `×` closes without fetching the keyboard.
 
 Sections: **Display** (monitor, design and its light, the two sizes of the
 covers, how much of the wallpaper shows, animations), **Behavior**
@@ -428,7 +440,8 @@ the line at the foot says `Saved` or why not. With a file which cannot be
 written, or is not valid, a line says so and the controls are greyed out.
 
 **Automatic mode** switched off on the page: the session stays until the page is
-closed, then ends.
+closed, then ends; a window or another monitor ends it at once, and the page
+stays.
 
 **Another monitor** is on trial (`MonitorTrial.qml`): the page moves with
 GameSnack, keys and pointer are brought along, and it asks whether to keep it,
@@ -436,8 +449,9 @@ with `Go back to <monitor>` in focus, so that pressing twice on the old monitor
 keeps nothing. Without an answer it goes back after 15 s, counted from the new monitor
 being in effect; also if GameSnack shows nothing there, or if the question is
 left in any way. If the page was open then (or the new monitor showed nothing)
-and no window has the focus, it opens again on the old one. A GameSnack which
-is restarted during the trial stays on the new monitor.
+and no window has the focus, it opens again on the old one; if the page was
+without the keyboard then, it opens without it. A GameSnack which is restarted
+during the trial stays on the new monitor.
 
 ### Typing
 
