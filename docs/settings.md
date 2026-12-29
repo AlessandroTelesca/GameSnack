@@ -128,7 +128,7 @@ keys it does not know and leaves the file readable by you alone (0600).
 
 | Key | Default | Meaning |
 |---|---|---|
-| `output` | `"DP-2"` | the output to show on (see `niri msg outputs`); while it is not connected, nothing is shown |
+| `output` | `"DP-2"` | the output to show on (see `niri msg outputs`, on Mango `mmsg get all-monitors`); while it is not connected, nothing is shown |
 | `autoNavigation` | `true` | navigation mode turns on by itself on the empty desktop |
 | `design` | `"dms"` | how it looks, see [Designs](#designs): `"dms"`, `"classic"` or `"modern"` |
 | `cardSize` | `1` | size of the covers which are not selected, from `0.7` to `1.5`, see [above](#size-and-position-of-the-covers) |
