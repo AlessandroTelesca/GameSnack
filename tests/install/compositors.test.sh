@@ -56,8 +56,9 @@ under XDG_CURRENT_DESKTOP=mango WAYLAND_DISPLAY=wayland-0 MANGO_INSTANCE_SIGNATU
 check "mango: install" [ "$status" = 0 ]
 check "mango: no warning" [ "${out/no compositor GameSnack knows}" = "$out" ]
 check "mango: login" has "next Mango login"
-check "mango: in part only" has "supported only in part"
-check "mango: the command to bind" has "$link nav"
+check "mango: the line to bind" has "bind=SUPER,g,spawn,'$link' nav"
+check "mango: hotkeys on the page" has "set on its settings page"
+check "mango: nothing of niri" [ "${out/niri}" = "$out" ]
 under GAMESNACK_UNUSED=1 --
 check "mango installed, outside a session" has "next Mango login"
 
@@ -78,6 +79,18 @@ check "unit gone" absent "$unit"
 check "link gone" absent "$link"
 check "hotkey file gone" absent "$ours"
 check "speaks of Mango's config" has "to Mango's config by hand"
+
+# The same for Mango's: left empty while its config includes it.
+mango=$HOME/.config/mango
+installer
+mkdir -p "$mango"
+printf 'source=./gamesnack.conf\n' >"$mango/config.conf"
+printf "key_mode=common\nbind=SUPER,g,spawn,'%s' toggle\n" "$link" >"$mango/gamesnack.conf"
+under XDG_CURRENT_DESKTOP=mango -- --uninstall
+check "mango: uninstall with hotkeys" [ "$status" = 0 ]
+check "mango: the file is left, empty of binds" [ -f "$mango/gamesnack.conf" ]
+check "mango: no binds" [ -z "$(grep '^bind=' "$mango/gamesnack.conf")" ]
+check "mango: the config is as it was" [ "$(cat "$mango/config.conf")" = "source=./gamesnack.conf" ]
 
 # ------------------------------------------------------------------ the unit
 

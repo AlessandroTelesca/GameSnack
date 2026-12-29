@@ -2,8 +2,10 @@
 
 [Back to the front page](../README.md)
 
-This page describes GameSnack on niri. On other compositors only the basics work
-for now: see [Compositors](install.md#compositors).
+This page describes GameSnack on niri and on Mango, and says where the two
+differ. On other compositors only the basics work for now: see
+[Compositors](install.md#compositors), also for [what differs on
+Mango](install.md#mango). Where it says workspace, on Mango that is a tag.
 
 Click a cover or the play button, or press Enter in navigation mode. Each game
 is started by your systemd user manager in a unit of its own
@@ -53,12 +55,13 @@ Escape cancels. **Remove** (or Delete on the row) takes a hotkey away.
   they are on your keyboard: the umlauts, the sharp s and the keypad work too.
   A key with Shift is kept as that key plus Shift, so Shift and comma reads
   "Shift+," and not ";".
-- A combination which niri or another program already has never reaches
-  GameSnack: **if nothing happens, the combination is taken**. One which niri's
-  config binds is refused with the name of what it does.
+- A combination which the compositor or another program already has never reaches
+  GameSnack: **if nothing happens, the combination is taken**. One which the
+  compositor's config binds is refused with the name of what it does.
 
-Only the compositor can have such keys, so GameSnack writes them into niri's
-config:
+Only the compositor can have such keys, so GameSnack writes them into its config.
+
+On **niri**:
 
 - The binds are in `~/.config/niri/gamesnack.kdl`, a file of GameSnack's own which
   is written anew at every change.
@@ -72,13 +75,34 @@ config:
   written through to its target; one which is not writable is left alone, and
   the page says which line to add.
 
+On **Mango**:
+
+- The binds are in `gamesnack.conf` beside Mango's config, which is
+  `~/.config/mango/config.conf` or the file Mango was started with (`-c`).
+- The line `source=./gamesnack.conf` goes at the **end** of the config, after the
+  same question, with the same kind of copy (`config.conf.gamesnack-backup`).
+  At the end, because Mango takes the earlier of two binds: yours win. A bind
+  which you add below that line loses to GameSnack's, and the page says so.
+- Mango has no full check of a config: it passes over a line it cannot read.
+  GameSnack has `mango -p` read the config together with the new file, and
+  refuses if there is anything against that file. Mistakes elsewhere in your
+  config do not stand in the way.
+- Without a config of your own (Mango then uses `/etc/mango/config.conf`) nothing
+  is written: copy that one to `~/.config/mango` first. A config in TOML is not
+  written to either.
+- Ctrl+Alt+F1 to F12 are refused: Mango switches terminals with them. So is
+  setting hotkeys when GameSnack's own path holds a quote, a comma, `$` or a
+  backslash, which a Mango bind cannot take.
+- Mango reads the changed files by itself; with `auto_reload_config=0` GameSnack
+  tells it to.
+
 With another compositor the page shows the commands to bind by hand.
 
 ## Navigation mode
 
 Navigation mode gives GameSnack the keyboard. `gamesnack nav` switches it,
-and if the focus is on another monitor, moves it to GameSnack's first (the
-pointer goes along).
+and if the focus is on another monitor, moves it to GameSnack's first (on niri
+the pointer goes along).
 
 | Key | Does |
 |---|---|

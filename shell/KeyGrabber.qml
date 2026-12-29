@@ -9,13 +9,16 @@ import Quickshell.Wayland
 // by the page.
 //
 // Automatic mode asks for what the compositor's adapter says (Adapter.autoFocus,
-// see Niri.qml).
+// see Niri.qml). Where the keys do not come back to it by themselves, it is
+// mapped anew for them (KeyReturn.qml).
 PanelWindow {
     id: window
 
     required property Session session
     required property bool automatic
     required property int autoFocus
+    // The compositor gives the keys back by itself (Adapter.keysComeBack).
+    required property bool keysComeBack
     // The navigation session this surface was made for.
     property int round: -1
     property bool hadFocus: false
@@ -31,7 +34,11 @@ PanelWindow {
     // A click on a control of the shelf takes an on-demand keyboard away. A newly
     // mapped surface gets it back.
     function reclaim(): void {
-        if (automatic || !session.navActive || round !== session.navRound) return;
+        if ((automatic && keysComeBack) || !session.navActive || round !== session.navRound) return;
+        remap();
+    }
+
+    function remap(): void {
         hadFocus = false;
         visible = false;
         visible = true;

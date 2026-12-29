@@ -6,11 +6,12 @@ Pane {
     id: pane
 
     key: "include"
-    title: "Add a line to " + (found?.compositor ?? "the compositor") + "'s config?"
+    title: "Add a line to " + (found?.name ?? "the compositor") + "'s config?"
     ids: ["note:what", "note:line", "note:copy", "cancel", "add"]
     start: "cancel"
 
-    // What "check" said: {label, compositor, config, file, line, backup}.
+    // What "check" said: {label, name, where, config, file, line, backup}; where
+    // is "top" or "end".
     property var found: null
     property var go: null
 
@@ -24,7 +25,7 @@ Pane {
         switch (id) {
         case "note:what":
             return { kind: "note", text: "GameSnack keeps its hotkeys in " + page.short(found.file)
-                + ". For " + found.compositor + " to read that file, this line has to go at the top of "
+                + ". For " + found.name + " to read that file, this line has to go at the " + found.where + " of "
                 + page.short(found.config) + ":" };
         case "note:line":
             return { kind: "note", strong: true, text: found.line };

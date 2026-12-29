@@ -476,9 +476,9 @@ eq "that one got the line" "$line" "$(head -n 1 "$dir/mine.kdl")"
 # Another compositor: nothing is written, the page shows the command.
 fresh
 before=$(snapshot)
-GAMESNACK_COMPOSITOR=mango call status
+GAMESNACK_COMPOSITOR=hyprland call status
 eq "unsupported" "false $root/bin/gamesnack" "$(get '"\(.supported) \(.command)"')"
-GAMESNACK_COMPOSITOR=mango set_ toggle Super+G
+GAMESNACK_COMPOSITOR=hyprland set_ toggle Super+G
 eq "unsupported: set" 69 "$status"
 eq "unsupported: untouched" "$before" "$(snapshot)"
 

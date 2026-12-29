@@ -383,8 +383,9 @@ or click, and shows no facts, message or hints of its own.
 `openSettings`). All of them turn navigation mode on where needed.
 
 **Hotkeys** (the Behavior section) are the compositor's. `Hotkeys.qml` runs
-`backend/hotkeys.sh`, which can do this for niri only and holds all that knows
-niri's config: the binds go to
+`backend/hotkeys.sh`, which can do this for niri and Mango and holds all that
+knows their configs ([Mango's below](#hotkeys-in-mangos-config)). On niri the
+binds go to
 `gamesnack.kdl` beside niri's config, and the one include line is added at the
 top of the config, once, after `ui/PaneInclude.qml` has asked. At the top, so
 that whatever the user binds comes later and wins: niri lets the later of two
@@ -776,8 +777,8 @@ command line. Not passed are what systemd gives GameSnack's own process
 `QS_*` and `__QS*`, and values which are not UTF-8, which systemd does not take.
 `bin/gamesnack` sets `QT_QPA_PLATFORM`; it keeps the user's own value in
 `GAMESNACK_USER_QPA`, and that is what the game gets, or none. `DISPLAY`,
-`XAUTHORITY` and `NIRI_SOCKET` are unset for the unit if GameSnack has none: the
-user manager's may belong to another session.
+`XAUTHORITY`, `NIRI_SOCKET` and `MANGO_INSTANCE_SIGNATURE` are unset for the unit
+if GameSnack has none: the user manager's may belong to another session.
 
 Without `systemd-run`, or a user manager which answers within 2 s, the script
 runs the program with `setsid --fork`, with the same environment and with every
@@ -1096,7 +1097,8 @@ What GameSnack needs of a compositor is behind one interface,
 | Adapter | For | What it does |
 |---|---|---|
 | `Niri.qml` | niri | all of it, by [the event stream](#niris-event-stream) and `niri msg` |
-| `Generic.qml` | everything else, Mango for now | nothing: no window or output is known, no program is asked |
+| `Mango.qml` | Mango | all of it, by [`mmsg watch`](#mangos-event-streams) and `mmsg dispatch`; the keys of automatic mode are fetched back by `KeyReturn.qml` |
+| `Generic.qml` | everything else | nothing: no window or output is known, no program is asked |
 
 | Member | Means |
 |---|---|
@@ -1107,6 +1109,7 @@ What GameSnack needs of a compositor is behind one interface,
 | `focusedOutputCommand()`, `parseFocusedOutput()`, `focusOutputCommand()`, `tool` | asking for and focusing an output; an empty command means it cannot be done |
 | `automaticSupported`, `autoFocus` | whether navigation mode can turn itself on, and the keyboard interactivity it asks for then (`exclusive` on niri, else `on-demand`) |
 | `keysHeld` | set by the shell: the key surface has the keyboard, for a compositor which still names a window as focused then |
+| `keysComeBack`, `focusMayHaveMoved`, `layersCommand()`, `parseLayers()` | for a compositor which does not give the keyboard back by itself |
 
 With `connected` false there is no automatic mode and no gamepad.
 
@@ -1129,6 +1132,42 @@ workspace of every window and the focused window. It offers `connected`,
 `windowOpened`, `windowClosed`, `windowActivated` and `workspaceFocused`. When the stream ends,
 everything is cleared, one line is logged and it is started again after 1, 2,
 5 and then every 30 s. An explicit `nav` works without it.
+
+## Mango's event streams
+
+`compositor/Mango.qml` runs `mmsg watch all-monitors` and `mmsg watch
+all-clients` for as long as GameSnack does. Each line says all of it anew. A
+monitor is empty when it is not in the overview (`active_tags` is then `[0]`) and
+no client on it has `is_visible`: clients which are minimized, in a scratchpad or
+on other tags do not. A stream which ends empties everything, is logged once and
+started again, as for niri.
+
+Mango goes on naming a window as the focused one while a layer surface has the
+keys, so `focusedWindowId` is null while `keysHeld`.
+
+**The keyboard of automatic mode** is `on-demand`: exclusive on the bottom layer
+would be above windows and launchers. Mango gives such a surface the keys when it
+is mapped, and takes them for a window, another surface, a tag without windows
+and a config it reads again, without ever giving them back. `KeyReturn.qml`,
+loaded only where `keysComeBack` is false, maps the key surface anew when
+automatic mode is wanted and the keys are away. It asks `mmsg get all-layers`
+first: not while a surface of the top or overlay layer is there which was not
+while the keys were here (a tag switch overrides that for 1 s). An exclusive
+surface and a lock screen keep the keys by themselves. Should the keys be lost at
+once again and again, it waits.
+
+## Hotkeys in Mango's config
+
+The file is the one of `-c` of the running Mango (from `/proc`, its pid being in
+the name of `MANGO_INSTANCE_SIGNATURE`), else
+`~/.config/mango/config.conf`. It is walked through `source` and
+`source_optional`, with `var`, to find what is bound. `gamesnack.conf` sets
+`key_mode=common` for its binds and back to the mode in force after them. Mango
+resolves a key's name to key codes, so a combination is also compared by the
+code of the press, and `mango -p` is asked about a copy of the config which
+sources the new file: it reports every pair of binds of one key, and errors by
+file and line. It runs with a runtime directory of its own, so that its error log
+does not touch the running Mango's.
 
 ## Left alone, crashes, the monitor, suspend
 

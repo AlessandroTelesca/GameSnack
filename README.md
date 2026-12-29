@@ -16,8 +16,9 @@ A console-style game library on your desktop, behind all windows.
 GameSnack shows your games on the desktop itself, on the Wayland bottom layer.
 It is not a window, so it appears in no taskbar and no window list, and your
 wallpaper shows through. It runs as its own Quickshell process on
-[niri](https://github.com/YaLTeR/niri). On other wlroots compositors only the
-[basics](docs/install.md#compositors) work for now.
+[niri](https://github.com/YaLTeR/niri) and on
+[Mango](https://github.com/mangowm/mango) (tested without a screen only so far);
+on other wlroots compositors only the [basics](docs/install.md#compositors) work.
 
 ## What you get
 
@@ -94,7 +95,7 @@ These show the DMS design.
 
 ## Quick start
 
-You need niri (tested with 26.04), Quickshell 0.2.1, systemd, bash and jq; see
+You need niri (tested with 26.04) or Mango, Quickshell 0.2.1, systemd, bash and jq; see
 [what works elsewhere](docs/install.md#compositors).
 Lutris games, non-Steam games, gamepads and online pictures need a little more:
 see [all requirements](docs/install.md#requirements).

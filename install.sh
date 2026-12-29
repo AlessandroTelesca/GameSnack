@@ -261,9 +261,9 @@ install() {
             say "    Mod+G { spawn \"${kdl//\"/\\\"}\" \"nav\"; }"
             ;;
         mango)
-            say "Mango is supported only in part so far: no automatic navigation, gamepad or hotkeys."
-            say "For keyboard navigation, bind a key in Mango's config to:"
-            say "    $link nav"
+            say "Hotkeys, to show or hide GameSnack for one, are set on its settings page, under Behavior."
+            say "For keyboard navigation by hand instead, add this line to Mango's config:"
+            say "    bind=SUPER,g,spawn,'$link' nav"
             ;;
         *)
             say "GameSnack does not know this compositor: it does not start by itself, and there is"
@@ -292,14 +292,14 @@ remove() {
     if [[ -L $link ]]; then
         run rm -f -- "$link"
     fi
-    # The binds set on the settings page. niri's config is not edited here: the
-    # file it includes is left empty, as a missing one would be an error.
+    # The binds set on the settings page. The compositor's config is not edited
+    # here: the file it includes is left empty, as a missing one would be an error.
     local hotkeys=$root/backend/hotkeys.sh
     if [[ -f $hotkeys ]]; then
         if ((dry)); then
             say "would run: bash $hotkeys uninstall"
         else
-            bash "$hotkeys" uninstall || warn "warning: could not remove the hotkeys, see gamesnack.kdl beside niri's config"
+            bash "$hotkeys" uninstall || warn "warning: could not remove the hotkeys, see gamesnack.kdl beside niri's config or gamesnack.conf beside Mango's"
         fi
     fi
     local yours

@@ -9,12 +9,15 @@ Scope {
 
     // "niri", "mango" or "other".
     readonly property string name: Choice.compositor(variable => Quickshell.env(variable))
-    // Mango has no adapter of its own yet.
-    readonly property Adapter adapter: (name === "niri" ? niri : generic).createObject(root)
+    readonly property Adapter adapter: (name === "niri" ? niri : name === "mango" ? mango : generic).createObject(root)
 
     Component {
         id: niri
         Niri {}
+    }
+    Component {
+        id: mango
+        Mango {}
     }
     Component {
         id: generic

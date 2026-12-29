@@ -372,7 +372,18 @@ ShellRoot {
             session: root.sessionState
             automatic: autoNav.auto
             autoFocus: root.compositor.autoFocus
+            keysComeBack: root.compositor.keysComeBack
             onDropped: reason => autoNav.drop(reason)
+        }
+    }
+
+    // Brings the keys back to automatic mode where the compositor does not.
+    LazyLoader {
+        active: !root.compositor.keysComeBack
+        component: KeyReturn {
+            compositor: root.compositor
+            grabber: grabbers.instances[0] ?? null
+            wanted: session.navActive && autoNav.auto && autoNav.desktop
         }
     }
 

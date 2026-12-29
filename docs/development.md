@@ -21,6 +21,8 @@ adapter GameSnack is to use (see [Compositors](layer.md#compositors)).
 | Tests | Need |
 |---|---|
 | with a nested niri | niri, `sway`, `qs`, `ccorral`; most also `wtype`, some `pgrep`, `prlimit` or `gcc` |
+| with a headless Mango (`tests/mango`) | `mango` and `mmsg`, `qs`, `ccorral`, `wtype`; some also `grim`, `pgrep` or `gcc` |
+| the adapter for Mango, its hotkeys | `qs`; a stub stands in for Mango, with one the hotkeys are checked by it too |
 | the choice of the compositor | `qs` |
 | clicking in it | `gcc`, `wayland-scanner`, `pkg-config`, the wayland-client headers |
 | building the native programs | a C compiler, meson and ninja |
@@ -52,6 +54,28 @@ GAMESNACK_TEST_VISIBLE=1 tests/nested/nested.sh -- niri msg outputs
 
 Without `sway` and without that variable the script runs nothing and exits
 with 77, so its tests are reported as `SKIP`.
+
+## A headless Mango
+
+`tests/mango/mango.sh -- COMMAND` runs a command inside a Mango without a screen,
+in a home and runtime directory of its own, with a virtual keyboard which stays
+(a headless Mango has none). `MANGO_OUTPUTS=2` gives it two monitors. It uses
+the installed `mango`, or an unpacked one named by one variable:
+
+```sh
+GAMESNACK_MANGO=/where/it/is tests/run.sh mango   # holds usr/bin/mango and mmsg
+```
+
+Without either the tests are skipped.
+
+**Never start Mango for a test in another way from inside your session.** With a
+D-Bus session it puts its variables into systemd and, when it exits, stops
+`graphical-session.target`, which ends your session. The script gives it none of
+your environment and refuses to start if D-Bus or systemd could be reached.
+
+For keys which Mango's binds are to see, `tests/nested/vkey.c` is run with
+`VKEY_MODIFIERS=1`, as Mango does not work out the modifiers of a virtual
+keyboard.
 
 ## Technical details
 

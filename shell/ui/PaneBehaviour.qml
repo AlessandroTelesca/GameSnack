@@ -29,6 +29,10 @@ Pane {
 
     readonly property Pane include: PaneInclude { page: pane.page }
 
+    // Mango takes the keys when it reads its config again, as it does after a
+    // hotkey is set or removed. Running for as long as that may take.
+    readonly property Timer reread: Timer { interval: 1000 }
+
     waiting: action !== ""
     waitsForKey: true
 
@@ -91,7 +95,14 @@ Pane {
             pane.ask(about, "check", { action: about, press: { key: key, scan: scan, mods: mods } });
         }
         function onNavActiveChanged(): void {
-            if (!pane.page.session.navActive) pane.stop("Stopped: GameSnack lost the keyboard.");
+            const session = pane.page.session;
+            if (session.navActive) return;
+            pane.stop("Stopped: GameSnack lost the keyboard.");
+            if (!pane.reread.running) return;
+            pane.reread.stop();
+            Qt.callLater(() => {
+                if (session.settingsOpen) session.startNav();
+            });
         }
     }
 
@@ -101,6 +112,8 @@ Pane {
             const run = pane.awaited;
             if (run === null || run.token !== token) return;
             pane.awaited = null;
+            if (reply.ok && run.command !== "check" && pane.info?.compositor === "mango"
+                    && pane.page.session.navActive) pane.reread.restart();
             if (!reply.ok) {
                 pane.tell(run.about, pane.page.short(reply.error.message), true);
             } else if (run.command === "remove") {
@@ -150,7 +163,7 @@ Pane {
             return { kind: "note", warning: true, text: page.short(info?.problem ?? "") };
         case "note:keys":
             return { kind: "note", text: "Use Super, Ctrl or Alt with a key, or an F key. A combination which "
-                + (info?.compositor ?? "the compositor")
+                + (info?.name ?? "the compositor")
                 + " or another program has already never reaches GameSnack." };
         }
         if (id.startsWith("note:command:"))
@@ -159,8 +172,11 @@ Pane {
         const bind = info?.binds?.[target];
         if (bind === undefined) return null;
         const mine = action === target;
+        // Of a combination bound twice niri takes the later bind, Mango the earlier.
         const taken = bind.taken !== ""
-            ? info.compositor + "'s config has this combination as well, and that wins: " + bind.taken : "";
+            ? info.name + "'s config has this combination as well, and "
+                + (bind.theirsWin ? "that wins: " : "this one wins over it: ") + bind.taken
+            : "";
         return {
             kind: "button", label: names[target], mark: mine ? "Press the keys…" : bind.label || "None",
             lit: mine, action: mine ? "Cancel" : "Set", enabled: info.problem === "" && !hotkeys.busy,

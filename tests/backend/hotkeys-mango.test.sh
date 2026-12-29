@@ -1,0 +1,357 @@
+#!/usr/bin/env bash
+# hotkeys.sh for Mango: where its config is, what is taken in it, what is written
+# to a file of its own and, once and only if allowed, at the end of the config.
+# A stub stands in for "mango -p" and "mmsg", so it runs everywhere; with
+# GAMESNACK_MANGO (a directory with usr/bin/mango) or an installed mango, what
+# only Mango itself can say is tried with it as well. Only ever in a temporary
+# HOME.
+set -euo pipefail
+source "${BASH_SOURCE[0]%/*}/lib.sh"
+
+command -v awk >/dev/null || {
+    echo "skipped: awk not found"
+    exit 77
+}
+
+# The real one, looked for before the stubs are in the way.
+real=""
+if [[ -n ${GAMESNACK_MANGO-} ]]; then
+    real=$GAMESNACK_MANGO/usr/bin/mango
+    real_libraries=$GAMESNACK_MANGO/usr/lib64
+    [[ -x $real ]] || fail "no mango at $real"
+elif command -v mango >/dev/null; then
+    real=$(command -v mango)
+    real_libraries=""
+fi
+
+hotkeys=$root/backend/hotkeys.sh
+unset NIRI_CONFIG NIRI_SOCKET XDG_CURRENT_DESKTOP MANGO_INSTANCE_SIGNATURE XDG_CONFIG_HOME
+export GAMESNACK_COMPOSITOR=mango
+# Never the config of whoever runs this.
+[[ $HOME == "$tmp"/* ]] || {
+    echo "refusing to run: not a temporary home"
+    exit 1
+}
+
+stubs=$tmp/stubs
+mkdir -p "$stubs"
+# It complains as told: the file given last by the config is the one asked about.
+cat >"$stubs/mango" <<'STUB'
+#!/usr/bin/env bash
+[[ $1 == -c && $3 == -p ]] || exit 2
+printf '%s\n' "$XDG_RUNTIME_DIR" >>"$STUB_LOG.runtime"
+new=$(sed -n 's|^source=\./||p' "$2" | tail -n 1)
+case ${STUB_COMPLAINS-} in
+    ours) printf '\e[31m[ERROR]:\e[0m Unknown keyword: x\n  [Index] %s/%s:1\n' "${2%/*}" "$new" ;;
+    theirs) printf '[ERROR]: Unknown keyword: x\n  [Index] %s:1\n' "$2" ;;
+    nothing) printf 'Usage: mango [OPTIONS]\n' ;;
+esac
+exit 1
+STUB
+cat >"$stubs/mmsg" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$STUB_LOG.mmsg"
+STUB
+chmod +x "$stubs/mango" "$stubs/mmsg"
+export STUB_LOG=$tmp/stub PATH=$stubs:$PATH
+
+dir=$HOME/.config/mango
+config=$dir/config.conf
+ours=$dir/gamesnack.conf
+backup=$config.gamesnack-backup
+line='source=./gamesnack.conf'
+
+# call COMMAND [JSON]: sets status, out and err.
+call() {
+    status=0
+    printf '%s' "${2-}" | bash "$hotkeys" --json "$1" >"$tmp/out" 2>"$tmp/err" || status=$?
+    out=$(<"$tmp/out")
+    err=$(<"$tmp/err")
+}
+
+get() {
+    jq -r "$1" <<<"$out"
+}
+
+plain=$'# mine\nbind=SUPER,q,killclient\nbind = super+shift , Return , spawn , foot\n'
+# fresh [CONFIG]: nothing but a Mango config with this text.
+fresh() {
+    rm -rf -- "${HOME:?}" "${tmp:?}/elsewhere" "$STUB_LOG".*
+    mkdir -p "$dir"
+    local text=$plain
+    (($# == 0)) || text=$1
+    printf '%s' "$text" >"$config"
+}
+
+snapshot() {
+    command find "$HOME" -printf '%P %y %l %m\n' | sort
+    command find "$HOME" -type f -exec sha256sum {} + | sort
+}
+
+no_leftovers() {
+    local left
+    left=$(command find "$tmp" -name '.gamesnack-*')
+    [[ -z $left ]] || fail "$1: left behind: $left"
+}
+
+# set_ ACTION KEY [INCLUDE]
+set_() {
+    call set "$(jq -nc --arg action "$1" --arg key "$2" --argjson include "${3-true}" \
+        '{action: $action, key: $key, include: $include}')"
+}
+
+# press ACTION QTKEY EVDEV MODS, as in hotkeys.test.sh.
+press() {
+    local mods=0
+    [[ $4 != *S* ]] || mods=$((mods + 0x02000000))
+    [[ $4 != *C* ]] || mods=$((mods + 0x04000000))
+    [[ $4 != *A* ]] || mods=$((mods + 0x08000000))
+    [[ $4 != *M* ]] || mods=$((mods + 0x10000000))
+    call check "{\"action\":\"$1\",\"press\":{\"key\":$(($2)),\"scan\":$(($3 + 8)),\"mods\":$mods}}"
+}
+
+# ------------------------------------------------------------------ the config
+
+fresh
+rm -rf -- "${HOME:?}/.config"
+call status
+eq "no config: status" "0 true Mango" "$status $(get '"\(.problem | test("is not there")) \(.name)"')"
+set_ toggle Super+G
+eq "no config: set" 1 "$status"
+[[ ! -e $dir ]] || fail "a config was made"
+
+fresh
+call status
+eq "at first" "mango Mango true  $config $ours $line false" \
+    "$(get '"\(.compositor) \(.name) \(.supported) \(.problem) \(.config) \(.file) \(.line) \(.included)"')"
+press toggle 0x47 34 MS
+eq "check ($err)" "true Super+Shift+G true end $backup" \
+    "$(get '"\(.ok) \(.key) \(.needsInclude) \(.where) \(.backup)"')"
+no_leftovers "a check"
+before=$(snapshot)
+set_ toggle Super+Shift+G false
+eq "not without being allowed" 73 "$status"
+eq "then nothing is written" "$before" "$(snapshot)"
+
+chmod 640 "$config"
+cp -p "$config" "$tmp/before.conf"
+set_ toggle Super+Shift+G
+eq "set ($err)" 0 "$status"
+eq "the answer" "true Super+Shift+G" "$(get '"\(.included) \(.binds.toggle.key)"')"
+eq "the line, at the end" "$line" "$(tail -n 1 "$config")"
+cmp -s <(head -n -1 "$config") "$tmp/before.conf" || fail "the rest of the config changed"
+cmp -s "$backup" "$tmp/before.conf" || fail "the backup is not the config as it was"
+eq "modes" "640 640 644" "$(stat -c %a "$config" "$backup" "$ours" | paste -sd' ')"
+has "the file says whose it is" "$(cat "$ours")" "Generated by GameSnack"
+eq "the binds" "key_mode=common
+bind=SUPER+SHIFT,G,spawn,'$root/bin/gamesnack' toggle
+key_mode=default" "$(grep -v '^#' "$ours")"
+no_leftovers "first hotkey"
+[[ ! -e $STUB_LOG.mmsg ]] || fail "told to reload though Mango does that by itself"
+while IFS= read -r runtime; do
+    [[ $runtime != "${XDG_RUNTIME_DIR-}" && ! -e $runtime ]] || fail "the check's runtime directory: $runtime"
+done <"$STUB_LOG.runtime"
+
+config_before=$(stat -c '%i %y' "$config")
+set_ nav Super+adiaeresis false
+eq "a second ($err)" 0 "$status"
+set_ settings F9 false
+eq "a third ($err)" 0 "$status"
+eq "the config is not written again" "$config_before" "$(stat -c '%i %y' "$config")"
+has "a key alone" "$(cat "$ours")" "bind=NONE,F9,spawn,"
+call status
+eq "all three" "Super+Shift+G Super+adiaeresis F9" "$(get '[.binds[].key] | join(" ")')"
+eq "as shown" "Super+Ä" "$(get .binds.nav.label)"
+call remove '{"action":"nav"}'
+eq "removed ($err)" "0 " "$status $(get .binds.nav.key)"
+[[ $(cat "$ours") != *" nav"* ]] || fail "the removed one stayed"
+set_ nav Super+Shift+G false
+eq "GameSnack's own combination twice" 65 "$status"
+
+# The line on a line of its own, and Mango told to reload where it must be.
+fresh $'auto_reload_config=0\nbind=SUPER,q,killclient'
+export MANGO_INSTANCE_SIGNATURE=$tmp/no-such-socket
+set_ toggle Super+G
+eq "set without a last newline ($err)" 0 "$status"
+eq "three lines" "3 $line" "$(wc -l <"$config") $(tail -n 1 "$config")"
+eq "told to reload" "dispatch reload_config" "$(cat "$STUB_LOG.mmsg")"
+unset MANGO_INSTANCE_SIGNATURE
+
+# A key mode in force where the file is read holds again after it.
+fresh $'key_mode=resize\nbind=NONE,q,quit\n'
+set_ toggle Super+G
+eq "in a key mode" "key_mode=resize" "$(tail -n 1 "$ours")"
+
+# A link is kept.
+fresh
+mkdir -p "$tmp/elsewhere"
+mv "$config" "$tmp/elsewhere/mango.conf"
+ln -s "$tmp/elsewhere/mango.conf" "$config"
+set_ toggle Super+G
+eq "through a link ($err)" 0 "$status"
+[[ -L $config ]] || fail "the link is gone"
+eq "where it leads" "$line" "$(tail -n 1 "$tmp/elsewhere/mango.conf")"
+
+# ------------------------------------------------------------------ taken
+
+# taken COMBINATION WHAT
+taken() {
+    set_ toggle "$1"
+    eq "taken $1: status" 65 "$status"
+    has "taken $1" "$(get .error.message)" "is taken in Mango's config: $2"
+}
+fresh "$plain"$'var=m,SUPER\nsource=./more.conf\nsource_optional=~/elsewhere.conf\n# bind=SUPER,c,quit\n'
+printf 'bind=$m+CTRL,t,spawn,kitty # a terminal\nbinds=${m},b,togglefloating\n' >"$dir/more.conf"
+printf "bind=ALT,x,spawn_shell,'dolphin'\n" >"$HOME/elsewhere.conf"
+before=$(snapshot)
+taken Super+Q killclient
+taken Super+Shift+Return "spawn foot"
+taken Super+Ctrl+T "spawn kitty"
+taken Super+B togglefloating
+taken Alt+X "spawn_shell 'dolphin'"
+set_ toggle Ctrl+Alt+F3
+eq "the switch to a terminal" 65 "$status"
+has "why" "$(get .error.message)" "Mango switches to another terminal"
+eq "nothing written" "$before" "$(snapshot)"
+set_ toggle Super+C
+eq "what is commented out is free ($err)" 0 "$status"
+
+# By the key's code, which only the press says.
+fresh $'bind=SUPER,code:42,quit\n'
+press toggle 0x47 34 M
+eq "taken by code" 65 "$status"
+has "by what" "$(get .error.message)" "is taken in Mango's config: quit"
+
+# Who wins: before our line theirs does, after it ours.
+fresh
+set_ toggle Super+G
+printf 'bind=SUPER,g,quit\n' >>"$config"
+call status
+eq "bound after ours" "quit false" "$(get '"\(.binds.toggle.taken) \(.binds.toggle.theirsWin)"')"
+sed -i '1i bind=SUPER,g,togglefloating' "$config"
+call status
+eq "bound before ours too" "togglefloating true" "$(get '"\(.binds.toggle.taken) \(.binds.toggle.theirsWin)"')"
+
+# ------------------------------------------------------------------ what is not done
+
+fresh
+before=$(snapshot)
+STUB_COMPLAINS=ours set_ toggle Super+G
+eq "refused by the check" 1 "$status"
+has "what it said" "$(get .error.message)" "Mango would not accept the change, nothing was changed: [ERROR]: Unknown keyword: x"
+eq "then nothing is written" "$before" "$(snapshot)"
+STUB_COMPLAINS=nothing set_ toggle Super+G
+eq "a Mango which cannot check" 1 "$status"
+eq "then nothing either" "$before" "$(snapshot)"
+STUB_COMPLAINS=theirs set_ toggle Super+G
+eq "what is wrong elsewhere is the user's ($err)" 0 "$status"
+
+# TOML.
+fresh
+mv "$config" "$dir/config.toml"
+before=$(snapshot)
+call status
+has "TOML" "$(get .problem)" "is TOML"
+set_ toggle Super+G
+eq "TOML: set" 1 "$status"
+eq "TOML: untouched" "$before" "$(snapshot)"
+
+# A path which Mango cannot be given.
+fresh
+saved=$HOME
+export HOME="$tmp/a,b"
+mkdir -p "$HOME/.config/mango" "$HOME/.local/bin"
+printf '%s' "$plain" >"$HOME/.config/mango/config.conf"
+ln -s "$root/bin/gamesnack" "$HOME/.local/bin/gamesnack"
+call status
+has "a comma in the path" "$(get .problem)" "Mango cannot be given the path"
+set_ toggle Super+G
+eq "a comma: set" 1 "$status"
+[[ ! -e $HOME/.config/mango/gamesnack.conf ]] || fail "a comma: written"
+export HOME=$saved
+
+# The file of the Mango running with -c, and "./" beside it.
+fresh
+mkdir -p "$tmp/elsewhere" "$tmp/process"
+printf '%s' "$plain" >"$tmp/elsewhere/own.conf"
+# By its path, not by env: the process is then called "mango".
+printf '#!%s\nread -r _ <"$3"\n' "$(command -v bash)" >"$tmp/process/mango"
+chmod +x "$tmp/process/mango"
+mkfifo "$tmp/elsewhere/waits"
+"$tmp/process/mango" -c "$tmp/elsewhere/own.conf" "$tmp/elsewhere/waits" &
+pid=$!
+export MANGO_INSTANCE_SIGNATURE=$tmp/mango-$pid.sock
+deadline=$((SECONDS + 10))
+until [[ $(cat "/proc/$pid/comm" 2>/dev/null) == mango ]] || ((SECONDS > deadline)); do sleep 0.05; done
+call status
+eq "-c ($err)" "$tmp/elsewhere/own.conf $tmp/elsewhere/gamesnack.conf" "$(get '"\(.config) \(.file)"')"
+set_ toggle Super+G
+eq "-c: set ($err)" 0 "$status"
+eq "-c: the line" "$line" "$(tail -n 1 "$tmp/elsewhere/own.conf")"
+cmp -s "$config" <(printf '%s' "$plain") || fail "-c: the usual one changed"
+kill "$pid" 2>/dev/null || true
+wait "$pid" 2>/dev/null || true
+unset MANGO_INSTANCE_SIGNATURE
+
+# ------------------------------------------------------------------ uninstall
+
+fresh
+set_ toggle Super+G
+cp "$config" "$tmp/before.conf"
+call uninstall
+eq "uninstall" "0 true" "$status $(get .kept)"
+[[ -e $ours ]] || fail "the included file is gone"
+[[ $(cat "$ours") != *bind=* ]] || fail "binds left"
+cmp -s "$config" "$tmp/before.conf" || fail "uninstall changed the config"
+# Also from a session of another compositor.
+GAMESNACK_COMPOSITOR=niri run bash "$hotkeys" uninstall
+has "what is left is said" "$out" "delete the line $line"
+printf 'bind=SUPER,q,quit\n' >"$config"
+call uninstall
+eq "uninstall, not included" "0 false" "$status $(get .kept)"
+[[ ! -e $ours ]] || fail "the file stayed"
+
+# ------------------------------------------------------------------ with Mango
+
+if [[ -n $real ]]; then
+    printf '#!/usr/bin/env bash\nLD_LIBRARY_PATH=%q exec %q "$@"\n' "$real_libraries" "$real" >"$stubs/mango"
+    # valid DESCRIPTION: Mango reads the config without complaint.
+    valid() {
+        local said
+        mkdir -p "$tmp/runtime"
+        said=$(XDG_RUNTIME_DIR=$tmp/runtime "$stubs/mango" -c "$config" -p 2>&1) || fail "$1: mango refuses: $said"
+        [[ $said != *ERROR* && $said != *WARN* ]] || fail "$1: mango complains: $said"
+    }
+    fresh $'xkb_rules_layout=de\nbind=SUPER,q,killclient\n'
+    set_ toggle Super+Shift+G
+    eq "mango: set ($err)" 0 "$status"
+    set_ nav Super+adiaeresis false
+    set_ settings F9 false
+    valid "mango: three hotkeys"
+    call remove '{"action":"settings"}'
+    eq "mango: removed ($err)" 0 "$status"
+    valid "mango: after removing"
+    set_ toggle Super+Shift+G false
+    eq "mango: the same again ($err)" 0 "$status"
+    # A key which the layout named in the config lacks.
+    fresh $'bind=SUPER,q,killclient\n'
+    set_ nav Super+adiaeresis
+    eq "mango: a key the layout lacks ($err)" 0 "$status"
+    # The one key, written so that only Mango sees it: with mods in another
+    # order and by a symbol of another level.
+    fresh $'bind=SHIFT+SUPER,exclam,quit\n'
+    before=$(snapshot)
+    set_ toggle Super+Shift+1
+    eq "mango: taken by another name" 65 "$status"
+    has "mango: by what" "$(get .error.message)" "is taken in Mango's config: quit"
+    eq "mango: untouched" "$before" "$(snapshot)"
+    # What is wrong in the user's own config does not stand in the way.
+    fresh $'nonsense=1\nbind=SUPER,a,quit\nbind=SUPER,a,quit\n'
+    set_ toggle Super+G
+    eq "mango: beside the user's own mistakes ($err)" 0 "$status"
+    no_leftovers "with mango"
+else
+    echo "note: without mango, its own check was not tried"
+fi
+
+finish

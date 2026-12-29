@@ -14,8 +14,10 @@ import Quickshell.Wayland
 //     own is started with setpriv --pdeathsig, as it holds the lock of
 //     "gamesnack run"; outages are logged once.
 //   - the three functions for the focused output, with "tool".
-//   - automaticSupported, and then autoFocus and what keeps automatic mode's
-//     key surface usable.
+//   - automaticSupported, and then autoFocus. If the keyboard does not come
+//     back to automatic mode's key surface by itself once others have let go of
+//     it: keysComeBack false, focusMayHaveMoved and the two functions for the
+//     layers, with which KeyReturn.qml fetches it.
 // Hotkeys are apart from this: backend/hotkeys.sh.
 Scope {
     // The state below is known and current. While false it is all empty, and
@@ -35,7 +37,13 @@ Scope {
     // What the key surface of automatic mode asks for, a
     // WlrKeyboardFocus.KeyboardFocus. A session asked for is always on-demand.
     property int autoFocus: WlrKeyboardFocus.OnDemand
+    // The compositor gives automatic mode's key surface the keyboard again once
+    // whatever took it has gone.
+    property bool keysComeBack: true
 
+    // Something about the focus or the windows may have changed. Only of an
+    // adapter whose keys do not come back.
+    signal focusMayHaveMoved
     signal windowOpened(id: var)
     signal windowClosed(id: var)
     // A workspace has another active window now.
@@ -64,6 +72,16 @@ Scope {
     }
 
     function focusOutputCommand(output: string): var {
+        return [];
+    }
+
+    // The command which lists the layer surfaces above the bottom layer, and
+    // what it says, as one string per surface. For keysComeBack false.
+    function layersCommand(): var {
+        return [];
+    }
+
+    function parseLayers(text: string): var {
         return [];
     }
 }

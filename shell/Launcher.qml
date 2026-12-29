@@ -64,7 +64,7 @@ Scope {
                 [[ $gs_name == _ ]] || ! is_utf8 "\${!gs_name}" || gs_options+=("--setenv=$gs_name")
             done
             # The user manager may have those of another session.
-            for gs_name in DISPLAY XAUTHORITY NIRI_SOCKET; do
+            for gs_name in DISPLAY XAUTHORITY NIRI_SOCKET MANGO_INSTANCE_SIGNATURE; do
                 [[ -v $gs_name ]] || gs_options+=("--property=UnsetEnvironment=$gs_name")
             done
             echo "systemd unit $gs_unit"
