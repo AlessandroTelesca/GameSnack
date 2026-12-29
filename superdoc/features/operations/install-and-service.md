@@ -26,7 +26,7 @@
 **Do not**
 
 - run it as root (exit 77), *Why:* it installs for the current user only;
-- add a tool the runtime needs without adding it to `check_tools`, the fake tool list in `tests/install/lib.sh` and [docs/install.md](../../../docs/install.md#requirements). `setsid` is listed there as required but not checked (it is only the fallback of `shell/Launcher.qml`).
+- add a tool the runtime needs without adding it to `check_tools`, the fake tool list in `tests/install/lib.sh` and [docs/install.md](../../../docs/install.md#requirements).
 
 **Tests** (`tests/install/`, throwaway `HOME` with fake `systemctl` and `meson`): `install.test.sh`, `safety.test.sh` (ownership), `uninstall.test.sh`, `unit.test.sh` (odd paths, the lock condition), `compositors.test.sh` (messages and unit conditions).
 

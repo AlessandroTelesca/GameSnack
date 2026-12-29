@@ -53,7 +53,7 @@ The nested tests require `ccorral` on `PATH`.
 - niri reads physical keys, so hotkey presses use `tests/nested/vkey.c`, not `wtype`.
 - A new test that needs a tool must list it in `needs` or `skip`, or it fails where it should be skipped.
 
-More on what each file covers: [docs/layer.md](../../docs/layer.md#testing) (it says `tests/run.sh` runs everything in a nested niri; only the suites above do) and [docs/development.md](../../docs/development.md).
+More on what each file covers: [docs/layer.md](../../docs/layer.md#testing) and [docs/development.md](../../docs/development.md).
 
 ## Related links
 

@@ -5,8 +5,9 @@
 ## Requirements
 
 Required: a compositor (below), Quickshell 0.2.1 (`qs`), systemd 254 or later,
-bash, jq, `flock`, `setpriv` and `setsid` (util-linux), coreutils, `find`,
-`awk` and `cmp`.
+bash, jq, `flock` and `setpriv` (util-linux), coreutils, `find`, `awk` and
+`cmp`. `setsid` (util-linux), which `install.sh` does not check for, is used only
+to start games where there is [no systemd user manager](#what-games-get).
 
 Optional:
 
