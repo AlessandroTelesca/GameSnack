@@ -34,16 +34,42 @@ wallpaper with a thin grey bar at the right edge of the screen. Click the bar to
 bring it back. While it is away, clicks and keys go to the desktop and the
 gamepad is ignored, and it stays away after a restart or a new login.
 
-`gamesnack hide`, `show` and `toggle` do the same, for a key in niri's config:
+A hotkey does the same, from anywhere: set it under [Hotkeys](#hotkeys).
+`gamesnack hide`, `show` and `toggle` are the commands for it. `gamesnack nav on`
+and `gamesnack settings` bring GameSnack back first. A game which is starting
+goes on starting.
 
-```kdl
-binds {
-    Mod+Shift+G { spawn "gamesnack" "toggle"; }
-}
-```
+## Hotkeys
 
-`gamesnack nav on` and `gamesnack settings` bring it back first. A game which is
-starting goes on starting.
+On the settings page, under **Behavior**, three actions can have a key which
+works everywhere: **Show or hide GameSnack**, **Keyboard navigation** (on and
+off) and **Open the settings**. Choose **Set** and press the keys together;
+Escape cancels. **Remove** (or Delete on the row) takes a hotkey away.
+
+- Use Super, Ctrl or Alt together with a key, or an F key. The keys are taken as
+  they are on your keyboard: the umlauts, the sharp s and the keypad work too.
+  A key with Shift is kept as that key plus Shift, so Shift and comma reads
+  "Shift+," and not ";".
+- A combination which niri or another program already has never reaches
+  GameSnack: **if nothing happens, the combination is taken**. One which niri's
+  config binds is refused with the name of what it does.
+
+Only the compositor can have such keys, so GameSnack writes them into niri's
+config:
+
+- The binds are in `~/.config/niri/gamesnack.kdl`, a file of GameSnack's own which
+  is written anew at every change.
+- niri reads it because of one line, `include "gamesnack.kdl"`, at the top of
+  `~/.config/niri/config.kdl`. It is added only when you set your first hotkey
+  and confirm it on the page. A copy of the config as it was is kept beside it
+  (`config.kdl.gamesnack-backup`), and niri checks the new one before it takes
+  the old one's place. Nothing else in your config is ever changed. Your own key
+  bindings come after that line, so they win.
+- `XDG_CONFIG_HOME` and `NIRI_CONFIG` are respected. A config which is a link is
+  written through to its target; one which is not writable is left alone, and
+  the page says which line to add.
+
+With another compositor the page shows the commands to bind by hand.
 
 ## Navigation mode
 
@@ -76,8 +102,9 @@ they can be shown again.
 Navigation mode also turns on by itself (setting `autoNavigation`, on by
 default) when GameSnack's monitor is the focused one and shows no window. It
 never pulls the focus over from another monitor. It ends when a window opens or
-you go elsewhere. After `nav off` or Escape it stays off until you have left that
-empty desktop, or ask for it again.
+you go elsewhere (an open [settings page](settings.md) stays where it is). After
+`nav off` or Escape it stays off until you have left that empty desktop, or ask
+for it again.
 
 ## Commands
 

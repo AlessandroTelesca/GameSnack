@@ -67,9 +67,12 @@ ShellRoot {
     readonly property Settings settingsState: settings
     readonly property MonitorTrial trialState: trial
     readonly property OwnGames ownGames: own
+    readonly property Hotkeys hotkeysState: hotkeys
     // The monitor on which the settings page is to open again once GameSnack is
     // back on it, or "".
     property string comeBack: ""
+    // The page was without the keyboard, and comes back without it.
+    property bool comeBackQuietly: false
 
     onShownChanged: {
         if (!shown) autoNav.drop(session.putAway ? "put away" : "output gone");
@@ -101,8 +104,10 @@ ShellRoot {
             session.openSettings("");
         } else if (settings.output === comeBack) {
             comeBack = "";
+            // The user is elsewhere: the page comes back and takes nothing.
+            if (comeBackQuietly) session.settingsOpen = true;
             // Not over a window which has been given the focus meanwhile.
-            if (niriState.focusedWindowId === null) session.openSettings("");
+            else if (niriState.focusedWindowId === null) session.openSettings("");
         }
     }
 
@@ -140,7 +145,10 @@ ShellRoot {
         settings: root.settingsState
         // To where the user was: on the page, or before a monitor which shows
         // nothing.
-        onReturning: root.comeBack = session.settingsOpen || !root.shown ? from : ""
+        onReturning: {
+            root.comeBackQuietly = session.settingsOpen && !session.navActive;
+            root.comeBack = session.settingsOpen || !root.shown ? from : "";
+        }
     }
 
     Binding {
@@ -213,6 +221,8 @@ ShellRoot {
         id: own
         onChanged: scanner.scan()
     }
+
+    Hotkeys { id: hotkeys }
 
     // Lives outside the window so that it survives the output going away.
     Session {
@@ -310,6 +320,7 @@ ShellRoot {
             settings: root.settingsState
             trial: root.trialState
             own: root.ownGames
+            hotkeys: root.hotkeysState
         }
     }
 

@@ -59,9 +59,15 @@ in the session, the service is not started.
 `./install.sh --uninstall` stops and removes the service and the link. Your
 settings, data and cache are kept, and their paths are printed.
 
-## A key for navigation mode
+[Hotkeys](usage.md#hotkeys) set on the settings page are removed. If niri's
+config includes `gamesnack.kdl`, the file stays, empty of binds, because niri
+refuses a config which includes a missing file. To get rid of it, delete the
+line `include "gamesnack.kdl"` first, then the file.
 
-For a key that switches keyboard navigation, add this to niri's config yourself:
+## Keys for GameSnack
+
+Set them on the settings page, under Behavior: see [Hotkeys](usage.md#hotkeys).
+By hand, a key that switches keyboard navigation is:
 
 ```kdl
 binds {

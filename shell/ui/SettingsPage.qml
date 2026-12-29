@@ -16,6 +16,8 @@ Item {
     required property var trial
     // The OwnGames.
     required property var own
+    // The Hotkeys.
+    required property var hotkeys
     // The Controller.
     required property var controller
     // The edge of the row of covers which a tall window stands the page on, or,
@@ -68,6 +70,9 @@ Item {
     // The change which a pane waits for: {token, pane, word}.
     property var awaited: null
     readonly property bool revealed: sub !== null && sub.key === "key" && sub.revealed
+    // The keys are GameSnack's. Without them the page shows no focus, and says
+    // how to get them back.
+    readonly property bool keyboard: session.navActive
 
     // Changes which are on their way to the file, so that a second step goes on
     // from the first.
@@ -99,6 +104,7 @@ Item {
 
     readonly property var keyHints: {
         const hint = (key, label, rank) => ({ key: key, label: label, rank: rank });
+        if (!keyboard) return [hint("Click", "to continue", 10)];
         const found = [];
         const spec = focusId === "@tabs" ? null : pane.row(focusId);
         const usable = spec !== null && (spec.enabled ?? true);
@@ -112,7 +118,8 @@ Item {
         const resets = usable && spec.reset !== undefined;
         // Every button of a pad is taken as the answer then.
         if (pane.waiting)
-            return [session.padActive ? hint("Press", "a button", 10) : hint("Esc", "Cancel", 10)];
+            return [session.padActive && !pane.waitsForKey ? hint("Press", "a button", 10)
+                : hint("Esc", "Cancel", 10)];
         if (session.padActive) {
             const add = (action, label, rank) => {
                 const name = Pads.button(prefs.buttons, action);
@@ -120,7 +127,7 @@ Item {
             };
             if (changes) found.push(hint("←→", onTabs ? "Section" : "Change", 7));
             if (usable && verb !== "" && spec.kind !== "field") add("accept", verb, 8);
-            if (resets) add("details", "Reset", 5);
+            if (resets) add("details", spec.resetLabel ?? "Reset", 5);
             const sectionKeys = [Pads.button(prefs.buttons, "previousCategory"),
                 Pads.button(prefs.buttons, "nextCategory")].filter(name => name !== "").join("/");
             if (tabbed && !onTabs && sectionKeys !== "") found.push(hint(sectionKeys, "Section", 6));
@@ -131,7 +138,7 @@ Item {
             found.push(hint("↑↓", "Move", 6));
             if (changes) found.push(hint("←→", onTabs ? "Section" : "Change", 7));
             if (usable && verb !== "") found.push(hint("Enter", verb, 8));
-            if (resets) found.push(hint("Del", "Reset", 5));
+            if (resets) found.push(hint("Del", spec.resetLabel ?? "Reset", 5));
             found.push(hint("Esc", leave, 10));
         }
         return found;
@@ -398,8 +405,9 @@ Item {
     // the window, not at what the rows report.
     function hovered(position: point): void {
         // Nor while something else would be lost: what is being typed into a
-        // field, or the wait for a button.
-        if (pane.waiting || (session.entry.active && !session.entry.masked)) {
+        // field, or the wait for a button. Without the keyboard the page stays
+        // as it was left, also under a pointer on its way back.
+        if (!keyboard || pane.waiting || (session.entry.active && !session.entry.masked)) {
             lastPointer = position;
             return;
         }
@@ -458,6 +466,7 @@ Item {
         const at = sections.findIndex(other => other.key === session.settingsSection);
         section = Math.max(0, at);
         if (sections[section] === games) own.refresh();
+        hotkeys.refresh();
         enter();
     }
     Component.onDestruction: {
@@ -465,7 +474,11 @@ Item {
         if (sub !== null) sub.closed();
         session.endEntry();
     }
-    onSectionChanged: if (sections[section] === games) own.refresh()
+    onSectionChanged: {
+        if (sections[section] === games) own.refresh();
+        // The config may have been edited meanwhile.
+        else if (sections[section] === behaviour) hotkeys.refresh();
+    }
 
     Connections {
         target: sheet.session.entry
@@ -633,7 +646,8 @@ Item {
                 height: parent.height
                 sign: Math.round(sheet.textSize * 0.75)
                 activateOnPress: true
-                onTouched: sheet.session.keysTaken()
+                // Closing does not fetch the keys, only keeps those here.
+                onTouched: if (sheet.keyboard) sheet.session.keysTaken()
                 onActivated: sheet.session.closeSettings()
             }
         }
@@ -651,7 +665,7 @@ Item {
             radius: Theme.style.radius("tabs", height, sheet.textSize)
             // With the focus the current tab is filled; a ring here would be a
             // second one around it.
-            color: sheet.focusId === "@tabs" ? Theme.style.tabsFocus : "transparent"
+            color: sheet.focusId === "@tabs" && sheet.keyboard ? Theme.style.tabsFocus : "transparent"
 
             Rectangle {
                 visible: Theme.style.tabLine
@@ -679,7 +693,7 @@ Item {
                         text: sheet.sections[index].title
                         note: sheet.sections[index].note
                         marked: index === sheet.section
-                        filled: marked && sheet.focusId === "@tabs"
+                        filled: marked && sheet.focusId === "@tabs" && sheet.keyboard
                         activateOnPress: true
                         onTouched: sheet.session.keysTaken()
                         onActivated: {

@@ -14,7 +14,12 @@ Rectangle {
     readonly property string kind: spec.kind
     readonly property bool note: kind === "note"
     readonly property bool usable: spec.enabled ?? true
-    readonly property bool focused: page.focusId === modelData
+    // The row the page is on, and whether that shows: only with the keys here.
+    readonly property bool current: page.focusId === modelData
+    // A row which grows while it has the focus, by a message or by waiting for
+    // keys, is to stay in sight as a whole.
+    onHeightChanged: if (current) Qt.callLater(page.reveal)
+    readonly property bool focused: current && page.keyboard
     // It waits for something, which has to look unlike the focus.
     readonly property bool lit: spec.lit ?? false
     readonly property bool warning: spec.warning ?? false
@@ -188,9 +193,11 @@ Rectangle {
                 Chip {
                     id: reset
                     anchors.verticalCenter: parent.verticalCenter
-                    visible: row.focused && row.usable && row.spec.reset !== undefined
+                    // Stays without the keyboard: nothing is to move for that.
+                    visible: (row.current || (row.spec.resetShown ?? false)) && row.usable
+                        && row.spec.reset !== undefined
                     textSize: row.smallSize
-                    text: "Reset"
+                    text: row.spec.resetLabel ?? "Reset"
                     activateOnPress: true
                     onTouched: row.page.session.keysTaken()
                     onActivated: row.spec.reset()
@@ -467,7 +474,7 @@ Rectangle {
                     // Does not blink: that would draw for as long as it is there.
                     Rectangle {
                         id: caret
-                        visible: row.typed
+                        visible: row.typed && row.page.keyboard
                         x: field.widthTo(field.cursor)
                         anchors.verticalCenter: parent.verticalCenter
                         width: Math.max(2, Math.round(row.textSize * 0.1))

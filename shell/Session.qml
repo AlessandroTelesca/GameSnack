@@ -40,12 +40,17 @@ Scope {
     readonly property alias putAway: userState.putAway
     // Whether that is known, so that nothing shows which should not.
     readonly property alias stateReady: userState.ready
-    // The settings page is open, always in navigation mode. While it is, the
-    // functions of the keys and the pad below are its own, and nothing happens
-    // on the shelf.
+    // The settings page is open. While it is, the functions of the keys and the
+    // pad below are its own, and nothing happens on the shelf. It has the keys
+    // only in navigation mode: losing those leaves it as it is, and a press on
+    // it fetches them again.
     property bool settingsOpen: false
     // The section it was asked to open on, "" for the first one.
     property string settingsSection: ""
+    // The settings page waits for a combination of keys, which then goes to it
+    // whole and does nothing else.
+    property bool keyWanted: false
+    signal keyTaken(key: int, scan: int, mods: int)
     // Navigation mode turned itself on (see AutoNav).
     property bool navAutomatic: false
     // The text field of the settings page which is being typed into. What it
@@ -129,15 +134,19 @@ Scope {
         navStarted();
     }
 
-    // reason: "escape", "command", "no focus", "focus lost", "activated" or
-    // "output gone".
+    // reason: "escape", "command", "no focus", "focus lost", "desktop left",
+    // "setting", "activated", "put away" or "output gone".
     function endNav(reason: string): void {
+        // A wish to have the page gone as well, or nowhere left to show it. Also
+        // while the keys are not here.
+        if (reason === "command" || reason === "put away" || reason === "output gone") settingsOpen = false;
         if (!navActive) return;
         navActive = false;
         console.info("gamesnack: nav off: " + reason);
         searching = false;
         detailsOpen = false;
-        settingsOpen = false;
+        // What an input method was composing has gone with the key surface.
+        entryState.preedit = "";
         // Without the keyboard nothing can edit a search, and a shelf which shows
         // only its results would look as if games were gone. After a launch they
         // stay until it is over, so that nothing moves meanwhile.
@@ -175,7 +184,11 @@ Scope {
         refresh(true);
     }
 
-    // The page needs the keyboard, so this turns navigation mode on.
+    // A press on the page without the keyboard: the user is here.
+    onKeysTaken: if (settingsOpen) startNav()
+
+    // With the keyboard, so this turns navigation mode on. An open page stays
+    // as it is.
     function openSettings(section: string): void {
         if (putAway) return;
         startNav();
@@ -555,6 +568,10 @@ Scope {
         entryState.field = field;
         entryState.masked = masked;
         entryState.text = text;
+        // At the end, until the key surface says otherwise.
+        entryState.cursor = text.length;
+        entryState.selectionStart = text.length;
+        entryState.selectionEnd = text.length;
         entryState.active = true;
         entryState.round++;
     }

@@ -11,14 +11,21 @@ desktop, never as a window. There you
 - choose the [design](#designs), the [size and position of the
   covers](#size-and-position-of-the-covers), how much of your wallpaper shows,
   and animations; with `modern` also the [light](#the-light-of-modern),
-- choose whether controls work on an empty desktop, and which launchers are
-  listed,
+- choose whether controls work on an empty desktop, set
+  [hotkeys](usage.md#hotkeys), and choose which launchers are listed,
 - bring back hidden games, set up [online pictures](library.md#online-artwork), add
   [your own games](library.md#your-own-games) and change the gamepad's buttons.
 
 The arrows move and change values, Enter chooses, Delete resets the focused
 setting. Escape or B goes back and closes the page. Typing needs a keyboard
 (Ctrl+V pastes).
+
+The page stays open when you go elsewhere, such as to copy a path or a key from a
+browser on another monitor: it only gives up the keyboard, shows no focus and
+says `Click to continue`. Everything on it is as you left it. A click on it, or
+coming back to the empty desktop (with "Controls work on an empty desktop"),
+brings the keys back. It closes with `×`, Escape or B, Start, Ctrl+,, `gamesnack
+nav off`, `gamesnack hide`, or when its monitor goes.
 
 ![The settings page, open at Display with the choice of the design](images/settings.webp)
 

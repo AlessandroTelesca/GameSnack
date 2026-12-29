@@ -409,17 +409,18 @@ expect_ui "typing goes on" '.searching and .search == "oa"'
 press Escape Escape
 nav_ended escape
 
-# Whatever ends navigation mode closes the page.
+# Losing the keyboard leaves the page (more of that in stay.test.sh); "nav off"
+# closes it.
 open_page
 start_probe
 nav_ended "focus lost"
-closed "a window"
+expect_page "a window" '$p != null and .hints.text == "Click to continue"'
 types a
 stop_probe
 open_page
 pointer move 40 40 click
 nav_ended "focus lost"
-closed "a click elsewhere"
+expect_page "a click elsewhere" '$p != null'
 open_page
 expect 0 "" nav off
 nav_ended command

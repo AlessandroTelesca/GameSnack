@@ -187,7 +187,7 @@ install() {
             die "the path of this checkout contains a double quote, a backslash or a control character, which a systemd unit cannot take safely. Move the checkout: $root"
             ;;
     esac
-    check_tools systemctl qs niri bash jq flock setpriv timeout find awk cmp sha256sum od
+    check_tools systemctl qs niri bash jq flock setpriv timeout find awk cmp sha256sum od realpath
     [[ -f $root/bin/gamesnack && -f $root/systemd/$service.in ]] || die "$root is not a complete checkout"
     check_ownership
     optional sqlite3 "Lutris games are not listed."
@@ -224,8 +224,8 @@ install() {
 
     local kdl=${link//\\/\\\\}
     say ""
-    say "For a key that switches keyboard navigation, add this inside binds { } in niri's config"
-    say "(install.sh does not edit it):"
+    say "Hotkeys, to show or hide GameSnack for one, are set on its settings page, under Behavior."
+    say "For keyboard navigation by hand instead, add this inside binds { } in niri's config:"
     say "    Mod+G { spawn \"${kdl//\"/\\\"}\" \"nav\"; }"
 }
 
@@ -246,13 +246,23 @@ remove() {
     if [[ -L $link ]]; then
         run rm -f -- "$link"
     fi
+    # The binds set on the settings page. niri's config is not edited here: the
+    # file it includes is left empty, as a missing one would be an error.
+    local hotkeys=$root/backend/hotkeys.sh
+    if [[ -f $hotkeys ]]; then
+        if ((dry)); then
+            say "would run: bash $hotkeys uninstall"
+        else
+            bash "$hotkeys" uninstall || warn "warning: could not remove the hotkeys, see gamesnack.kdl beside niri's config"
+        fi
+    fi
     ((dry)) || say "GameSnack is uninstalled."
     say "Kept, delete by hand if you no longer want them:"
     say "    settings:  $config/gamesnack"
     say "    data:      $data/gamesnack"
     say "    cache:     $cache/gamesnack"
     say "    checkout:  $root"
-    say "A key binding you added to niri's config is still there."
+    say "A key binding you added to niri's config by hand is still there."
 }
 
 if ((uninstall)); then

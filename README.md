@@ -144,8 +144,9 @@ after `gamesnack nav`.
 | Settings | `S` | Start |
 | Back | Escape | B |
 
-[All keys, buttons and commands](docs/usage.md), also for putting GameSnack away
-with a key.
+[All keys, buttons and commands](docs/usage.md). [Hotkeys](docs/usage.md#hotkeys)
+which work everywhere, to put GameSnack away for one, are set on its settings
+page.
 
 ## Status
 

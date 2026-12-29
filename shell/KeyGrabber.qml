@@ -56,8 +56,13 @@ PanelWindow {
             const box = entry.masked ? typing : plain;
             // Nothing typed into the other one stays behind.
             (entry.masked ? plain : typing).text = "";
+            // Read before the box is filled, which reports a cursor of its own.
+            const at = entry.cursor, from = entry.selectionStart, to = entry.selectionEnd;
             box.text = entry.text;
-            box.cursorPosition = box.length;
+            // Where it was: this may be a surface made anew, after the keyboard
+            // was away.
+            if (from < to) box.select(at === from ? to : from, at);
+            else box.cursorPosition = at;
             box.forceActiveFocus();
             reportEntry(box);
             return;
@@ -171,7 +176,23 @@ PanelWindow {
         return false;
     }
 
+    // A combination for the settings page: every key, but for plain Escape,
+    // which gives up, and those which are only held with another.
+    function capture(event: var): bool {
+        if (event.key === Qt.Key_Escape && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
+            if (!event.isAutoRepeat) session.back();
+            return true;
+        }
+        if (!event.isAutoRepeat && !modifierKeys.includes(event.key))
+            session.keyTaken(event.key, event.nativeScanCode, event.modifiers);
+        return true;
+    }
+
+    readonly property var modifierKeys: [Qt.Key_Shift, Qt.Key_Control, Qt.Key_Alt, Qt.Key_AltGr, Qt.Key_Meta,
+        Qt.Key_Super_L, Qt.Key_Super_R, Qt.Key_Hyper_L, Qt.Key_Hyper_R, Qt.Key_CapsLock, Qt.Key_NumLock]
+
     function command(event: var): bool {
+        if (session.keyWanted) return capture(event);
         if (session.settingsOpen) return pageCommand(event);
         if (common(event) || settingsChord(event)) return true;
         const once = !event.isAutoRepeat;
