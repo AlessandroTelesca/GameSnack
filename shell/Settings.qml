@@ -29,7 +29,7 @@ Scope {
     readonly property var designs: ["dms", "classic", "modern"]
     // Where the row of covers is, see Shelf.qml.
     readonly property var positions: ["bottom", "top"]
-    // What happens round a selected card or button of "modern", see ui/Light.qml.
+    // What happens round a selected card of "modern", see ui/Light.qml.
     readonly property var lights: ["circle", "glow", "still"]
     readonly property var defaults: ({
         output: "DP-2", autoNavigation: true, onlineArtwork: true, steamGridDbKey: "",
