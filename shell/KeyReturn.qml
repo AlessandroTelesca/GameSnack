@@ -38,6 +38,8 @@ Scope {
     property var bounces: []
     property int polls: 0
     property bool gaveUp: false
+    // There has been a switch of the tag since the keys last came.
+    property bool stale: false
 
     onGrabberChanged: {
         baseline = null;
@@ -52,6 +54,7 @@ Scope {
             return;
         }
         heldSince = Date.now();
+        stale = false;
         delay.stop();
         polls = 0;
         switchedUntil = 0;
@@ -136,17 +139,25 @@ Scope {
             if (root.lost && !delay.running) root.later(150);
         }
 
+        // Mango takes the keys from a layer surface on such a switch. One which
+        // lost them the moment it got them may never have heard of it, and
+        // still believe it has them: it is mapped anew all the same.
         function onWorkspaceFocused(output: string, switched: bool): void {
             root.switchedUntil = Date.now() + 1000;
             // The user moving from tag to tag, not a fight over the keys.
             root.bounces = [];
-            if (root.lost) root.later(150);
+            if (switched) root.stale = true;
+            if (root.lost || root.stale) root.later(150);
         }
     }
 
     Timer {
         id: delay
-        onTriggered: if (root.lost) root.ask("check")
+        onTriggered: {
+            if (root.lost) root.ask("check");
+            else if (root.stale && root.wanted && root.grabber !== null) root.grabber.remap();
+            root.stale = false;
+        }
     }
 
     // Short-lived, as it holds the lock of "gamesnack run".

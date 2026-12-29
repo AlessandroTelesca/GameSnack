@@ -1134,7 +1134,9 @@ automatic mode is wanted and the keys are away. It asks `mmsg get all-layers`
 first: not while a surface of the top or overlay layer is there which was not
 while the keys were here (a tag switch overrides that for 1 s). An exclusive
 surface and a lock screen keep the keys by themselves. Should the keys be lost at
-once again and again, it waits.
+once again and again, it waits. A switch of the tag maps it anew in any case: a
+surface which loses the keys the moment it got them may not learn of it, and Qt
+then goes on believing it has them.
 
 ## Hotkeys in Mango's config
 
