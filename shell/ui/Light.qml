@@ -266,9 +266,11 @@ Item {
                 }
             }
 
-            // Paler than the ring of a cover, or it would be lost on that.
+            // Paler than the ring of a cover, or it would be lost on that. A
+            // cover whose outline is set to none has the soft rings alone.
             Rectangle {
                 anchors.fill: parent
+                visible: !light.cover || Theme.outline > 0
                 radius: light.radius
                 color: "transparent"
                 border.width: Math.round(2 * light.thin)

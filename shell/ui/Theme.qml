@@ -45,6 +45,15 @@ Singleton {
     // cover the wallpaper.
     property real cardSize: 1
     property real selectedSize: 1
+    // A factor on the thickness of the ring round the selected cover, "outline"
+    // of the settings; 0 draws none.
+    property real outline: 1
+    // The ring of a cover whose grown width is "basis", which is also the gap
+    // inside it. Never thinner than a pixel while there is one.
+    function ringWidth(basis: real): int {
+        if (outline <= 0) return 0;
+        return Math.max(1, Math.round(Math.max(2, Math.round(basis * style.ringRatio)) * outline));
+    }
     // The covers at the top and everything else below them: "cardPosition" of
     // the settings.
     property bool turned: false

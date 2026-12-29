@@ -286,6 +286,52 @@ for design in classic dms modern; do
     set_to '{"cardSize": null, "selectedSize": null}'
 done
 
+# The ring round the selected cover: none at 0, at least a pixel above that, and
+# room for a thick one.
+ring() {
+    report | jq -c '[.cards[].ring | values][0]'
+}
+
+for design in classic dms modern; do
+    set_to "{\"design\": \"$design\"}"
+    for shape in "1920 1080" "640 360"; do
+        read -r w h <<<"$shape"
+        window "$w" "$h"
+        name="$design ${w}x$h"
+        select_game 5
+        usual=$(ring)
+        room=$(beside)
+        for outline in 0 0.1 2; do
+            for pair in "1 1" "1.5 0.7" "1.5 1.5"; do
+                read -r other chosen <<<"$pair"
+                set_to "{\"outline\": $outline, \"cardSize\": $other, \"selectedSize\": $chosen}"
+                select_game 5
+                sound "$name, outline $outline, $pair"
+                panel_whole "$name, outline $outline, $pair"
+            done
+            set_to '{"cardSize": null, "selectedSize": null}'
+            select_game 5
+            case $outline in
+                0) true_of "$name: a ring at none" '$a[0] == {reach: 0, stroke: 0}' "$(ring)"
+                    true_of "$name: more room beside it without a ring" \
+                        '[0, 1] | all($a[0][.] == null or $a[1][.] <= $a[0][.])' "$room" "$(beside)" ;;
+                0.1) true_of "$name: a thin ring has gone" \
+                        '$a[1].stroke >= 1 and $a[1].reach >= 2 and $a[1].reach < $a[0].reach' "$usual" "$(ring)" ;;
+                2) true_of "$name: a thick ring" '$a[1].reach >= 2 * $a[0].reach - 2' "$usual" "$(ring)" ;;
+            esac
+        done
+        set_to '{"outline": null}'
+        select_game 0
+        expect_shown "$name: not as it was at the start" "
+            ${was["$name 0"]} == {cards: [\$r.cards[] | [.index, .hit.x, .hit.y, .hit.w, .hit.h]],
+                play: .play.y, scroll: .scroll.y, gear: .settings.y}"
+        select_game 5
+        expect_shown "$name: not as it was" "
+            ${was["$name 5"]} == {cards: [\$r.cards[] | [.index, .hit.x, .hit.y, .hit.w, .hit.h]],
+                play: .play.y, scroll: .scroll.y, gear: .settings.y}"
+    done
+done
+
 # Nothing is drawn at rest.
 window 1280 720
 for patch in '{"cardSize": 1.5, "selectedSize": 0.7}' '{"cardSize": 0.7, "selectedSize": 1.5}'; do

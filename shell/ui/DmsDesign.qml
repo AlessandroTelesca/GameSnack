@@ -97,6 +97,7 @@ Design {
     ringEdge: paint(md.surface, 0.8)
     restLine: accent
     restWidth: 2
+    bareLine: "#52ffffff"
     coverShadow: "#40000000"
     coverShadowSelected: "#60000000"
     badge: paint(md.surface_container, solid)

@@ -169,7 +169,7 @@ wait_for "the games" status_is '.games == 3'
 expect_got "the defaults" '.output == "winit" and (.autoNavigation | not) and .onlineArtwork and .cardSize == 1
     and .backdrop == 0.5 and .animations and .design == "dms" and .theme.design == "dms" and .sources == {} and (.hasArtworkKey | not) and .ignored == []
     and .selectedSize == 1 and (.selectedSizeSet | not) and .cardPosition == "bottom" and (.theme.turned | not) and .light == "circle"
-    and .theme.selectedSize == 1 and .theme.light == "circle" and .theme.awake
+    and .theme.selectedSize == 1 and .theme.light == "circle" and .theme.awake and .outline == 1 and .theme.outline == 1
     and .fileError == "" and .writable and (.busy | not) and .error == ""
     and .buttons.a == "accept" and .pad == .buttons and .theme.move == 170
     and (.outputs | length == 1 and .[0].name == "winit" and (.[0] | has("model")))'
@@ -204,6 +204,14 @@ change '{"selectedSize": null, "cardSize": null}'
 expect_got "it follows again" '.selectedSize == 1 and (.selectedSizeSet | not)'
 expect_shown "as before again" "($own) == $chosen and .cards[-1].hit.w == $plain"
 in_file 'has("selectedSize") | not'
+
+# The ring round the selected cover.
+change '{"outline": 0}'
+expect_got "no outline" '.outline == 0 and .theme.outline == 0'
+in_file '.outline == 0'
+change '{"outline": null}'
+expect_got "the usual outline" '.outline == 1 and .theme.outline == 1'
+in_file 'has("outline") | not'
 
 # Where the covers are.
 usual=$(report | jq '[.cards[].hit.y] | min')
@@ -358,26 +366,26 @@ change '{"buttons": null}'
 
 : >"$log"
 bad='{"output":"winit","autoNavigation":"perhaps","onlineArtwork":"never","cardSize":"HUGE-VALUE",'
-bad+='"selectedSize":1.6,"light":"DISCO-VALUE","cardPosition":"UP-VALUE","backdrop":0.4,"animations":false,"sources":{"beta":false},"buttons":{"a":"FLY-VALUE"},'
+bad+='"selectedSize":1.6,"outline":2.5,"light":"DISCO-VALUE","cardPosition":"UP-VALUE","backdrop":0.4,"animations":false,"sources":{"beta":false},"buttons":{"a":"FLY-VALUE"},'
 bad+='"steamGridDbKey":"'$key' with spaces"}'
 by_hand "$bad"
 # The good ones count.
 expect_got "one bad value costs itself" '.output == "winit" and .autoNavigation and (.onlineArtwork | not)
-    and .cardSize == 1 and .selectedSize == 1 and .cardPosition == "bottom" and .light == "circle" and .backdrop == 0.4 and (.animations | not) and .sources == {beta: false}
+    and .cardSize == 1 and .selectedSize == 1 and .outline == 1 and .cardPosition == "bottom" and .light == "circle" and .backdrop == 0.4 and (.animations | not) and .sources == {beta: false}
     and .buttons.a == "accept" and (.hasArtworkKey | not) and .fileError == ""
-    and .ignored == ["autoNavigation","onlineArtwork","steamGridDbKey","cardSize","selectedSize","cardPosition",
+    and .ignored == ["autoNavigation","onlineArtwork","steamGridDbKey","cardSize","selectedSize","outline","cardPosition",
         "light","buttons"]'
 wait_for "automatic mode, the default" status_is '.nav'
-for name in autoNavigation onlineArtwork cardSize selectedSize cardPosition light buttons steamGridDbKey; do
+for name in autoNavigation onlineArtwork cardSize selectedSize outline cardPosition light buttons steamGridDbKey; do
     (($(lines "$log" "has an invalid \"$name\"") == 1)) || die "expected one line about $name"
 done
-(($(lines "$log" "gamesnack: settings: ") == 8)) || die "other lines about the settings"
+(($(lines "$log" "gamesnack: settings: ") == 9)) || die "other lines about the settings"
 ! grep -qE "HUGE-VALUE|FLY-VALUE|DISCO-VALUE|UP-VALUE|$key|perhaps|never" "$log" || die "a value in the log"
 # The same file again, and a new one with one of them put right.
 by_hand "$bad "
 sleep 0.5
-(($(lines "$log" "has an invalid") == 8)) || die "said again"
-change '{"cardSize": 1.2, "autoNavigation": false, "selectedSize": null, "cardPosition": null, "light": null}'
+(($(lines "$log" "has an invalid") == 9)) || die "said again"
+change '{"cardSize": 1.2, "autoNavigation": false, "selectedSize": null, "outline": null, "cardPosition": null, "light": null}'
 expect_got "put right" '.cardSize == 1.2 and .ignored == ["onlineArtwork","steamGridDbKey","buttons"]'
 change '{"buttons": {"x": "details"}, "onlineArtwork": null, "steamGridDbKey": null}'
 expect_got "all right" '.ignored == []'

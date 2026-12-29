@@ -619,6 +619,18 @@ at cardSize
 press Delete
 filed 'has("cardSize") | not'
 
+# The ring round the selected cover, down to none.
+to outline
+expect_page "as the design has it" "$(row outline).value == \"100%\" and $(row outline).reset == null"
+press Left
+filed '.outline == 0.9'
+press Left Left Left Left Left Left Left Left Left Left
+filed '.outline == 0'
+expect_page "none, in words" "$(row outline).value == \"None\" and $(row outline).reset != null"
+press Delete
+filed 'has("outline") | not'
+expect_page "as before" "$(row outline).value == \"100%\""
+
 # Where the covers are.
 to cardPosition
 expect_page "at the bottom" "$(row cardPosition).value == \"bottom\" and $(row cardPosition).reset == null
@@ -643,7 +655,7 @@ at selectedSize
 spare
 wtype -k "$spare_key" -M shift -k Tab -m shift
 at cardSize
-press Down Down Down
+press Down Down Down Down
 at backdrop
 expect_page "the default in words" "$(row backdrop).value == \"50%\""
 press Left
@@ -972,7 +984,7 @@ deliver "press right" "repeat right" "repeat right" "release right"
 filed '.cardSize == 1.15'
 tap x y
 filed 'has("cardSize") | not'
-tap down down down right
+tap down down down down right
 filed '.backdrop == 0.9'
 tap left
 filed '.backdrop == 1'

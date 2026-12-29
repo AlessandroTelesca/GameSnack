@@ -146,6 +146,16 @@ for name in cardSize selectedSize; do
 done
 ok '{"selectedSize": null}'
 eq "selectedSize removed with null" false "$(content 'has("selectedSize")')"
+for value in -0.1 2.1 '"0"' true '[]'; do
+    refused 65 outline "{\"outline\": $value}"
+done
+has "what it must be" "$err" "outline must be a number from 0 to 2"
+for value in 0 0.1 1 2; do
+    ok "{\"outline\": $value}"
+    eq "outline $value" "$value" "$(content .outline)"
+done
+ok '{"outline": null}'
+eq "outline removed with null" false "$(content 'has("outline")')"
 for value in '"glow"' '"Circle"' '""' 1 true '[]'; do
     refused 65 light "{\"light\": $value}"
 done
@@ -453,9 +463,9 @@ eq "defaults" '["DP-2",true,true,"","dms",1,0.5,true,{},"accept","back"]' \
         .animations, .sources, .buttons.a, .buttons.b]' <<<"$out")"
 eq "designs" '["dms","classic","modern"]' "$(jq -c .designs <<<"$out")"
 eq "lights" '["circle","pulse","breathe","still"]' "$(jq -c .lights <<<"$out")"
-eq "new defaults" '[null,"bottom","circle"]' "$(jq -c '.defaults | [.selectedSize, .cardPosition, .light]' <<<"$out")"
+eq "new defaults" '[null,1,"bottom","circle"]' "$(jq -c '.defaults | [.selectedSize, .outline, .cardPosition, .light]' <<<"$out")"
 eq "positions" '["bottom","top"]' "$(jq -c .positions <<<"$out")"
-eq "ranges" '{"cardSize":[0.7,1.5],"selectedSize":[0.7,1.5],"backdrop":[0,1]}' \
+eq "ranges" '{"cardSize":[0.7,1.5],"selectedSize":[0.7,1.5],"outline":[0,2],"backdrop":[0,1]}' \
     "$(jq -c .ranges <<<"$out")"
 run bash "$settings_sh"
 eq "no command" 64 "$status"

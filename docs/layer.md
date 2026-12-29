@@ -808,6 +808,7 @@ out. The shell reads it (`Settings.qml`), as do `scan.sh` (`sources`) and
 | `onlineArtwork` | `true`, `false` | `true` | the same |
 | `cardSize` | 0.7 to 1.5 | `1` | factor for the covers which are not selected, see below |
 | `selectedSize` | 0.7 to 1.5 | as `cardSize` | factor for the selected cover |
+| `outline` | 0 to 2 | `1` | factor for the ring round the selected cover, see below |
 | `design` | `"dms"`, `"classic"`, `"modern"` | `"dms"` | how everything looks, see [Designs](#designs) |
 | `cardPosition` | `"bottom"`, `"top"` | `"bottom"` | where the row of covers is, see below |
 | `light` | `"circle"`, `"pulse"`, `"breathe"`, `"still"` | `"circle"` | in `modern`, the light round what is selected |
@@ -832,6 +833,12 @@ read, gives all defaults and one line; for the scan it means every launcher.
   Above 1 the covers grow only as far as the facts panel still fits above the
   row, so in a low window a large value does little or nothing. Art is read for
   the larger of the two sizes.
+- **`outline`** scales the ring of the selected cover and the gap inside it
+  (`ringWidth` of `Theme.qml`), at least a pixel while above 0; the gaps, the
+  room above the row and the line follow. At 0 neither ring nor gap nor the dark
+  edge outside them is drawn, in navigation mode the cover has the hairline it
+  has at rest (`bareLine`), and the glow of `pulse` and `breathe` on a cover is
+  without its pale edge. Buttons and settings rows keep their rings.
 - **`cardPosition`** at `top` (`turned` in `Theme.qml` and `Shelf.qml`) puts the
   categories with the gear and the arrow at the upper edge, as far from it as the
   hints are from the lower one, under them the line which tells where the row is,
@@ -920,7 +927,7 @@ another change is still running, 78 the file is not valid. Success:
 
 | Member | |
 |---|---|
-| `output`, `autoNavigation`, `onlineArtwork`, `design`, `light`, `cardSize`, `selectedSize`, `cardPosition`, `backdrop`, `animations` | the values in effect |
+| `output`, `autoNavigation`, `onlineArtwork`, `design`, `light`, `cardSize`, `selectedSize`, `outline`, `cardPosition`, `backdrop`, `animations` | the values in effect |
 | `selectedSizeSet` | `selectedSize` has a value of its own |
 | `sources`, `sourceOn(name)` | launchers which are off are `false`; names and titles are `Session.sourceNames` |
 | `buttons` | every button with its action |
@@ -1266,7 +1273,7 @@ and `cards-large.test.sh` run the layout checks of `controls.test.sh` at both en
 of `cardSize`, through `GAMESNACK_TEST_SETTINGS`. `tests/ui/sizes.test.sh`
 compares the rectangles of the default sizes with recorded numbers, in every
 design, and then has each of `cardSize` and `selectedSize` change what it should
-and nothing lie over anything else at the ends; `tests/ui/position.test.sh` has
+and nothing lie over anything else at the ends, and the same of `outline`; `tests/ui/position.test.sh` has
 the covers at the top: the order from the top in every design and size of window,
 the facts, the search, a message, an empty library, switching while it runs,
 clicks, and a bar panel at the top;

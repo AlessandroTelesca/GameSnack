@@ -73,6 +73,11 @@ In every design, under **Display**:
 - **Size of the other covers** (`cardSize`) and **Size of the selected cover**
   (`selectedSize`), each from 70% to 150%. Until you set the second it follows
   the first; `Reset` on it brings that back.
+- **Outline of the selected cover** (`outline`): how thick the ring is which
+  marks the selected cover while keys and pad are GameSnack's, from **None** over
+  100%, as the design draws it, to 200%. With **None** there is no ring and no
+  gap round the cover, only a thin faint line on its edge and its shadow or glow.
+  Rings round buttons and settings stay.
 - **Position of the cards** (`cardPosition`): **Bottom**, or **Top**, which puts
   the covers at the top of the screen. From the top there are then the
   categories, the line which tells where you are in the list, the covers, the
@@ -118,6 +123,7 @@ keys it does not know and leaves the file readable by you alone (0600).
 | `design` | `"dms"` | how it looks, see [Designs](#designs): `"dms"`, `"classic"` or `"modern"` |
 | `cardSize` | `1` | size of the covers which are not selected, from `0.7` to `1.5`, see [above](#size-and-position-of-the-covers) |
 | `selectedSize` | as `cardSize` | size of the selected cover, from `0.7` to `1.5` |
+| `outline` | `1` | thickness of the ring round the selected cover, from `0` (none) to `2` |
 | `cardPosition` | `"bottom"` | where the covers are, see [above](#size-and-position-of-the-covers): `"bottom"` or `"top"` |
 | `light` | `"circle"` | in the design `modern`, what happens round a selected card or button: `"circle"`, `"pulse"`, `"breathe"` or `"still"`, see [above](#the-light-of-modern) |
 | `backdrop` | `0.5` | how much the pictures cover the wallpaper, from `0` (only the wallpaper) over `0.5` (the large picture fades into the wallpaper) to `1` (only the game's picture); the page shows the reverse, the share of wallpaper |

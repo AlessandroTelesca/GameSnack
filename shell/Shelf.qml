@@ -64,7 +64,7 @@ Item {
     // both sizes alike it is that.
     readonly property int selectedGap: Math.max(gap, Math.round(selectedWidth * Theme.style.coverGap),
         Theme.style.gapLeast(height, ringReach(selectedWidth)),
-        selectedWidth > cardWidth ? ringReach(selectedWidth) + 1 : 0)
+        selectedWidth > cardWidth || Theme.outline > 1 ? ringReach(selectedWidth) + 1 : 0)
     // How many covers the row holds: as many as the design allows, or fewer in
     // a narrow window.
     readonly property int places: {
@@ -88,9 +88,15 @@ Item {
     // a low window. A tall window has its room from its height.
     readonly property int plainShelfSpace: Math.max(Math.round(unit * 0.085), Math.round(height * 0.065),
         barHeight + 2 * Math.max(6, Math.round(unit * 0.02))) + Theme.style.barAir(height)
-    // The focus ring grows with the covers, and reaches up into that room.
-    readonly property int shelfSpace: plainShelfSpace
-        + 2 * Math.max(0, ringReach(selectedWidth) - ringReach(plainCardWidth))
+    // The focus ring grows with the covers, and reaches up into that room. One
+    // set thicker than usual takes more of it only where the air under the
+    // categories does not hold it, as a low window has no room to spare.
+    readonly property int shelfSpace: {
+        const room = plainShelfSpace + 2 * Math.max(0,
+            Math.min(ringReach(selectedWidth), usualReach(selectedWidth)) - usualReach(plainCardWidth));
+        const short_ = ringReach(selectedWidth) + 2 - Math.floor((room - barHeight) / 2);
+        return Theme.outline > 1 ? room + 2 * Math.max(0, short_) : room;
+    }
     // The line under the row, which tells where it is.
     readonly property int trackHeight: Math.max(2, Math.round(unit * 0.003))
     // The size of the sign which closes the facts, the message and the field.
@@ -101,7 +107,9 @@ Item {
     // The line under the row: above the hints also in a low window, and below
     // the focus ring. Turned, it is above the row, below the categories.
     readonly property int trackY: turned ? topTrack
-        : sill + Math.max(2, Math.min(Math.round(height * 0.022), hints.y - sill - trackHeight - 1))
+        : sill + Math.max(2, Math.min(Math.max(Math.round(height * 0.022),
+                                               Theme.outline > 1 ? ringReach(selectedWidth) + 2 : 0),
+                                      hints.y - sill - trackHeight - 1))
     // The height of the categories: in the middle of the room above the row.
     readonly property int barAir: Math.max(4, Math.round((shelfSpace - barHeight) / 2))
     readonly property int barMiddle: turned ? topBar : sill - rowHeight - Math.round(shelfSpace / 2)
@@ -218,6 +226,11 @@ Item {
 
     // How far the focus ring reaches with covers of this plain size, see Card.
     function ringReach(cardWidth: int): int {
+        return 2 * Theme.ringWidth(Math.round(cardWidth * scaleOf(0)));
+    }
+
+    // The same as the design has it, with "outline" at 1.
+    function usualReach(cardWidth: int): int {
         return 2 * Math.max(2, Math.round(Math.round(cardWidth * scaleOf(0)) * Theme.style.ringRatio));
     }
 

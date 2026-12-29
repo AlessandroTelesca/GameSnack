@@ -5,7 +5,8 @@ Pane {
 
     key: "display"
     title: "Display"
-    ids: ["monitor", "design", "light", "cardSize", "selectedSize", "cardPosition", "backdrop", "animations"]
+    ids: ["monitor", "design", "light", "cardSize", "selectedSize", "outline",
+          "cardPosition", "backdrop", "animations"]
 
     readonly property Pane monitors: PaneMonitors { page: pane.page }
 
@@ -70,6 +71,16 @@ Pane {
                 detail: page.sizeSet() ? "" : "As the other covers.",
                 set: size => page.put("selectedSize", size),
                 reset: page.sizeSet() ? () => page.restore("selectedSize") : undefined
+            };
+        }
+        case "outline": {
+            const value = page.value("outline");
+            return {
+                kind: "slider", label: "Outline of the selected cover", value: value,
+                from: prefs.ranges.outline[0], to: prefs.ranges.outline[1], step: 0.1,
+                text: value === 0 ? "None" : Math.round(value * 100) + "%", enabled: prefs.writable,
+                set: outline => page.put("outline", outline),
+                reset: value !== prefs.defaults.outline ? () => page.restore("outline") : undefined
             };
         }
         case "cardPosition": {

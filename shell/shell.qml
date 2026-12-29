@@ -167,6 +167,11 @@ ShellRoot {
     }
     Binding {
         target: Theme
+        property: "outline"
+        value: settings.outline
+    }
+    Binding {
+        target: Theme
         property: "turned"
         value: settings.cardPosition === "top"
     }
@@ -350,6 +355,7 @@ ShellRoot {
             return JSON.stringify({
                 output: settings.output, autoNavigation: settings.autoNavigation,
                 onlineArtwork: settings.onlineArtwork, cardSize: settings.cardSize, backdrop: settings.backdrop,
+                outline: settings.outline,
                 selectedSize: settings.selectedSize, selectedSizeSet: settings.selectedSizeSet,
                 cardPosition: settings.cardPosition, light: settings.light,
                 animations: settings.animations, design: settings.design, sources: settings.sources, buttons: settings.buttons,
@@ -359,7 +365,8 @@ ShellRoot {
                 outputs: settings.outputs,
                 // As drawn and as the pad is read.
                 theme: { animations: Theme.animations, move: Theme.move, cardSize: Theme.cardSize,
-                    selectedSize: Theme.selectedSize, turned: Theme.turned, light: Theme.lightStyle,
+                    selectedSize: Theme.selectedSize, outline: Theme.outline, turned: Theme.turned,
+                    light: Theme.lightStyle,
                     awake: Theme.awake, backdrop: Theme.backdrop, design: Theme.design },
                 pad: padController.buttons
             });

@@ -93,9 +93,9 @@ Item {
         // Where covers differ in shape the corners are the same on all of them.
         readonly property real radius: Theme.style.wideCard ? card.mask.radius
             : card.mask.radius * width / Math.max(1, card.mask.width)
-        readonly property int ring: Math.max(2, Math.round(card.basis * Theme.style.ringRatio))
+        readonly property int ring: Theme.ringWidth(card.basis)
         // Thinner while searching, or it would drown the outline of the field.
-        readonly property int stroke: card.searching ? Math.max(1, Math.round(card.basis * 0.008)) : ring
+        readonly property int stroke: card.searching ? Math.min(ring, Math.max(1, Math.round(card.basis * 0.008))) : ring
 
         // Turned while it is on its way, by as much as it has still to go.
         transform: Rotation {
@@ -122,7 +122,7 @@ Item {
 
         // Keeps the ring apart from a bright wallpaper.
         Rectangle {
-            visible: card.selected && card.navActive
+            visible: card.selected && card.navActive && face.ring > 0
             anchors.fill: parent
             anchors.margins: -card.ringReach - 1
             radius: face.radius + card.ringReach + 1
@@ -134,7 +134,7 @@ Item {
 
         // Focus ring of navigation mode.
         Rectangle {
-            visible: card.selected && card.navActive
+            visible: card.selected && card.navActive && face.ring > 0
             anchors.fill: parent
             anchors.margins: -card.ringReach
             radius: face.radius + card.ringReach
@@ -266,14 +266,15 @@ Item {
             }
         }
 
-        // At rest, the selection is marked by size and a hairline only.
+        // At rest, the selection is marked by size and a hairline only, and so it
+        // is in navigation mode where no ring is wanted.
         Rectangle {
-            visible: card.selected && !card.navActive
+            visible: card.selected && (!card.navActive || face.ring === 0)
             anchors.fill: parent
             radius: face.radius
             color: "transparent"
-            border.width: Theme.style.restWidth
-            border.color: Theme.style.restLine
+            border.width: face.ring === 0 ? 1 : Theme.style.restWidth
+            border.color: face.ring === 0 ? Theme.style.bareLine : Theme.style.restLine
         }
 
         // The light round the selected cover.

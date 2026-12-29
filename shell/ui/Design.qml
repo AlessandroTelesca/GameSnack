@@ -188,6 +188,8 @@ QtObject {
     // Around the selected cover without the focus.
     property color restLine: "#80ffffff"
     property int restWidth: 1
+    // Its line where the outline is set to none: always one which hardly shows.
+    property color bareLine: restLine
     property color coverShadow: "#70000000"
     property color coverShadowSelected: "#a0000000"
     // Sets the unselected covers back a little.

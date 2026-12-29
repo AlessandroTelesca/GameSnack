@@ -436,15 +436,21 @@ press Down
 wait_for "a row in focus" page_is '.rows | any(.focused and .id == "design")'
 dark "the page"
 before=$(laps)
-press Down Down Down Down Down Down
-wait_for "the switch in focus" page_is '.rows | any(.focused and .id == "animations")'
-lit "$before" false "$(page | jq -c '.rows[] | select(.id == "animations") | .rect')" "a row in focus"
+press Down Down Down Down Down
+wait_for "a row further down in focus" page_is '.rows | any(.focused and .id == "cardPosition")'
+lit "$before" false "$(page | jq -c '.rows[] | select(.id == "cardPosition") | .rect')" "a row in focus"
 dark "a row in focus"
 
 # Many steps at once: the lights do not pile up.
 press Up Up Up Down Down Down Up Up Up Down Down Down
 (($(lights | jq .running) <= 2)) || die "the lights pile up: $(lights)"
 dark "after many steps"
+
+# To the last row, which the page has to scroll to: the pointer finds it below.
+press Down Down
+wait_for "the last row in sight" page_is '.view as $view | .rows
+    | any(.focused and .id == "animations" and .rect.y + .rect.h <= $view.y + $view.h)'
+dark "the last row"
 
 # ------------------------------------------------------------------ arrivals
 
@@ -499,9 +505,18 @@ of_page() {
 arrives "$(of_page .close)" "the close button of the page"
 arrives "$(of_page '.tabs[0].rect')" "the current tab"
 arrives "$(of_page '.tabs[1].rect')" "another tab"
-for row in animations monitor design; do
+arrives "$(of_page '.rows[] | select(.id == "animations") | .rect')" "the row animations"
+# And back to the top, with the focus on neither of the two rows there.
+press Home Down Down
+wait_for "the first rows in sight" page_is '.contentY == 0 and (.rows | any(.focused and .id == "light"))'
+dark "the top of the page"
+for row in monitor design; do
     arrives "$(of_page ".rows[] | select(.id == \"$row\") | .rect")" "the row $row"
 done
+# The last rows again, for what follows.
+press End Up Up
+wait_for "the last rows in sight" page_is '.contentY > 0 and (.rows | any(.focused and .id == "cardPosition"))'
+dark "the end of the page"
 # A button in a row has the lap, not the row which takes the focus with it.
 design=$(of_page '.rows[] | select(.id == "design") | .rect')
 rests "$(of_page '.rows[] | select(.id == "animations") | .rect')" "the row animations"
@@ -532,7 +547,7 @@ done
 pointer move 3 3
 # Up from the last row to the first and on to the tabs, where the keys are on
 # the current one.
-press Up Up Up Up Up Up Up
+press Up Up Up Up Up Up Up Up
 wait_for "the first row" page_is '.rows | any(.focused and .id == "monitor")'
 dark "the first row"
 tab=$(of_page '.tabs[0].rect')

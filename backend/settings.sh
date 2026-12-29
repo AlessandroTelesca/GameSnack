@@ -23,6 +23,7 @@
 #   steamGridDbKey  string; "" removes it                             ""
 #   cardSize        number from 0.7 to 1.5                            1
 #   selectedSize    number from 0.7 to 1.5                            as cardSize
+#   outline         number from 0 to 2: the selected cover's ring      1
 #   backdrop        number from 0 to 1                                0.5
 #   animations      true or false                                     true
 #   design          "dms", "classic" or "modern"                      "dms"
@@ -79,12 +80,13 @@ def actions: ["up", "down", "left", "right", "previousCategory", "nextCategory",
   "details", "favorite", "settings", "nav", ""];
 def fixed: ["up", "down", "left", "right"];
 def required: ["accept", "back", "settings"];
-def ranges: {cardSize: [0.7, 1.5], selectedSize: [0.7, 1.5], backdrop: [0, 1]};
+def ranges: {cardSize: [0.7, 1.5], selectedSize: [0.7, 1.5], outline: [0, 2], backdrop: [0, 1]};
 def designs: ["dms", "classic", "modern"];
 def lights: ["circle", "pulse", "breathe", "still"];
 def positions: ["bottom", "top"];
 def defaults: {output: "DP-2", autoNavigation: true, onlineArtwork: true, steamGridDbKey: "",
-  cardSize: 1, selectedSize: null, cardPosition: "bottom", backdrop: 0.5, animations: true, design: "dms",
+  cardSize: 1, selectedSize: null, cardPosition: "bottom", outline: 1, backdrop: 0.5, animations: true,
+  design: "dms",
   light: "circle", sources: {}, buttons: button_defaults};
 
 def trimmed: gsub("\\A\\s+|\\s+\\z"; "");

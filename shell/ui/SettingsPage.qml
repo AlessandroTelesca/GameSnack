@@ -82,6 +82,7 @@ Item {
         output: "Monitor", autoNavigation: "Controls work on an empty desktop",
         onlineArtwork: "Download missing pictures", steamGridDbKey: "API key", cardSize: "Size of the other covers",
         selectedSize: "Size of the selected cover", cardPosition: "Position of the cards",
+        outline: "Outline of the selected cover",
         backdrop: "Wallpaper through the pictures", animations: "Animations",
         sources: "Launchers", buttons: "Controller", design: "Design", light: "Light"
     })

@@ -23,7 +23,8 @@ Scope {
     // Some button has to do each of these, or the pad could not start a game,
     // leave, or get back to the settings.
     readonly property var requiredActions: ["accept", "back", "settings"]
-    readonly property var ranges: ({ cardSize: [0.7, 1.5], selectedSize: [0.7, 1.5], backdrop: [0, 1] })
+    readonly property var ranges: ({ cardSize: [0.7, 1.5], selectedSize: [0.7, 1.5], outline: [0, 2],
+        backdrop: [0, 1] })
     // How it can look, see Theme.
     readonly property var designs: ["dms", "classic", "modern"]
     // Where the row of covers is, see Shelf.qml.
@@ -32,7 +33,7 @@ Scope {
     readonly property var lights: ["circle", "pulse", "breathe", "still"]
     readonly property var defaults: ({
         output: "DP-2", autoNavigation: true, onlineArtwork: true, steamGridDbKey: "",
-        cardSize: 1, selectedSize: null, backdrop: 0.5, animations: true, design: "dms",
+        cardSize: 1, selectedSize: null, outline: 1, backdrop: 0.5, animations: true, design: "dms",
         cardPosition: "bottom", light: "circle", sources: {}, buttons: buttonDefaults
     })
 
@@ -47,6 +48,8 @@ Scope {
     // "cardSize"; "selectedSizeSet": the file has one.
     property real selectedSize: 1
     property bool selectedSizeSet: false
+    // A factor on the ring round the selected cover, 0 for none.
+    property real outline: 1
     // How much the pictures cover the wallpaper: 1 all of it, see Theme.
     property real backdrop: 0.5
     property bool animations: true
@@ -161,6 +164,7 @@ Scope {
             if (value === null) return true;
         // falls through
         case "cardSize":
+        case "outline":
         case "backdrop":
             return typeof value === "number" && value >= ranges[key][0] && value <= ranges[key][1];
         case "sources":
@@ -190,6 +194,7 @@ Scope {
         const chosen = value("selectedSize");
         selectedSizeSet = chosen !== null;
         selectedSize = selectedSizeSet ? chosen : cardSize;
+        outline = value("outline");
         cardPosition = value("cardPosition");
         light = value("light");
         backdrop = value("backdrop");
