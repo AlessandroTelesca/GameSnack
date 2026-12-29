@@ -10,10 +10,10 @@ The Controller section of the settings page: choose an action, then press the pa
 - A press is taken only while `mayAct` holds (navigation mode, keyboard, no focused window).
 - **It ends without a change** on Escape, Cancel, 10 s, moving the focus, closing the page, losing the keyboard and unplugging the last pad. `Controller` also clears `capturing` whenever `settingsOpen` turns false. Keep that: nothing may wait for a button without the page.
 - Losing the keyboard stops it only after 500 ms (`lost`). *Why:* the keyboard goes for a moment when a click makes the key surface anew.
-- **Swap:** `give` puts the action on the pressed button and moves what that button did to the button that gave it up. Both go in one patch (`page.putButtons`). *Why:* `settings.sh` checks the resulting map and would refuse half of a swap.
+- **Swap:** `give` puts the action on the pressed button and moves what that button did to the button that gave it up. Both go in one patch (`page.putButtons`). *Why:* `settings.sh` checks the map after each change, and half of a swap could leave a required action without a button and be refused.
 - A change that would leave `accept`, `back` or `settings` without a button is refused, on the page (`change`) and again in `backend/settings.sh` (`unreachable`). The d-pad is fixed (`fixedButtons`).
 - The default map, action names and these rules exist twice, in `shell/Settings.qml` and `backend/settings.sh`, see [Settings file](settings-file.md).
-- A new action needs: `actionNames` and `actions` (both rule copies), an entry in `Controller.actions`, and `actions` and `names` in the pane.
+- A new action needs: `actionNames` and `actions` (both rule copies), an entry in `Controller.actions`, `actions` and `names` in the pane, and the action lists in `docs/settings.md` and `docs/layer.md`.
 
 ## Using it
 

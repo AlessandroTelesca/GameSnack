@@ -23,7 +23,7 @@ Scanner.qml:scan -> scan.sh -> adapters/*.sh (parallel) -> art set by hand
 | `aliases` (optional) | other names of this game |
 | `starts` (optional) | id or alias of another source's game which this entry only starts |
 
-- Do not add a key to an adapter without adding it to the jq check, because one extra key on one entry rejects the whole adapter.
+- Do not add a key to an adapter without adding it to the jq check, because one extra key on one entry rejects the whole adapter. A new library key also needs the final `map({...})` of `join_entries` and `shell/Library.qml:entry`, else it is silently dropped. Keep it optional in the contract, because the previous library is filtered by the same check.
 - Exit non-zero if you cannot tell what is installed: that source's entries of the previous library are kept. `[]` means nothing is installed. A rejected or failed adapter is handled the same way. Exit 1 only if all fail and there is no previous library.
 - Each adapter gets no arguments, `/dev/null` on stdin and 30 s (`GAMESNACK_ADAPTER_TIMEOUT`).
 - Keep `9<&-` on every child of `scan.sh`, because fd 9 is the scan lock and a child would hold it.
@@ -39,7 +39,7 @@ Scanner.qml:scan -> scan.sh -> adapters/*.sh (parallel) -> art set by hand
 Two consequences of this order, as the code stands:
 
 - Entries kept from the previous library have no `aliases`, so while a launcher's adapter fails, a shortcut that names its game by alias only is listed twice (by id it still joins).
-- While `games.json` cannot be read, pictures set by hand are left out of the scan.
+- While `games.json` cannot be read, pictures set by hand for launcher games are left out of the scan.
 
 Only `scan.sh` writes `library.json`.
 
@@ -50,12 +50,12 @@ The 10 s wait is clamped, because the clock may be set back (commit `9822c66`); 
 
 ## Add a launcher
 
-1. `backend/adapters/NAME.sh`: found by glob. `NAME` must match `[a-z0-9][a-z0-9_-]*`, or `sources` cannot switch it off. Read the launcher's files only; print `[]` if it is not installed.
+1. `backend/adapters/NAME.sh`: found by glob. `NAME` must match `[a-z][a-z0-9_-]*`: `sources` cannot name other characters, and `manual.sh art` refuses an id that does not start with a letter. Read the launcher's files only; print `[]` if it is not installed.
 2. `shell/Session.qml:sourceNames`: the display name. Its order is the order of the category bar, and only its keys get a switch on the "Launchers" settings page (`shell/ui/PaneLaunchers.qml`).
 3. If a Steam shortcut can start its games: a URL pattern in `backend/adapters/shortcuts.sh:starts`, and `aliases` in your adapter.
-4. `install.sh`: an `optional` line for a tool it needs, as for `sqlite3`.
+4. `install.sh`: an `optional` line for a tool it needs, as for `sqlite3`, and that tool in the tables of `docs/install.md` and `docs/development.md`.
 5. Tests: `tests/launchers/NAME.test.sh`; unset your override variable in `tests/backend/lib.sh`.
-6. User docs: `docs/library.md`, the `sources` row in `docs/settings.md`, `README.md`.
+6. User docs: `docs/library.md`, the `sources` row in `docs/settings.md`, the `sources` bullet in `docs/layer.md`, `README.md`.
 
 `settings.sh` and `Settings.qml` accept any well-formed name and need no change. Note that [online artwork](online-artwork.md) sends the titles of every source except Steam appid entries.
 
