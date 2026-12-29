@@ -51,6 +51,9 @@ need_session() {
         fail "no Wayland session (WAYLAND_DISPLAY or XDG_RUNTIME_DIR is not set)"
     command -v qs >/dev/null || fail "Quickshell (qs) not found"
     export WAYLAND_DISPLAY=${WAYLAND_DISPLAY#"$XDG_RUNTIME_DIR/"}
+    # The games "run" starts get the user's own value instead, if there was one.
+    unset GAMESNACK_USER_QPA
+    [[ -z ${QT_QPA_PLATFORM+set} ]] || export GAMESNACK_USER_QPA="$QT_QPA_PLATFORM"
     # Anything else, such as "wayland;xcb", would be recorded differently.
     export QT_QPA_PLATFORM=wayland
 }

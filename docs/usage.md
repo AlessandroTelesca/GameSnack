@@ -2,10 +2,15 @@
 
 [Back to the front page](../README.md)
 
-Click a cover or the play button, or press Enter in navigation mode. Games are
-started by niri, so they keep running when GameSnack is restarted. A second
-click within 15 s does not start the same game again, as long as no new window
-has opened since.
+Click a cover or the play button, or press Enter in navigation mode. Each game
+is started by your systemd user manager in a unit of its own
+(`app-gamesnack-...`), so it keeps running when GameSnack is restarted or closed.
+A second click within 15 s does not start the same game again, as long as no new
+window has opened since.
+
+A game gets the environment of GameSnack, which as a service is that of the
+systemd user manager, and starts in your home directory. See
+[what games get](install.md#what-games-get).
 
 The categories above the covers are All, Favorites, Recent (the 20 played last)
 and one for each source; your own games are under "Your games". Search shows the

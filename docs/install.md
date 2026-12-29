@@ -4,8 +4,9 @@
 
 ## Requirements
 
-Required: niri (tested with 26.04), Quickshell 0.2.1 (`qs`), systemd, bash, jq,
-`flock` and `setpriv` (util-linux), coreutils, `find`, `awk` and `cmp`.
+Required: niri (tested with 26.04), Quickshell 0.2.1 (`qs`), systemd 254 or
+later, bash, jq, `flock`, `setpriv` and `setsid` (util-linux), coreutils, `find`,
+`awk` and `cmp`.
 
 Optional:
 
@@ -71,11 +72,35 @@ binds {
 If niri does not find `gamesnack` (its `PATH` lacks `~/.local/bin`), use the
 full path that `install.sh` prints.
 
+## What games get
+
+GameSnack has the user's systemd start each game, in a transient unit
+`app-gamesnack-<id>-<time>-<number>.service` in `app.slice`. The game gets
+GameSnack's environment. For the service that is systemd's user environment
+(`systemctl --user show-environment`); for a `gamesnack run` of your own, that of
+your terminal.
+
+Variables set only in the `environment {}` block of niri's configuration do not
+reach games. Put those a game needs into a file such as
+`~/.config/environment.d/games.conf` (`NAME=value`, see `man environment.d`),
+which applies from the next login.
+
+Without a systemd user manager to talk to, a game is started with `setsid`, in a
+session of its own, and the log says so.
+
 ## Logs and troubleshooting
 
 ```sh
 journalctl --user -u gamesnack
 systemctl --user status gamesnack
+```
+
+What a game prints is in the journal of its unit, whose name GameSnack's log
+gives:
+
+```sh
+journalctl --user -u 'app-gamesnack-*'
+systemctl --user list-units 'app-gamesnack-*'
 ```
 
 If the service gave up after repeated failures, fix the cause, then run

@@ -12,8 +12,6 @@ enter_nested "$@"
 mkdir "$work/fake"
 cat >"$work/fake/niri" <<'FAKE'
 #!/usr/bin/env bash
-# Games are not started here.
-[[ "$1 $2 $3" != "msg action spawn" ]] || exit 0
 # The event stream is real.
 [[ $* != "msg --json event-stream" ]] || exec "$REAL_NIRI" "$@"
 mode=$(<"$FAKE_DIR/mode")

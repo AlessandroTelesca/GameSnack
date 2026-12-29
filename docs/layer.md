@@ -699,45 +699,63 @@ drive that is not mounted is mentioned once. A scan that fails as a whole gives
 one line and leaves the library as it is. If nothing changed, nothing is written
 and nothing is drawn.
 
-`Launcher.qml` starts the `launch` array of an entry with
-`niri msg action spawn -- ...`, so the game is a child of niri and outlives
-GameSnack. The arguments are untrusted: a short bash script gets them as its
-arguments, never as code, and hands them on as they are. niri itself expands a
-`~/` at the start of the first one, the program.
+`Launcher.qml` starts the `launch` array of an entry as a transient systemd user
+unit, one per start (`systemd-run --user`), so the game is no child of GameSnack
+and in no unit of it: it outlives a restart of `gamesnack.service`, and no
+compositor is asked. The arguments are untrusted: a short bash script gets them
+as its arguments, never as code, and hands them on as they are (`--`, and
+`--expand-environment=no`, as systemd would else replace `$NAME`). The script
+expands a `~/` at the start of the first one, the program, and runs in `$HOME`,
+which is also where the game starts.
 
-niri answers success whether or not there is such a program, so the script looks
-for it first. Only the program is looked at, the first word: what `env`,
-`flatpak run` or `steam` are given is not.
+| The unit | Why |
+|---|---|
+| `app-gamesnack-<id>-<time>-<pid>.service`, in `app.slice` | unique; the id with anything but ASCII letters and digits as `_` |
+| `ExitType=cgroup` | it lasts as long as any process of it: a launcher may hand over and exit, also with an error, and what it started is left alone |
+| `Type=exec` | a program which cannot be executed, such as a script without its interpreter, is reported |
+| `OOMPolicy=continue` | a process the kernel kills for memory does not take the rest with it |
+| `--collect` | failed units do not pile up |
+
+The unit gets GameSnack's environment, by name, so that no value shows on a
+command line. Not passed are what systemd gives GameSnack's own process
+(`INVOCATION_ID`, `JOURNAL_STREAM`, `NOTIFY_SOCKET`, `SYSTEMD_EXEC_PID`,
+`MANAGERPID*`, `MEMORY_PRESSURE_*`, `LISTEN_*`, `WATCHDOG_*`), Quickshell's
+`QS_*` and `__QS*`, and values which are not UTF-8, which systemd does not take.
+`bin/gamesnack` sets `QT_QPA_PLATFORM`; it keeps the user's own value in
+`GAMESNACK_USER_QPA`, and that is what the game gets, or none. `DISPLAY`,
+`XAUTHORITY` and `NIRI_SOCKET` are unset for the unit if GameSnack has none: the
+user manager's may belong to another session.
+
+Without `systemd-run`, or a user manager which answers within 2 s, the script
+runs the program with `setsid --fork`, with the same environment and with every
+inherited descriptor closed, as one of them is the lock of `gamesnack run`. The
+log names the way taken. It is chosen before anything is started: a
+`systemd-run` which fails or hangs is never followed by the other way, so no
+game is started twice.
+
+The script looks for the program first, with the `PATH` the game will get. Only
+the program is looked at, the first word: what `env`, `flatpak run` or `steam`
+are given is not.
 
 | The program | Is refused when |
 |---|---|
-| a path from `/` or `~/` | there is no such file (`is not installed`), or it is not an executable regular file (`cannot be run`) |
-| a name or a relative path | GameSnack's `PATH` does not have it **and** niri does not either (`is not installed`) |
-
-For the second kind niri is asked through a `sh` which it spawns itself, so that
-the answer is by the `PATH` (also one set in `environment {}` of niri's
-configuration) and the working directory that the game would have. The `sh`
-writes it into a file under `XDG_RUNTIME_DIR`, for which the script waits about
-1 s. Without an answer the game is started: not finding out is no reason to
-refuse. A name in GameSnack's `PATH` is not asked about, so a start as usual is
-one `niri msg` call. (The service gets its `PATH` from the systemd user manager,
-as `niri.service` does; they differ when niri's configuration sets one, or the
-manager's changed since either started.)
+| a path, also from `~/` | there is no such file (`is not installed`), or it is not an executable regular file (`cannot be run`) |
+| a name | GameSnack's `PATH` does not have it (`is not installed`) |
 
 | Situation | What happens |
 |---|---|
-| activation | `gamesnack: activate <index>`, navigation mode ends, `gamesnack: launch <id>` once niri has taken the command |
+| activation | `gamesnack: activate <index>`, navigation mode ends, `gamesnack: launch <id> (<way>)` once the game has been started |
 | entry without a command | one warning, nothing else changes |
 | the same game again within 15 s, no new window since | `gamesnack: already starting <id>`, nothing is started; navigation mode ends all the same |
 | another game meanwhile | started |
-| no such program, or niri missing, failing, or silent for 3 s | the start has failed: one warning, `gamesnack: cannot launch <id>: ...`, and a message |
+| no such program, or `systemd-run` or `setsid` failing or silent for 3 s | the start has failed: one warning, `gamesnack: cannot launch <id>: ...`, and a message |
 
 A start which has **failed** records nothing: no `history`, no place kept, no
 move into Recent. `launchingId` is cleared, so the same game may be tried again
 at once, automatic mode and the pad come back as after any launch, and a search
 kept for the launch ends. The message is `Could not start <title>` with
-`<program> is not installed`, `<program> cannot be run` or, for every trouble
-with niri, `niri did not answer`; title and program name (without its
+`<program> is not installed`, `<program> cannot be run`, `<program> could not be
+started` or `starting <program> took too long`; title and program name (without its
 directories) are shown as plain text, control characters replaced. It goes after
 10 s or with `×`. The settings page lies over it and stops its time, so it is
 there when the page closes. While it is shown it stands in the place of the
@@ -747,10 +765,10 @@ start takes it away.
 
 `Session.launchingId` is the id of the game on its way, for the UI to show: set
 by the activation, `""` again when any new window opens (that of the game cannot
-be told apart), the launch fails, or 15 s have passed. niri does not report
-what became of the program: one which starts and exits at once, or a script
-whose interpreter is missing, looks like a game without a window, and nothing is
-said about it.
+be told apart), the launch fails, or 15 s have passed. What becomes of a program
+once it runs is not reported: one which exits at once looks like a game without a
+window, and nothing is said about it. So does a script whose interpreter is
+missing, if it was started without systemd.
 
 ## Settings: `settings.json`
 
@@ -892,7 +910,7 @@ it belongs to `backend/manual.sh`.
 - `order` is the own order of Favorites. It is empty until a favorite is moved.
 - `putAway` is `true` while GameSnack is [put away](#put-away); anything else,
   or nothing, means shown. (`hidden` is about games.)
-- `history` counts the launches from GameSnack which niri accepted, not the
+- `history` counts the launches from GameSnack which started the program, not the
   [failed ones](#the-library-scanning-and-launching), `last` in
   seconds since 1970. Only the 500 latest games are kept.
 - Ids which are not in the library stay: a drive may just be away.
@@ -1116,11 +1134,11 @@ works.
   false and not caused by `AutoNav.drop()`. Ends which the user did not choose
   must go through `drop()`.
 - `gamesnack run` holds a lock on a file descriptor that children inherit. A
-  `niri msg` call must be short-lived (there is a watchdog, 1 s for focus and
-  3 s for a launch, and its question to niri is under `timeout`, as the
-  watchdog only reaches the script); the event stream and the scan run under
-  `setpriv --pdeathsig` so that they cannot outlive a crash. Games are not
-  affected, they are niri's children.
+  `niri msg` call and the script of a launch must be short-lived (there is a
+  watchdog, 1 s for focus and 3 s for a launch); the event stream and the scan
+  run under `setpriv --pdeathsig` so that they cannot outlive a crash. Games are
+  not affected: the user manager starts them, and the script closes the
+  descriptor before it starts one itself.
 - A time kept from `Date.now()` may lie in the future: the clock can be set
   back. A wait which would be longer than it can be is over.
 - The scanner asks `Library.qml` to read again after a change: on the very first
@@ -1167,8 +1185,10 @@ state file and the filters; `artfetch.test.sh` stands its own script in, with
 adapter of its own and `GAMESNACK_SCAN_INTERVAL_MS` and
 `GAMESNACK_SCAN_LIMIT_MS`; `launch.test.sh` starts a script which opens a probe
 window, with `GAMESNACK_LAUNCH_WAIT_MS`, and has the programs which cannot be
-run and the message about them, with `GAMESNACK_NOTICE_MS`; it adds a `PATH` to
-the configuration of its nested niri. The pointer is `tests/nested/vpointer.c`
+run and the message about them, with `GAMESNACK_NOTICE_MS`; its games run in
+units of the real user manager, which it stops by name, and a fake `systemctl` or
+`systemd-run` in GameSnack's `PATH` stands for a manager which is missing, fails
+or hangs. The pointer is `tests/nested/vpointer.c`
 (`zwlr_virtual_pointer_v1`); `tests/shell/probe` is a window that logs what it
 gets, and `tests/shell/floor` a background surface that proves click-through.
 `controller.test.sh` stands a script in for `gamesnack-pad`, which prints what

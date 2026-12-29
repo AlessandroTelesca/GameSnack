@@ -296,14 +296,12 @@ stop
 
 # A launch which fails is not recorded, nor one without a command.
 mkdir "$work/fake"
-cat >"$work/fake/niri" <<'FAKE'
+cat >"$work/fake/systemd-run" <<'FAKE'
 #!/usr/bin/env bash
-[[ "$1 $2 $3" != "msg action spawn" ]] || { echo "Error: no such luck" >&2; exit 1; }
-exec "$REAL_NIRI" "$@"
+echo "Error: no such luck" >&2
+exit 1
 FAKE
-chmod +x "$work/fake/niri"
-export REAL_NIRI
-REAL_NIRI=$(command -v niri)
+chmod +x "$work/fake/systemd-run"
 jq -c 'map(if .id == "sample:4" then .launch = [] else . end)' "$XDG_CACHE_HOME/gamesnack/library.json" >"$work/library"
 mv "$work/library" "$XDG_CACHE_HOME/gamesnack/library.json"
 stamp=$(stat -c '%i %y' "$state")
@@ -315,7 +313,7 @@ debug select 1
 expect_view "selected" '.selectedId == "sample:2"'
 nav_on
 press Return
-wait_for "the warning" logged "cannot launch sample:2: niri msg failed"
+wait_for "the warning" logged "cannot launch sample:2: systemd unit "
 debug select 4
 expect_view "selected" '.selectedId == "sample:4"'
 nav_on
