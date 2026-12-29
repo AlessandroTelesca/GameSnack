@@ -9,10 +9,10 @@ Everything on the shelf is sized from the window in `shell/Shelf.qml`: the row o
 - `shell/Shelf.qml:places` is how many covers fit; `session.pageSize` is bound to it.
 - `shell/Shelf.qml:sync` scrolls the row only as far as the selection needs (`first`), keeping one cover ahead for keys and wheel, and reuses a `Card` for as long as its game stays in the slots. A design with `coverLead >= 0` instead keeps the selection in place and moves the row.
 - A pointer selection leaves the row where it is (`shell/Shelf.qml:pointing`).
-- Hover: `shell/Shelf.qml:pointAt` selects only after the pointer has *moved* on a card, then rests 120 ms (`hoverDelay`), and ignores small moves right after a selection (`heldAt`). *Why:* cards that appear or move under a resting pointer must not take the selection.
+- Hover: `shell/Shelf.qml:pointAt` selects only after the pointer has *moved* on a card, 120 ms (`hoverDelay`) later. In `modern` it also ignores moves shorter than `hoverHold` card widths after a selection (`heldAt`); `hoverHold` is 0 in `dms` and `classic`. *Why:* cards that appear or move under a resting pointer must not take the selection.
 - `shell/Card.qml:card` is its own hit item: `x`/`y`/`width`/`height` jump to the target, `face` follows through `drawX`, `drawY`, `drawWidth`, `drawHeight`. Do not animate or transform the card itself, see [desktop surface](desktop-surface.md).
 - `cardPosition: top` is `shell/Shelf.qml:turned`: categories, scroll line, covers, then text and buttons; hints stay at the bottom. Do not make `topBar`, `topTrack` or `topRow` depend on `turned`, because switching would loop.
-- The ring is `shell/ui/Theme.qml:ringWidth` times `outline`; `0` draws no ring, only a hairline. It is drawn only in navigation mode; at rest the selection is size and hairline.
+- The ring's thickness is `shell/ui/Theme.qml:ringWidth`, which includes the factor `outline`; `0` draws no ring, only a hairline. It is drawn only in navigation mode; at rest the selection is size and hairline.
 - Missing or broken cover: a gradient in a hue from the id, with the title (`shell/ui/Format.js:hue`).
 - Nothing on the shelf moves at rest: the `Starting…` sign stands still. Keep it so.
 

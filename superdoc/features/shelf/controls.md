@@ -21,7 +21,7 @@ Tests: `tests/ui/controls.test.sh`, `tests/ui/controls-classic.test.sh`, `tests/
 
 ## Using it
 
-Top row: search, categories, gear, put-away arrow. Below the covers or above them: Play and `i`. The keys are in [navigation mode](../input/navigation-mode.md).
+The row by the covers: search, categories, gear, put-away arrow. Play and `i` are above that row, or with `cardPosition: top` below the covers. The keys are in [navigation mode](../input/navigation-mode.md).
 
 ## Related links
 
