@@ -79,9 +79,10 @@ Item {
 
     readonly property var names: ({
         output: "Monitor", autoNavigation: "Controls work on an empty desktop",
-        onlineArtwork: "Download missing pictures", steamGridDbKey: "API key", cardSize: "Cover size",
+        onlineArtwork: "Download missing pictures", steamGridDbKey: "API key", cardSize: "Size of the other covers",
+        selectedSize: "Size of the selected cover",
         backdrop: "Wallpaper through the pictures", animations: "Animations",
-        sources: "Launchers", buttons: "Controller", design: "Design"
+        sources: "Launchers", buttons: "Controller", design: "Design", light: "Light"
     })
     readonly property string banner: {
         if (prefs.fileError !== "")
@@ -141,7 +142,14 @@ Item {
     }
 
     function value(key: string): var {
+        // Without a value of its own it follows the size of the others.
+        if (key === "selectedSize" && !sizeSet()) return value("cardSize");
         return pending[key] !== undefined ? pending[key] : prefs[key];
+    }
+
+    // Whether "selectedSize" has a value of its own.
+    function sizeSet(): bool {
+        return pending.selectedSize !== undefined ? pending.selectedSize !== null : prefs.selectedSizeSet;
     }
 
     function put(key: string, value: var): void {

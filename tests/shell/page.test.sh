@@ -562,20 +562,71 @@ filed 'has("cardSize") | not'
 expect_shown "as before" ".cards[-1].hit.w == $plain"
 expect_page "no way back to where it is" "$(row cardSize).reset == null"
 # The ends hold.
-for _ in {1..8}; do press Right; done
-filed '.cardSize == 1.3'
+for _ in {1..12}; do press Right; done
+filed '.cardSize == 1.5'
 press BackSpace
 filed 'has("cardSize") | not'
 expect_page "the message goes" '.status == ""'
 
+# The light is for "modern" alone, and says so otherwise.
+to light
+expect_page "not in this design" "($(row light).enabled | not) and ($(row light).detail | test(\"Modern\"))
+    and [$(row light).choices[] | .label] == [\"Circle\", \"Pulse\", \"Breathe\", \"Still\"]"
+press Right Return
+to design
+press Right Right
+filed '.design == "modern"'
+at design
+press Down
+at light
+expect_page "in modern" "$(row light).enabled and $(row light).value == \"circle\" and $(row light).reset == null"
+press Right
+filed '.light == "pulse"'
+press Right
+filed '.light == "breathe"'
+press Return
+filed '.light == "still"'
+press Right
+expect_page "the end holds" "$(row light).value == \"still\""
+press Return
+filed '(.light // "circle") == "circle"'
+press Right
+filed '.light == "pulse"'
+press Delete
+filed 'has("light") | not'
+press Up
+at design
+press Delete
+filed 'has("design") | not'
+
+# The selected cover follows the others until it has a size of its own, which
+# Reset takes away again.
+to cardSize
+press Right
+filed '.cardSize == 1.05 and (has("selectedSize") | not)'
+expect_page "it follows" "$(row selectedSize).value == \"105%\" and $(row selectedSize).reset == null"
+press Down
+at selectedSize
+press Right
+filed '.cardSize == 1.05 and .selectedSize == 1.1'
+expect_page "its own" "$(row selectedSize).value == \"110%\" and $(row cardSize).value == \"105%\"
+    and $(row selectedSize).reset != null"
+press Delete
+filed 'has("selectedSize") | not'
+expect_page "it follows again" "$(row selectedSize).value == \"105%\" and $(row selectedSize).reset == null"
+press Up
+at cardSize
+press Delete
+filed 'has("cardSize") | not'
+
 # Tab goes down as Down does, Shift+Tab up.
 to cardSize
 press Tab
-at backdrop
+at selectedSize
 spare
 wtype -k "$spare_key" -M shift -k Tab -m shift
 at cardSize
-press Down
+press Down Down
 at backdrop
 expect_page "the default in words" "$(row backdrop).value == \"50%\""
 press Left
@@ -771,6 +822,9 @@ nav_ended escape
 # ------------------------------------------------------------------ by pointer
 
 open_page
+# The last row may be below what is in sight: the keys scroll there, and leave.
+press End Up
+at backdrop
 # The first move after it has opened only says where the pointer is.
 rect "$(row animations).rect"
 pointer move $((x + 20)) $((y + h / 2))
@@ -783,11 +837,11 @@ press Return
 filed '.animations'
 
 click_at "$(row cardSize).track" 0.999
-filed '.cardSize == 1.3'
+filed '.cardSize == 1.5'
 keys_there
 status_is '.nav and .settings' || die "a click on a slider ended navigation mode"
 click_at "$(row cardSize).track" 0.001
-filed '.cardSize == 0.8'
+filed '.cardSize == 0.7'
 keys_there
 # Dragged.
 rect "$(row cardSize).track"
@@ -799,7 +853,7 @@ for part in 2 4 6 8; do
 done
 pointer move $((x + w - 2)) $((y + h / 2))
 pointer release
-filed '.cardSize == 1.3'
+filed '.cardSize == 1.5'
 keys_there
 
 # A press read together with the motion before it, which Qt holds back for a
@@ -815,7 +869,7 @@ for _ in {1..8}; do
     status_is '.nav and .settings' || die "a press right after the motion ended navigation mode"
 done
 press Left
-filed '.cardSize == 1.25'
+filed '.cardSize == 1.45'
 expect_page "the Reset chip" "$(row cardSize).reset != null"
 click "$(row cardSize).reset"
 filed 'has("cardSize") | not'
@@ -881,13 +935,15 @@ filed '.design == "classic"'
 tap x
 filed 'has("design") | not'
 tap down
+at light
+tap down
 at cardSize
 expect_page "the pad's buttons in the hints" '(.hints.text | test("B Close")) and (.hints.text | test("LB/RB Section"))
     and (.hints.text | test("Esc") | not)'
-tap up up up
+tap up up up up
 at @tabs
 expect_page "said once on the tabs" '(.hints.text | test("←→ Section")) and (.hints.text | test("LB/RB|Change") | not)'
-tap down down down
+tap down down down down
 at cardSize
 tap right
 filed '.cardSize == 1.05'
@@ -899,7 +955,7 @@ deliver "press right" "repeat right" "repeat right" "release right"
 filed '.cardSize == 1.15'
 tap x y
 filed 'has("cardSize") | not'
-tap down right
+tap down down right
 filed '.backdrop == 0.9'
 tap left
 filed '.backdrop == 1'
@@ -1133,10 +1189,11 @@ sleep 0.5
 close_page
 chmod 600 "$settings"
 open_page
-expect_page "writable again" '.banner == null and ([.rows[] | .enabled] | all)'
+# All but the light, which is for another design.
+expect_page "writable again" '.banner == null and ([.rows[] | select(.id != "light") | .enabled] | all)'
 # A value which is not understood.
 printf '{"output":"winit","autoNavigation":false,"cardSize":"huge"}\n' >"$settings"
-expect_page "said in words" '.banner.text | test("default is used: Cover size")'
+expect_page "said in words" '.banner.text | test("default is used: Size of the other covers")'
 to cardSize
 press Right
 filed '.cardSize == 1.05'
@@ -1315,14 +1372,14 @@ QML
 keyboard_gone() { ! keyboard_there; }
 rect "$(row cardSize).track"
 pointer move $((x + 2)) $((y + h / 2)) press
-filed '.cardSize == 0.8'
+filed '.cardSize == 0.7'
 qs --path "$work/taker" >"$work/taker.log" 2>&1 </dev/null &
 taker=$!
 pids+=("$taker")
 wait_for "the keyboard elsewhere" keyboard_gone
 pointer move $((x + w - 2)) $((y + h / 2))
 pointer release
-filed '.cardSize == 1.3'
+filed '.cardSize == 1.5'
 kill "$taker"
 wait "$taker" || true
 keys_there

@@ -27,27 +27,39 @@ Item {
     // Below it: the scroll line and the hints, which need their room also in a
     // low window.
     readonly property int floorY: height - Math.max(38, Math.round(height * 0.075))
-    // Of the covers: at size 1, and as set. Larger ones only as far as the facts
-    // keep their room above the row, which in a low window is not much.
+    // Of the covers at size 1. Larger ones only as far as the facts keep their
+    // room above the row, which in a low window is not much.
     readonly property int plainCardWidth: Math.round(Math.min(Math.max(width * 0.105, unit * 0.15), height * 0.20))
     readonly property int detailsText: Theme.style.type(Math.max(12, Math.round(unit * 0.0165)), 14, unit)
     readonly property int largestCardWidth: Math.floor(
         (floorY - plainShelfSpace - 16 * detailsText - Math.round(margin * 0.3))
         / (Theme.style.coverAspect * scaleOf(0)))
-    readonly property int cardWidth: Theme.cardSize <= 1
-        ? Math.round(plainCardWidth * Theme.cardSize)
-        : Math.max(plainCardWidth, Math.min(Math.round(plainCardWidth * Theme.cardSize), largestCardWidth))
-    // The plain size; what each has in its place is the design's (coverScale).
+    // Of the selected cover and of the others, each as set for it: the plain
+    // size, what each has in its place is the design's (coverScale).
+    readonly property int cardWidth: sizedWidth(Theme.cardSize)
+    readonly property int selectedWidth: sizedWidth(Theme.selectedSize)
     readonly property int cardHeight: Math.round(cardWidth * Theme.style.coverAspect)
+    readonly property int selectedHeight: Math.round(selectedWidth * Theme.style.coverAspect)
     readonly property int grownWidth: coverWidth(0)
     readonly property int grownHeight: coverHeight(0)
     // Of a grown cover in the shape of a cover; the selected one may be wider,
     // but leaves room for a neighbour on either side.
-    readonly property int basisWidth: Math.round(cardWidth * scaleOf(0))
+    readonly property int basisWidth: Math.round(selectedWidth * scaleOf(0))
+    // The same by the size of the others, for what is drawn on them.
+    readonly property int restWidth: Math.round(cardWidth * scaleOf(0))
+    readonly property int restHeight: Math.round(cardHeight * scaleOf(0))
+    // Of the tallest cover, the selected one unless it is set smaller.
+    readonly property int rowHeight: Math.max(grownHeight, coverHeight(1))
     readonly property int widest: Math.max(basisWidth,
-        width - 2 * margin - Math.min(2, Math.max(0, count - 1)) * (coverWidth(1) + gap))
+        width - 2 * margin - Math.min(2, Math.max(0, count - 1)) * (coverWidth(1) + selectedGap))
     readonly property int gap: Math.max(2, Math.round(cardWidth * Theme.style.coverGap),
         Theme.style.gapLeast(height, ringReach(cardWidth)))
+    // On either side of the selected cover: as much as goes with its size, so
+    // that its ring keeps clear of the others, and never less than "gap". With
+    // both sizes alike it is that.
+    readonly property int selectedGap: Math.max(gap, Math.round(selectedWidth * Theme.style.coverGap),
+        Theme.style.gapLeast(height, ringReach(selectedWidth)),
+        selectedWidth > cardWidth ? ringReach(selectedWidth) + 1 : 0)
     // How many covers the row holds: as many as the design allows, or fewer in
     // a narrow window.
     readonly property int places: {
@@ -56,7 +68,7 @@ Item {
         return most;
     }
     readonly property int rowWidth: widthOfRow(places)
-    readonly property int rowTop: floorY - grownHeight
+    readonly property int rowTop: floorY - rowHeight
     readonly property int barText: Theme.style.type(Math.max(12, Math.round(unit * 0.0172)), 14, unit)
     readonly property int barHeight: Theme.style.chipHeight(barText)
     // Kept free above the row for the categories, with room around them also in
@@ -65,7 +77,9 @@ Item {
         barHeight + 2 * Math.max(6, Math.round(unit * 0.02))) + Theme.style.barAir(height)
     // The focus ring grows with the covers, and reaches up into that room.
     readonly property int shelfSpace: plainShelfSpace
-        + 2 * Math.max(0, ringReach(cardWidth) - ringReach(plainCardWidth))
+        + 2 * Math.max(0, ringReach(selectedWidth) - ringReach(plainCardWidth))
+    // The line under the row, which tells where it is.
+    readonly property int trackHeight: Math.max(2, Math.round(unit * 0.003))
     // The size of the sign which closes the facts, the message and the field.
     readonly property int closeSize: Math.round(barText * 0.65)
 
@@ -174,22 +188,35 @@ Item {
         return offset === 0 ? Theme.style.selectedScale(height) : Theme.style.coverScale(offset);
     }
 
+    // The plain width of a cover at a size of the settings.
+    function sizedWidth(size: real): int {
+        const width = Math.round(plainCardWidth * size);
+        return size <= 1 ? width : Math.max(plainCardWidth, Math.min(width, largestCardWidth));
+    }
+
     // Of the cover "offset" places from the selected one.
     function coverWidth(offset: int): int {
-        const width = Math.round(cardWidth * scaleOf(offset) * Theme.style.coverStretch(offset));
+        const width = Math.round((offset === 0 ? selectedWidth : cardWidth) * scaleOf(offset)
+                                 * Theme.style.coverStretch(offset));
         return offset === 0 ? Math.min(width, widest) : width;
     }
 
     function coverHeight(offset: int): int {
-        return Math.round(cardHeight * scaleOf(offset));
+        return Math.round((offset === 0 ? selectedHeight : cardHeight) * scaleOf(offset));
+    }
+
+    // Behind the cover "offset" places from the selected one.
+    function gapAfter(offset: int): int {
+        return offset === 0 || offset === -1 ? selectedGap : gap;
     }
 
     // Of a row of this many covers, wherever in it the selection is.
     function widthOfRow(count: int): int {
         let most = 0;
         for (let selected = 0; selected < count; selected++) {
-            let sum = (count - 1) * gap;
-            for (let i = 0; i < count; i++) sum += coverWidth(i - selected);
+            let sum = 0;
+            for (let i = 0; i < count; i++)
+                sum += coverWidth(i - selected) + (i < count - 1 ? gapAfter(i - selected) : 0);
             most = Math.max(most, sum);
         }
         return most;
@@ -199,8 +226,8 @@ Item {
     // in the row, -1 before it, and "offset" its place from the selected one.
     function coverLeft(column: int, offset: int): int {
         let x = 0;
-        for (let i = 0; i < column; i++) x += coverWidth(i - column + offset) + gap;
-        for (let i = column; i < 0; i++) x -= coverWidth(i - column + offset) + gap;
+        for (let i = 0; i < column; i++) x += coverWidth(i - column + offset) + gapAfter(i - column + offset);
+        for (let i = column; i < 0; i++) x -= coverWidth(i - column + offset) + gapAfter(i - column + offset);
         return x;
     }
 
@@ -606,15 +633,26 @@ Item {
         onVisibleChanged: Qt.callLater(shelf.collectHitItems)
     }
 
-    // The rounded outline of a cover, for all cards.
-    Rectangle {
-        id: outline
-        width: shelf.grownWidth
-        height: shelf.grownHeight
-        radius: Theme.style.coverRadius(shelf.basisWidth, shelf.unit)
+    // The rounded outlines of a cover: one for all cards which are not selected,
+    // and one for the selected one, which may be of another size.
+    component Outline: Rectangle {
         visible: false
         layer.enabled: true
         layer.smooth: true
+    }
+
+    Outline {
+        id: outline
+        width: shelf.restWidth
+        height: shelf.restHeight
+        radius: Theme.style.coverRadius(shelf.restWidth, shelf.unit)
+    }
+
+    Outline {
+        id: chosenOutline
+        width: shelf.grownWidth
+        height: shelf.grownHeight
+        radius: Theme.style.coverRadius(shelf.basisWidth, shelf.unit)
     }
 
     ListModel {
@@ -651,11 +689,16 @@ Item {
             before: gameIndex >= 0 && column === -1 && Theme.style.peekBefore
             fade: Theme.style.coverFade(offset)
             shade: Theme.style.coverShade(offset)
-            basis: shelf.basisWidth
+            basis: selected ? shelf.basisWidth : shelf.restWidth
+            basisHeight: selected ? shelf.grownHeight : shelf.restHeight
+            // Read for the larger of the two, so that no cover is read anew as it
+            // is selected.
+            read: Qt.size(Math.max(shelf.basisWidth, shelf.restWidth), Math.max(shelf.grownHeight, shelf.restHeight))
             navActive: shelf.session.navActive && !shelf.session.settingsOpen
+            live: shelf.session.navActive
             searching: shelf.session.searching
             grown: Qt.size(shelf.grownWidth, shelf.grownHeight)
-            mask: outline
+            mask: selected ? chosenOutline : outline
 
             readonly property int offset: gameIndex - selectedIndex
 
@@ -665,7 +708,7 @@ Item {
                 const at = shelf.margin + shelf.coverLeft(column, offset);
                 return peek && Theme.style.peekCut ? Math.max(at, shelf.width - Math.round(width * 0.6)) : at;
             }
-            y: shelf.floorY - height - Math.round((shelf.grownHeight - height) * Theme.style.coverLift)
+            y: shelf.floorY - height - Math.round((shelf.rowHeight - height) * Theme.style.coverLift)
 
             onPointed: (position, entered) => shelf.pointAt(gameIndex, position, entered)
             onUnpointed: shelf.unpoint(gameId)
@@ -682,7 +725,7 @@ Item {
         // Above the hints also in a low window, and below the focus ring.
         y: shelf.floorY + Math.max(2, Math.min(Math.round(shelf.height * 0.022), hints.y - shelf.floorY - height - 1))
         width: Theme.style.wideTrack ? shelf.width - 2 * shelf.margin : shelf.rowWidth
-        height: Math.max(2, Math.round(shelf.unit * 0.003))
+        height: shelf.trackHeight
         radius: height / 2
         color: Theme.style.scrollTrack
 

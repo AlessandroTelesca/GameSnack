@@ -13,9 +13,13 @@ Item {
     // Whether it is within the row and takes the pointer. The others only wait
     // outside, out of sight except for the peek.
     property bool interactive: false
-    // The width of a grown cover in the shape of a cover, which the selected one
-    // may be wider than; the sizes of what is drawn on it follow from this.
+    // Of a grown cover in the shape of a cover, by the size of the cards it is
+    // one of, the selected one or the others; the sizes of what is drawn on it
+    // follow from these. The selected one may be wider.
     property real basis
+    property real basisHeight
+    // Of the two sizes the larger, for which the pictures are read.
+    property size read
     // The opacity of its place in the row.
     property real fade: 1
     // And how much it is darkened there.
@@ -25,16 +29,19 @@ Item {
     // The one waiting after the row: seen faintly, as a sign that there is more.
     property bool peek: false
     property bool navActive: false
+    // Navigation mode is on, also with the settings page over the shelf.
+    property bool live: false
     // The keys go into the search field.
     property bool searching: false
     property bool favorite: false
     // Its game is on its way.
     property bool starting: false
     property bool animate: false
+    // Of the selected card.
     property size grown
     property Item mask
-    property size pixels: Qt.size(Math.ceil(basis * Screen.devicePixelRatio),
-                                  Math.ceil(grown.height * Screen.devicePixelRatio))
+    property size pixels: Qt.size(Math.ceil(read.width * Screen.devicePixelRatio),
+                                  Math.ceil(read.height * Screen.devicePixelRatio))
 
     readonly property string coverUrl: Format.fileUrl(game?.cover)
     readonly property bool generated: coverUrl === "" || cover.status === Image.Error
@@ -59,6 +66,9 @@ Item {
     property real wide: selected ? 1 : 0
     readonly property var shows: wider.item
 
+    // Over its neighbours where a glow reaches beyond it.
+    z: selected && Theme.style.wideCard && (Theme.lightStyle === "pulse" || Theme.lightStyle === "breathe") ? 1 : 0
+
     Behavior on wide { enabled: card.animate; NumberAnimation { duration: Theme.move; easing.type: Easing.OutCubic } }
 
     property real drawX: x
@@ -82,7 +92,7 @@ Item {
 
         // Where covers differ in shape the corners are the same on all of them.
         readonly property real radius: Theme.style.wideCard ? card.mask.radius
-            : card.mask.radius * width / Math.max(1, card.grown.width)
+            : card.mask.radius * width / Math.max(1, card.mask.width)
         readonly property int ring: Math.max(2, Math.round(card.basis * Theme.style.ringRatio))
         // Thinner while searching, or it would drown the outline of the field.
         readonly property int stroke: card.searching ? Math.max(1, Math.round(card.basis * 0.008)) : ring
@@ -105,6 +115,8 @@ Item {
             radius: face.radius
             blur: card.basis * (card.selected ? Theme.style.glowBlur : 0.09)
             offset.y: card.basis * (card.selected ? Theme.style.glowDrop : 0.045)
+            // Its coloured glow, with the light "breathe".
+            opacity: 0.25 + 0.75 * (light.item?.breath ?? 1)
             color: card.selected ? Theme.style.coverShadowSelected : Theme.style.coverShadow
         }
 
@@ -147,7 +159,7 @@ Item {
             // scaled, so that the title does not reflow while the card grows.
             Rectangle {
                 width: card.basis
-                height: card.grown.height
+                height: card.basisHeight
                 transformOrigin: Item.TopLeft
                 scale: face.width / Math.max(1, card.basis)
                 visible: cover.status !== Image.Ready
@@ -274,6 +286,7 @@ Item {
                 focused: card.selected
                 ownFocus: true
                 quiet: true
+                resting: !card.live && !pointer.containsMouse
                 pressed: pointer.pressed
             }
         }

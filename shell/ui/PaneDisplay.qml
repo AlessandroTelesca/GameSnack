@@ -5,7 +5,7 @@ Pane {
 
     key: "display"
     title: "Display"
-    ids: ["monitor", "design", "cardSize", "backdrop", "animations"]
+    ids: ["monitor", "design", "light", "cardSize", "selectedSize", "backdrop", "animations"]
 
     readonly property Pane monitors: PaneMonitors { page: pane.page }
 
@@ -36,14 +36,40 @@ Pane {
                 reset: value !== prefs.defaults.design ? () => page.restore("design") : undefined
             };
         }
+        case "light": {
+            const value = page.value("light");
+            // What happens round a selected card or button, in "modern" alone.
+            const modern = page.value("design") === "modern";
+            return {
+                kind: "choice", label: "Light", value: value,
+                options: [{ value: "circle", label: "Circle" }, { value: "pulse", label: "Pulse" },
+                          { value: "breathe", label: "Breathe" }, { value: "still", label: "Still" }],
+                detail: modern ? "Round what is selected. Breathe goes on for as long as it is."
+                    : "Only in the design Modern.",
+                enabled: prefs.writable && modern,
+                set: light => page.put("light", light),
+                reset: value !== prefs.defaults.light ? () => page.restore("light") : undefined
+            };
+        }
         case "cardSize": {
             const value = page.value("cardSize");
             return {
-                kind: "slider", label: "Cover size", value: value,
+                kind: "slider", label: "Size of the other covers", value: value,
                 from: prefs.ranges.cardSize[0], to: prefs.ranges.cardSize[1], step: 0.05,
                 text: Math.round(value * 100) + "%", enabled: prefs.writable,
                 set: size => page.put("cardSize", size),
                 reset: value !== prefs.defaults.cardSize ? () => page.restore("cardSize") : undefined
+            };
+        }
+        case "selectedSize": {
+            const value = page.value("selectedSize");
+            return {
+                kind: "slider", label: "Size of the selected cover", value: value,
+                from: prefs.ranges.selectedSize[0], to: prefs.ranges.selectedSize[1], step: 0.05,
+                text: Math.round(value * 100) + "%", enabled: prefs.writable,
+                detail: page.sizeSet() ? "" : "As the other covers.",
+                set: size => page.put("selectedSize", size),
+                reset: page.sizeSet() ? () => page.restore("selectedSize") : undefined
             };
         }
         // The setting says how much the pictures cover; here it is what is left.

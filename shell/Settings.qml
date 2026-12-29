@@ -23,12 +23,15 @@ Scope {
     // Some button has to do each of these, or the pad could not start a game,
     // leave, or get back to the settings.
     readonly property var requiredActions: ["accept", "back", "settings"]
-    readonly property var ranges: ({ cardSize: [0.8, 1.3], backdrop: [0, 1] })
+    readonly property var ranges: ({ cardSize: [0.7, 1.5], selectedSize: [0.7, 1.5], backdrop: [0, 1] })
     // How it can look, see Theme.
     readonly property var designs: ["dms", "classic", "modern"]
+    // What happens round a selected card or button of "modern", see ui/Light.qml.
+    readonly property var lights: ["circle", "pulse", "breathe", "still"]
     readonly property var defaults: ({
         output: "DP-2", autoNavigation: true, onlineArtwork: true, steamGridDbKey: "",
-        cardSize: 1, backdrop: 0.5, animations: true, design: "dms", sources: {}, buttons: buttonDefaults
+        cardSize: 1, selectedSize: null, backdrop: 0.5, animations: true, design: "dms",
+        light: "circle", sources: {}, buttons: buttonDefaults
     })
 
     // The values in effect.
@@ -36,14 +39,20 @@ Scope {
     // Whether an empty desktop turns navigation mode on by itself.
     property bool autoNavigation: true
     property bool onlineArtwork: true
-    // A factor for the covers.
+    // A factor for the covers which are not selected.
     property real cardSize: 1
+    // And one for the selected one, which without a value of its own follows
+    // "cardSize"; "selectedSizeSet": the file has one.
+    property real selectedSize: 1
+    property bool selectedSizeSet: false
+    // How far the row is moved: -1 as low and 1 as high as there is room.
     // How much the pictures cover the wallpaper: 1 all of it, see Theme.
     property real backdrop: 0.5
     property bool animations: true
     // "" until the file has been read, so that what belongs to one design is not
     // made for another first (shell.qml).
     property string design: ""
+    property string light: defaults.light
     // Launchers which are not shown are false here; see sourceOn().
     property var sources: ({})
     // Every button with its action.
@@ -142,6 +151,11 @@ Scope {
             return designs.includes(value);
         case "steamGridDbKey":
             return value === null || isKey(value);
+        case "light":
+            return lights.includes(value);
+        case "selectedSize":
+            if (value === null) return true;
+        // falls through
         case "cardSize":
         case "backdrop":
             return typeof value === "number" && value >= ranges[key][0] && value <= ranges[key][1];
@@ -169,6 +183,10 @@ Scope {
         // must not send what was meant to be switched off.
         onlineArtwork = data.onlineArtwork === undefined || data.onlineArtwork === true;
         cardSize = value("cardSize");
+        const chosen = value("selectedSize");
+        selectedSizeSet = chosen !== null;
+        selectedSize = selectedSizeSet ? chosen : cardSize;
+        light = value("light");
         backdrop = value("backdrop");
         animations = value("animations");
         design = value("design");

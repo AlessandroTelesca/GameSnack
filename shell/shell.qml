@@ -162,6 +162,21 @@ ShellRoot {
     }
     Binding {
         target: Theme
+        property: "selectedSize"
+        value: settings.selectedSize
+    }
+    Binding {
+        target: Theme
+        property: "lightStyle"
+        value: settings.light
+    }
+    Binding {
+        target: Theme
+        property: "awake"
+        value: root.shown && !(niriState.connected && !niriState.isEmpty(settings.screenOf(settings.output)))
+    }
+    Binding {
+        target: Theme
         property: "backdrop"
         value: settings.backdrop
     }
@@ -330,6 +345,8 @@ ShellRoot {
             return JSON.stringify({
                 output: settings.output, autoNavigation: settings.autoNavigation,
                 onlineArtwork: settings.onlineArtwork, cardSize: settings.cardSize, backdrop: settings.backdrop,
+                selectedSize: settings.selectedSize, selectedSizeSet: settings.selectedSizeSet,
+                light: settings.light,
                 animations: settings.animations, design: settings.design, sources: settings.sources, buttons: settings.buttons,
                 hasArtworkKey: settings.hasArtworkKey, ignored: settings.ignored, fileError: settings.fileError,
                 writable: settings.writable, writeProblem: settings.writeProblem, busy: settings.busy,
@@ -337,7 +354,8 @@ ShellRoot {
                 outputs: settings.outputs,
                 // As drawn and as the pad is read.
                 theme: { animations: Theme.animations, move: Theme.move, cardSize: Theme.cardSize,
-                    backdrop: Theme.backdrop, design: Theme.design },
+                    selectedSize: Theme.selectedSize, light: Theme.lightStyle,
+                    awake: Theme.awake, backdrop: Theme.backdrop, design: Theme.design },
                 pad: padController.buttons
             });
         }
@@ -346,8 +364,18 @@ ShellRoot {
         function rules(): string {
             return JSON.stringify({
                 defaults: settings.defaults, ranges: settings.ranges, actions: settings.actionNames,
-                fixed: settings.fixedButtons, required: settings.requiredActions, designs: settings.designs
+                fixed: settings.fixedButtons, required: settings.requiredActions, designs: settings.designs,
+                lights: settings.lights
             });
+        }
+
+        // What breathes: where it is and how bright, 0 to 1.
+        function breath(): string {
+            const light = Theme.breather;
+            const at = light ? light.mapToItem(null, 0, 0) : null;
+            return JSON.stringify(light ? { rect: { x: at.x, y: at.y, w: light.width, h: light.height },
+                cover: light.cover, level: light.level, step: light.breathStep, wanting: Theme.breathers.length }
+                : { rect: null, wanting: Theme.breathers.length });
         }
 
         // What is drawn with, as the design has it.

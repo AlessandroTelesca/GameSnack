@@ -22,6 +22,12 @@ Item {
     property bool inset
     // A cover, over which less is laid than over a button.
     property bool quiet
+    // It is selected while the input is elsewhere: a cover out of navigation
+    // mode which is not under the pointer. Nothing is to move for it.
+    property bool resting
+    // How bright a decoration which breathes is, from 0 to 1, and 1 while none
+    // does: for what else is to go up and down with it.
+    property real breath: 1
 
     // It has done something by other means than a press on it.
     signal flashed
