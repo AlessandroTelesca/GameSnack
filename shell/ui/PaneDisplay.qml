@@ -39,14 +39,15 @@ Pane {
         }
         case "light": {
             const value = page.value("light");
-            // What happens round a selected card or button, in "modern" alone.
+            // What happens round the selected card, in "modern" alone.
             const modern = page.value("design") === "modern";
+            const does = { circle: "Round the selected card, once.", glow: "A glow round the selected card, once.",
+                           still: "Nothing moves. The selected card glows still." };
             return {
                 kind: "choice", label: "Light", value: value,
-                options: [{ value: "circle", label: "Circle" }, { value: "pulse", label: "Pulse" },
-                          { value: "breathe", label: "Breathe" }, { value: "still", label: "Still" }],
-                detail: modern ? "Round what is selected. Breathe goes on for as long as it is."
-                    : "Only in the design Modern.",
+                options: [{ value: "circle", label: "Circle" }, { value: "glow", label: "Glow" },
+                          { value: "still", label: "Still" }],
+                detail: modern ? does[value] : "Only in the design Modern.",
                 enabled: prefs.writable && modern,
                 set: light => page.put("light", light),
                 reset: value !== prefs.defaults.light ? () => page.restore("light") : undefined

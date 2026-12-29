@@ -60,31 +60,12 @@ Singleton {
     // What happens round what is selected in "modern": "light" of the settings,
     // which in a design is something else.
     property string lightStyle: "circle"
-    // GameSnack is shown, and no window is on its workspace, as far as the compositor tells
-    // (shell.qml). What moves without end stops otherwise.
-    property bool awake: true
     property real backdrop: 0.5
     // "backdrop" in its two halves. Up to the middle, which is the default, the
     // art and the shade come up over the wallpaper; from there on the ground
     // does behind them, until at 1 nothing of the wallpaper is left.
     readonly property real artCover: Math.min(1, 2 * backdrop)
     readonly property real groundCover: Math.max(0, 2 * backdrop - 1)
-
-    // What breathes (Light.qml): one thing at a time, a button before a cover,
-    // and of each the one which has come last.
-    property var breathers: []
-    property Item breather: null
-
-    function breathes(light: Item, wants: bool): void {
-        const others = breathers.filter(other => other !== light);
-        breathers = wants ? others.concat([light]) : others;
-        let cover = null, button = null;
-        for (const one of breathers) {
-            if (one.cover) cover = one;
-            else button = one;
-        }
-        breather = button ?? cover;
-    }
 
     // The one switch for animations, and their durations in milliseconds.
     property bool animations: true

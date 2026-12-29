@@ -23,8 +23,6 @@ Item {
     // The edge of the row of covers which a tall window stands the page on, or,
     // with the covers at the top, hangs it from.
     required property real rowEdge
-    // A row has been acted on, for a design which shows it.
-    signal acted(id: string)
     // Takes the pointer; a direct child of the window's origin, for the mask.
     readonly property alias panel: box
 
@@ -336,7 +334,6 @@ Item {
         }
         const spec = pane.row(focusId);
         if (spec === null || !(spec.enabled ?? true)) return;
-        acted(focusId);
         if (spec.kind === "switch") spec.set(!spec.on);
         else if (spec.kind === "choice") spec.set(spec.options[(chosen(spec) + 1) % spec.options.length].value);
         else if (spec.activate !== undefined) spec.activate();

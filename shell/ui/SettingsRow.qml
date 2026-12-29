@@ -94,24 +94,13 @@ Rectangle {
 
     // The focus has a fill of its own already.
     Decor {
-        id: decor
         visible: !row.note && row.usable
-        inset: true
         radius: row.radius
         ink: Theme.text
         hovered: pointer.containsMouse
         pressed: pointer.pressed
         focused: row.focused
         ownFocus: true
-    }
-
-    Connections {
-        target: row.page
-        function onActed(id: string): void {
-            if (id !== row.modelData) return;
-            decor.flash();
-            if (action.visible) action.flash();
-        }
     }
 
     Press {
@@ -192,6 +181,7 @@ Rectangle {
 
                 Chip {
                     id: reset
+                    ringed: false
                     anchors.verticalCenter: parent.verticalCenter
                     // Stays without the keyboard: nothing is to move for that.
                     visible: (row.current || (row.spec.resetShown ?? false)) && row.usable
@@ -220,6 +210,7 @@ Rectangle {
 
                 Chip {
                     id: action
+                    ringed: false
                     anchors.verticalCenter: parent.verticalCenter
                     visible: (row.spec.action ?? "") !== ""
                     opacity: row.usable ? 1 : 0.6
@@ -302,6 +293,7 @@ Rectangle {
                     required property int index
                     readonly property var option: row.spec.options?.[index] ?? null
                     role: "segment"
+                    ringed: false
                     textSize: row.smallSize
                     text: option?.label ?? ""
                     marked: option !== null && option.value === row.spec.value

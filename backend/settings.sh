@@ -27,7 +27,7 @@
 #   backdrop        number from 0 to 1                                0.5
 #   animations      true or false                                     true
 #   design          "dms", "classic" or "modern"                      "dms"
-#   light           "circle", "pulse", "breathe" or "still"           "circle"
+#   light           "circle", "glow" or "still"                       "circle"
 #   cardPosition    "bottom" or "top": where the row of covers is     "bottom"
 #   sources         {launcher: true or false}                         all true
 #   buttons         {button: action}, "" does nothing                 see "defaults"
@@ -82,7 +82,7 @@ def fixed: ["up", "down", "left", "right"];
 def required: ["accept", "back", "settings"];
 def ranges: {cardSize: [0.7, 1.5], selectedSize: [0.7, 1.5], outline: [0, 2], backdrop: [0, 1]};
 def designs: ["dms", "classic", "modern"];
-def lights: ["circle", "pulse", "breathe", "still"];
+def lights: ["circle", "glow", "still"];
 def positions: ["bottom", "top"];
 def defaults: {output: "DP-2", autoNavigation: true, onlineArtwork: true, steamGridDbKey: "",
   cardSize: 1, selectedSize: null, cardPosition: "bottom", outline: 1, backdrop: 0.5, animations: true,
@@ -152,7 +152,9 @@ def put($key; $value):
     ($value | trimmed) as $text | if $text == "" then del(.[$key]) else .[$key] = $text end
   else .[$key] = $value end;
 
-input as $stored | input as $change
+# What "glow" has replaced is read as that.
+(input | if .light == "pulse" or .light == "breathe" then .light = "glow" else . end) as $stored
+| input as $change
 | ($change | to_entries) as $entries
 | [$entries[] | select(.key as $k | defaults | has($k) | not)] as $unknown
 | [$entries[] | select(.key as $k | (defaults | has($k)) and (.value | acceptable($k) | not)) | .key] as $bad

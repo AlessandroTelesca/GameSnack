@@ -1,8 +1,9 @@
 import QtQuick
 
 // What a design lays over a button or a row, between its fill and its contents:
-// a layer of the ink's colour for hover, press and focus, and a decoration of
-// its own (Design.qml). The classic design has neither.
+// a layer of the ink's colour for hover, press and focus, and, on a button, a
+// plain still outline under the pointer or with the focus. Design.qml has how
+// much of each; the classic design has neither.
 Item {
     id: decor
 
@@ -13,28 +14,13 @@ Item {
     property bool focused
     // It shows the focus in its own fill, so no layer is laid over it for that.
     property bool ownFocus
-    // Its focus tells what Enter does, not where the input is: a design which
-    // glows around the focus leaves it be.
-    property bool calm
-    // The current one of several, which lasts.
-    property bool marked
-    // Nothing may be drawn around it: it is cut at its edges.
-    property bool inset
-    // A cover, over which less is laid than over a button.
-    property bool quiet
-    // It is selected while the input is elsewhere: a cover out of navigation
-    // mode which is not under the pointer. Nothing is to move for it.
-    property bool resting
-    // How bright a decoration which breathes is, from 0 to 1, and 1 while none
-    // does: for what else is to go up and down with it.
-    property real breath: 1
+    // Nothing else around it tells where the input is.
+    property bool ringed
 
-    // It has done something by other means than a press on it.
-    signal flashed
-
-    function flash(): void {
-        flashed();
-    }
+    readonly property int ring: ringed && (hovered || focused) ? Theme.style.buttonRing : 0
+    // On a fill of the accent an outline of it would be lost, so there it stands
+    // off the edge, with a gap.
+    readonly property int off: ink.hslLightness < 0.25 ? ring + 2 : 0
 
     anchors.fill: parent
 
@@ -47,10 +33,23 @@ Item {
         visible: opacity > 0
     }
 
-    Loader {
+    Rectangle {
+        visible: decor.ring > 0
         anchors.fill: parent
-        active: Theme.style.decoration !== null
-        sourceComponent: Theme.style.decoration
-        onLoaded: item.button = decor
+        anchors.margins: -decor.off
+        radius: decor.radius + decor.off
+        color: "transparent"
+        border.width: decor.ring
+        border.color: Theme.accent
+
+        // Keeps it apart from a bright wallpaper.
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: -1
+            radius: parent.radius + 1
+            color: "transparent"
+            border.width: 1
+            border.color: Theme.style.ringEdge
+        }
     }
 }

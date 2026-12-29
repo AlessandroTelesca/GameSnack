@@ -156,16 +156,26 @@ for value in 0 0.1 1 2; do
 done
 ok '{"outline": null}'
 eq "outline removed with null" false "$(content 'has("outline")')"
-for value in '"glow"' '"Circle"' '""' 1 true '[]'; do
+for value in '"pulse"' '"breathe"' '"Circle"' '""' 1 true '[]'; do
     refused 65 light "{\"light\": $value}"
 done
-has "what it must be" "$err" "light must be circle, pulse, breathe or still"
-for value in pulse breathe still circle; do
+has "what it must be" "$err" "light must be circle, glow or still"
+for value in glow still circle; do
     ok "{\"light\": \"$value\"}"
     eq "light $value" "\"$value\"" "$(content .light)"
 done
 ok '{"light": null}'
 eq "light removed with null" false "$(content 'has("light")')"
+# What older versions have written is read as "glow", and is no error: the next
+# change writes it so.
+for value in pulse breathe; do
+    printf '{"light":"%s","cardSize":1.2}\n' "$value" >"$file"
+    ok '{}'
+    eq "$value: a change of nothing writes nothing" "false \"$value\"" "$changed $(content .light)"
+    ok '{"outline": 0.5}'
+    eq "$value: read as glow" '"glow"' "$(content .light)"
+done
+ok '{"light": null, "outline": null}'
 for value in '"neon"' '"DMS"' '""' 1 true '[]'; do
     refused 65 design "{\"design\": $value}"
 done
@@ -462,7 +472,7 @@ eq "defaults" '["DP-2",true,true,"","dms",1,0.5,true,{},"accept","back"]' \
     "$(jq -c '.defaults | [.output, .autoNavigation, .onlineArtwork, .steamGridDbKey, .design, .cardSize, .backdrop,
         .animations, .sources, .buttons.a, .buttons.b]' <<<"$out")"
 eq "designs" '["dms","classic","modern"]' "$(jq -c .designs <<<"$out")"
-eq "lights" '["circle","pulse","breathe","still"]' "$(jq -c .lights <<<"$out")"
+eq "lights" '["circle","glow","still"]' "$(jq -c .lights <<<"$out")"
 eq "new defaults" '[null,1,"bottom","circle"]' "$(jq -c '.defaults | [.selectedSize, .outline, .cardPosition, .light]' <<<"$out")"
 eq "positions" '["bottom","top"]' "$(jq -c .positions <<<"$out")"
 eq "ranges" '{"cardSize":[0.7,1.5],"selectedSize":[0.7,1.5],"outline":[0,2],"backdrop":[0,1]}' \

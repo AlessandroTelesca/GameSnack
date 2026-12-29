@@ -331,17 +331,17 @@ nav_on
 # The light goes with the selected cover to the top.
 design=modern
 window 1920 1080
-set_to '{"design": "modern", "cardPosition": "top", "light": "breathe"}'
+set_to '{"design": "modern", "cardPosition": "top", "light": "glow"}'
+select_game 2
 select_game 3
-expect_shown "the light at the top" ".selected == 3"
-breath_on_card() {
+# It has played on the selected card, which is in the upper half.
+light_on_card() {
     local lit
-    lit=$(qs ipc --path "$root/shell" call gamesnack-settings breath | grep -m1 '^{')
-    report | jq -e --argjson lit "$lit" '.selected as $s | [.cards[] | select(.index == $s) | .hit][0] as $hit
-        | $lit.cover and ($lit.rect.x - $hit.x | fabs) <= 2 and ($lit.rect.y - $hit.y | fabs) <= 2
-            and ($lit.rect.w - $hit.w | fabs) <= 2 and ($lit.rect.h - $hit.h | fabs) <= 2' >/dev/null
+    lit=$(debug lights | grep -m1 '^{')
+    report | jq -e --argjson lit "$lit" '.selectedId as $id | $lit.started[-1] as $last
+        | $last.name == $id and $last.y + $last.h / 2 < 540' >/dev/null
 }
-wait_for "the selected cover to breathe at the top" breath_on_card
+wait_for "the light on the selected cover at the top" light_on_card
 set_to '{"light": null}'
 
 # A tall window: the settings page hangs below the row, or stands on it.

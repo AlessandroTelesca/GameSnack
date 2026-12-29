@@ -30,7 +30,7 @@ Scope {
     // Where the row of covers is, see Shelf.qml.
     readonly property var positions: ["bottom", "top"]
     // What happens round a selected card or button of "modern", see ui/Light.qml.
-    readonly property var lights: ["circle", "pulse", "breathe", "still"]
+    readonly property var lights: ["circle", "glow", "still"]
     readonly property var defaults: ({
         output: "DP-2", autoNavigation: true, onlineArtwork: true, steamGridDbKey: "",
         cardSize: 1, selectedSize: null, outline: 1, backdrop: 0.5, animations: true, design: "dms",
@@ -239,6 +239,8 @@ Scope {
         }
         fileError = "";
         complaint = "";
+        // What "glow" has replaced, which is no mistake of the file's.
+        if (data.light === "pulse" || data.light === "breathe") data.light = "glow";
         // One bad value costs only itself. The line names the key, never the
         // value.
         const bad = Object.keys(defaults).filter(key => data[key] !== undefined && !valid(key, data[key]));

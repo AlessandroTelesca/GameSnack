@@ -47,11 +47,11 @@ with amber. **Modern** is bolder:
 - the colour of buttons and glow is taken from the picture of the selected game,
   for one without a picture from the colour it is drawn in (a pale blue for a
   grey picture);
-- a light runs once round a button when you select it, by pointer, keys or
-  controller, and a quicker, brighter one when it does something; or it glows in
-  [another way](#the-light-of-modern). A still glow stays around the one thing
-  under the pointer or with the focus; the current category and an open `i` are
-  only tinted. With `animations` off there is only the still glow;
+- the selected card has a soft still glow, and as another game becomes the
+  selected one a light runs once round it, or the glow swells once: the
+  [light](#the-light-of-modern). Only cards have one. A button or tab under the
+  pointer or with the focus has a plain outline in the accent colour, a settings
+  row its ring; the current category and an open `i` are tinted;
 - in a window under 450 pixels high the selected card is a little smaller, for
   air around it.
 
@@ -96,22 +96,25 @@ as the facts keep their room, which in a low window is not at all.
 
 ## The light of Modern
 
-What happens round a selected card or button, **Light** under **Display**
-(`light`):
+What happens round the selected card, **Light** under **Display** (`light`):
 
 | | |
 |---|---|
-| **Circle** (default) | a light runs once round the edge as it is selected |
-| **Pulse** | the glow round the whole edge swells and fades twice, brighter once for a press |
-| **Breathe** | the glow goes softly up and down, every 3 s, for as long as the thing is selected |
-| **Still** | only the still glow |
+| **Circle** (default) | a light runs once round the edge |
+| **Glow** | a soft glow round the card swells once, up and down again, in 3 s |
+| **Still** | only the still glow of the selected card |
 
-With `animations` off all are as **Still**.
+It plays when another game becomes the selected one, by pointer, keys or
+controller, or because a category or a search selects it, and not again while
+that one stays selected. Pressing or starting a card gives a short, quick one.
+With `animations` off all are as **Still**. None of them draws anything once it
+has ended.
 
-**Breathe** is the one which keeps drawing, about 30 frames a second, and so
-costs some power. One thing breathes at a time: a button under the pointer or
-with the focus, else the selected card, in navigation mode or under the pointer.
-It stops while GameSnack is put away or a window is on its workspace.
+Buttons, categories, tabs and settings rows have no light: under the pointer or
+with the focus they have a plain still outline in the accent colour, which
+stands a little off a button filled with it.
+
+`pulse` and `breathe`, which older versions have written, are read as `glow`.
 
 ## The settings file
 
@@ -120,7 +123,7 @@ optional. The settings page writes it through `backend/settings.sh`, which keeps
 keys it does not know and leaves the file readable by you alone (0600).
 
 ```json
-{ "output": "DP-2", "selectedSize": 1.2, "cardPosition": "top", "light": "breathe", "sources": { "heroic": false } }
+{ "output": "DP-2", "selectedSize": 1.2, "cardPosition": "top", "light": "glow", "sources": { "heroic": false } }
 ```
 
 | Key | Default | Meaning |
@@ -132,7 +135,7 @@ keys it does not know and leaves the file readable by you alone (0600).
 | `selectedSize` | as `cardSize` | size of the selected cover, from `0.7` to `1.5` |
 | `outline` | `1` | thickness of the ring round the selected cover, from `0` (none) to `2` |
 | `cardPosition` | `"bottom"` | where the covers are, see [above](#size-and-position-of-the-covers): `"bottom"` or `"top"` |
-| `light` | `"circle"` | in the design `modern`, what happens round a selected card or button: `"circle"`, `"pulse"`, `"breathe"` or `"still"`, see [above](#the-light-of-modern) |
+| `light` | `"circle"` | in the design `modern`, what happens round the selected card: `"circle"`, `"glow"` or `"still"`, see [above](#the-light-of-modern) |
 | `backdrop` | `0.5` | how much the pictures cover the wallpaper, from `0` (only the wallpaper) over `0.5` (the large picture fades into the wallpaper) to `1` (only the game's picture); the page shows the reverse, the share of wallpaper |
 | `animations` | `true` | `false`: nothing moves or fades |
 | `sources` | all on | launchers to leave out: `{"heroic": false}`; the names are `steam`, `heroic`, `lutris`, `shortcuts` (non-Steam games) and `manual` (your games) |
