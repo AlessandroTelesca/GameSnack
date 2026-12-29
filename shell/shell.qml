@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "compositor"
 import "ui"
 
 ShellRoot {
@@ -68,6 +69,8 @@ ShellRoot {
     readonly property MonitorTrial trialState: trial
     readonly property OwnGames ownGames: own
     readonly property Hotkeys hotkeysState: hotkeys
+    // The adapter of the compositor this runs under.
+    readonly property Adapter compositor: chosen.adapter
     // The monitor on which the settings page is to open again once GameSnack is
     // back on it, or "".
     property string comeBack: ""
@@ -107,7 +110,7 @@ ShellRoot {
             // The user is elsewhere: the page comes back and takes nothing.
             if (comeBackQuietly) session.settingsOpen = true;
             // Not over a window which has been given the focus meanwhile.
-            else if (niriState.focusedWindowId === null) session.openSettings("");
+            else if (root.compositor.focusedWindowId === null) session.openSettings("");
         }
     }
 
@@ -191,7 +194,8 @@ ShellRoot {
     Binding {
         target: Theme
         property: "awake"
-        value: root.shown && !(niriState.connected && !niriState.isEmpty(settings.screenOf(settings.output)))
+        value: root.shown
+            && !(root.compositor.connected && !root.compositor.isEmpty(settings.screenOf(settings.output)))
     }
     Binding {
         target: Theme
@@ -228,21 +232,36 @@ ShellRoot {
     Session {
         id: session
         // Automatic mode is only on where the focus already is, and must never
-        // move it, not even if the user leaves while niri is being asked.
+        // move it, not even if the user leaves while the compositor is being asked.
         onNavStarted: if (!autoNav.auto) outputFocus.acquire(settings.output)
         onNavEnded: goBack => outputFocus.release(goBack)
         onArtWanted: artFetch.shownAgain()
     }
 
-    OutputFocus { id: outputFocus }
+    OutputFocus {
+        id: outputFocus
+        compositor: root.compositor
+    }
 
-    Niri {
-        id: niriState
-        onWindowOpened: session.windowOpened()
-        onWindowClosed: {
+    Compositor { id: chosen }
+
+    Connections {
+        target: root.compositor
+
+        function onWindowOpened(): void {
+            session.windowOpened();
+        }
+
+        function onWindowClosed(): void {
             scanner.windowClosed();
             session.windowClosed();
         }
+    }
+
+    Binding {
+        target: root.compositor
+        property: "keysHeld"
+        value: grabbers.instances.some(window => window.focused)
     }
 
     Scanner {
@@ -263,17 +282,17 @@ ShellRoot {
     AutoNav {
         id: autoNav
         session: root.sessionState
-        niri: niriState
+        compositor: root.compositor
         output: settings.output
         enabled: settings.ready && settings.autoNavigation
         shown: root.shown
     }
 
-    // Some niri actions, "focus-window" among them, make another window active
-    // and leave the keyboard on a layer surface. Automatic mode needs no such
-    // help: it ends as soon as the desktop is not empty.
+    // Another window may be made active while the keyboard stays on a layer
+    // surface (see Niri.qml). Automatic mode needs no such help: it ends as soon
+    // as the desktop is not empty.
     Connections {
-        target: niriState
+        target: root.compositor
         enabled: session.navActive && !autoNav.auto && outputFocus.ready
 
         function onWindowActivated(): void {
@@ -290,7 +309,7 @@ ShellRoot {
     Controller {
         id: padController
         session: root.sessionState
-        niri: niriState
+        compositor: root.compositor
         buttons: settings.buttons
         shown: root.shown
         keyboard: grabbers.instances.some(window => window.focused && window.round === session.navRound)
@@ -352,6 +371,7 @@ ShellRoot {
             screen: modelData
             session: root.sessionState
             automatic: autoNav.auto
+            autoFocus: root.compositor.autoFocus
             onDropped: reason => autoNav.drop(reason)
         }
     }

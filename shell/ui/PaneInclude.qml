@@ -1,16 +1,16 @@
 import QtQuick
 
-// Before the first hotkey: names the file of niri's which is to get a line, and
-// the line. "Cancel" has the focus, so that pressing twice changes nothing.
+// Before the first hotkey: names the file of the compositor's which is to get a
+// line, and the line. "Cancel" has the focus, so that pressing twice changes nothing.
 Pane {
     id: pane
 
     key: "include"
-    title: "Add a line to niri's config?"
+    title: "Add a line to " + (found?.compositor ?? "the compositor") + "'s config?"
     ids: ["note:what", "note:line", "note:copy", "cancel", "add"]
     start: "cancel"
 
-    // What "check" said: {label, config, file, line, backup}.
+    // What "check" said: {label, compositor, config, file, line, backup}.
     property var found: null
     property var go: null
 
@@ -24,7 +24,7 @@ Pane {
         switch (id) {
         case "note:what":
             return { kind: "note", text: "GameSnack keeps its hotkeys in " + page.short(found.file)
-                + ". For niri to read that file, this line has to go at the top of "
+                + ". For " + found.compositor + " to read that file, this line has to go at the top of "
                 + page.short(found.config) + ":" };
         case "note:line":
             return { kind: "note", strong: true, text: found.line };

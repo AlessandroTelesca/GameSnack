@@ -2,6 +2,9 @@
 
 [Back to the front page](../README.md)
 
+This page describes GameSnack on niri. On other compositors only the basics work
+for now: see [Compositors](install.md#compositors).
+
 Click a cover or the play button, or press Enter in navigation mode. Each game
 is started by your systemd user manager in a unit of its own
 (`app-gamesnack-...`), so it keeps running when GameSnack is restarted or closed.

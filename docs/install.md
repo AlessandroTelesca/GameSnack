@@ -4,8 +4,8 @@
 
 ## Requirements
 
-Required: niri (tested with 26.04), Quickshell 0.2.1 (`qs`), systemd 254 or
-later, bash, jq, `flock`, `setpriv` and `setsid` (util-linux), coreutils, `find`,
+Required: a compositor (below), Quickshell 0.2.1 (`qs`), systemd 254 or later,
+bash, jq, `flock`, `setpriv` and `setsid` (util-linux), coreutils, `find`,
 `awk` and `cmp`.
 
 Optional:
@@ -22,6 +22,32 @@ Optional:
 `install.sh` builds the native programs. After installing what was missing, run
 it again.
 
+## Compositors
+
+GameSnack is made for niri (tested with 26.04). Elsewhere it offers only the
+basics for now.
+
+| | niri | Mango and other wlroots compositors |
+|---|---|---|
+| The desktop layer, the mouse, starting games | yes | yes |
+| Keyboard with `gamesnack nav` | yes | yes, if the compositor gives the keys to a new surface on the bottom layer |
+| `nav` moves the focus to GameSnack's monitor first, and back | yes | no |
+| Navigation mode on an empty desktop, by itself | yes | no |
+| Gamepad | yes | no |
+| Hotkeys from the settings page | yes | no: bind the commands yourself |
+| Starts by itself at login | yes | Mango only |
+
+GNOME and KDE are not supported, nor is Hyprland.
+
+The basics have been tested with GameSnack told nothing of the niri it ran in,
+and drawing and `gamesnack nav` have been tried on Mango 0.19.19. Other
+compositors have not been tried. Mango's start at login rests on what its source
+says and has not been tried either. The switch "Controls work on an empty
+desktop" has no effect outside niri.
+
+To start it under a compositor which the service does not start under, have the
+compositor run `gamesnack run` at its own start.
+
 ## Install
 
 ```sh
@@ -34,6 +60,7 @@ programs into `build/`, and writes and enables the systemd user unit
 `gamesnack.service`. It installs no packages, does not touch the configuration
 of niri or DMS, and does not overwrite files it did not create. Without `--now`
 GameSnack starts at your next niri login. `--dry-run` shows what would be done.
+What it says at the end fits the compositor it is run under.
 
 GameSnack is shown on one output only, `DP-2` by default. If your monitor has
 another name, set `output` in the
@@ -45,7 +72,8 @@ parentheses. From the checkout, with yours in place of `HDMI-A-1`:
 echo '{"output": "HDMI-A-1"}' | backend/settings.sh set
 ```
 
-The unit starts with the graphical session under niri only. After a crash it is
+The unit starts with the graphical session under niri and Mango only: under
+another desktop it is skipped without an error. After a crash it is
 restarted, at most 5 times a minute. While a `gamesnack run` of your own is open
 in the session, the service is not started.
 

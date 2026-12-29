@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import "compositor"
 
 // Turns navigation mode on while the desktop of GameSnack's output is the
 // focused one and empty, and off when it no longer is. It only reads where the
@@ -8,7 +9,7 @@ Scope {
     id: root
 
     required property Session session
-    required property Niri niri
+    required property Adapter compositor
     required property string output
     // The setting.
     required property bool enabled
@@ -26,8 +27,8 @@ Scope {
     // never come, as on a lock screen, it still is.
     property bool holdIfUnheard: false
 
-    readonly property bool desktop: shown && niri.connected && niri.focusedOutput === output
-        && niri.focusedWindowId === null && niri.isEmpty(output)
+    readonly property bool desktop: shown && compositor.automaticSupported && compositor.connected
+        && compositor.focusedOutput === output && compositor.focusedWindowId === null && compositor.isEmpty(output)
     readonly property bool wanted: enabled && desktop && !held && !launched
 
     // Ends navigation mode for a cause the user did not choose as a way out, so

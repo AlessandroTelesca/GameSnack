@@ -289,12 +289,12 @@ sleep 1
 hit "$super+$semicolon"
 sleep 0.7
 status_is '.hidden | not' || die "a removed hotkey still works"
-# Another compositor: the page shows the commands to bind by hand.
+# Another compositor: the page shows the commands to bind by hand. There is no
+# automatic mode there; "settings" brings the keys.
 stop
 : >"$log"
 GAMESNACK_COMPOSITOR=other start
 wait_for "the surface" surface_up
-wait_for "automatic mode" status_is '.nav'
 "$cli" settings
 expect_page "the page" '$p != null'
 wait_for "the keyboard" keyboard_there

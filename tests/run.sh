@@ -30,10 +30,12 @@ fi
 # own.
 #
 # The nested niris are windows of compositors without a screen (nested.sh), so no
-# test is told of the session this runs in. With GAMESNACK_TEST_VISIBLE=1 they
-# are windows of that session, which the tests reach by its full path.
+# test is told of the session this runs in, nor of what says which compositor it
+# has. With GAMESNACK_TEST_VISIBLE=1 they are windows of that session, which the
+# tests reach by its full path.
 live=""
-hidden=(-u DISPLAY -u WAYLAND_DISPLAY -u WAYLAND_SOCKET -u NIRI_SOCKET)
+hidden=(-u DISPLAY -u WAYLAND_DISPLAY -u WAYLAND_SOCKET -u NIRI_SOCKET
+    -u XDG_CURRENT_DESKTOP -u MANGO_INSTANCE_SIGNATURE -u GAMESNACK_COMPOSITOR)
 if [[ ${GAMESNACK_TEST_VISIBLE-} == 1 ]]; then
     hidden=()
     if [[ -n ${XDG_RUNTIME_DIR-} && -n ${WAYLAND_DISPLAY-} ]]; then

@@ -110,7 +110,7 @@ Pane {
             } else if (!reply.needsInclude) {
                 pane.set(run.about, reply.key, false);
             } else if (pane.page.pane === pane) {
-                // The one time that niri's config is touched, and only if asked.
+                // The one time that the compositor's config is touched, and only if asked.
                 pane.include.ask(reply, () => pane.set(run.about, reply.key, true));
                 pane.page.open(pane.include);
             }
@@ -150,7 +150,8 @@ Pane {
             return { kind: "note", warning: true, text: page.short(info?.problem ?? "") };
         case "note:keys":
             return { kind: "note", text: "Use Super, Ctrl or Alt with a key, or an F key. A combination which "
-                + "niri or another program has already never reaches GameSnack." };
+                + (info?.compositor ?? "the compositor")
+                + " or another program has already never reaches GameSnack." };
         }
         if (id.startsWith("note:command:"))
             return { kind: "note", strong: true, text: (info?.command ?? "gamesnack") + " " + id.slice(13) };
@@ -158,8 +159,8 @@ Pane {
         const bind = info?.binds?.[target];
         if (bind === undefined) return null;
         const mine = action === target;
-        const taken = bind.taken !== "" ? "niri's config has this combination as well, and that wins: "
-            + bind.taken : "";
+        const taken = bind.taken !== ""
+            ? info.compositor + "'s config has this combination as well, and that wins: " + bind.taken : "";
         return {
             kind: "button", label: names[target], mark: mine ? "Press the keys…" : bind.label || "None",
             lit: mine, action: mine ? "Cancel" : "Set", enabled: info.problem === "" && !hotkeys.busy,

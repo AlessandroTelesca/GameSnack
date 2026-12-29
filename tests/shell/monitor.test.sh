@@ -45,6 +45,8 @@ trap end_all EXIT
 export XDG_RUNTIME_DIR=$work/run
 mkdir -m 700 "$XDG_RUNTIME_DIR"
 unset WAYLAND_DISPLAY WAYLAND_SOCKET DISPLAY NIRI_SOCKET DBUS_SESSION_BUS_ADDRESS
+# The script below stands for niri, so GameSnack is to take it for niri.
+export GAMESNACK_COMPOSITOR=niri
 export SWAYSOCK=$work/sway.sock
 
 cat >"$work/sway.conf" <<EOF

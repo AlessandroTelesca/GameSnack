@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "compositor"
 
 // Gamepads, through gamesnack-pad (see the head of native/gamesnack-pad.c). It
 // reads the pads during games as well, so it only runs while the desktop has the
@@ -9,11 +10,11 @@ Scope {
     id: root
 
     required property Session session
-    required property Niri niri
+    required property Adapter compositor
     // Whether the output is there to show anything on.
     required property bool shown
-    // The key surface of this navigation session has the keyboard. niri takes it
-    // away for a lock screen, a launcher and whatever else wants the keys.
+    // The key surface of this navigation session has the keyboard. The compositor
+    // takes it away for a lock screen, a launcher and whatever else wants the keys.
     required property bool keyboard
     // Navigation mode turned itself on.
     required property bool automatic
@@ -45,15 +46,15 @@ Scope {
     })
 
     // The helper may run, and its lines are read.
-    readonly property bool gate: shown && niri.connected && (niri.focusedWindowId === null || session.navActive)
-        && session.launchingId === ""
+    readonly property bool gate: shown && compositor.connected
+        && (compositor.focusedWindowId === null || session.navActive) && session.launchingId === ""
     // A button may act. No focused window is not enough for that: there is none
     // on a lock screen either.
-    readonly property bool mayAct: gate && session.navActive && keyboard && niri.focusedWindowId === null
+    readonly property bool mayAct: gate && session.navActive && keyboard && compositor.focusedWindowId === null
     // A button may ask for navigation mode. Without a window in sight, no focused
     // window means an empty desktop, not a surface that holds the keyboard.
-    readonly property bool mayWake: gate && !session.navActive && niri.focusedWindowId === null
-        && niri.isEmpty(niri.focusedOutput)
+    readonly property bool mayWake: gate && !session.navActive && compositor.focusedWindowId === null
+        && compositor.isEmpty(compositor.focusedOutput)
 
     // The variables of the environment are for the tests, but for the path.
     readonly property string helper: Quickshell.env("GAMESNACK_PAD") || Quickshell.shellDir + "/../build/gamesnack-pad"

@@ -13,11 +13,15 @@ The tests open no window on your desktop, and you can go on using it while they
 run. To watch them, set `GAMESNACK_TEST_VISIBLE=1`: the nested niri windows then
 open in your Wayland session. Do not use them while the tests run.
 
-A test file whose tools are missing is reported as `SKIP`.
+A test file whose tools are missing is reported as `SKIP`. The tests are not told
+of the desktop's `XDG_CURRENT_DESKTOP` or a compositor's variables, so that they
+run alike everywhere; `GAMESNACK_COMPOSITOR` (`niri`, `mango`, `other`) says which
+adapter GameSnack is to use (see [Compositors](layer.md#compositors)).
 
 | Tests | Need |
 |---|---|
 | with a nested niri | niri, `sway`, `qs`, `ccorral`; most also `wtype`, some `pgrep`, `prlimit` or `gcc` |
+| the choice of the compositor | `qs` |
 | clicking in it | `gcc`, `wayland-scanner`, `pkg-config`, the wayland-client headers |
 | building the native programs | a C compiler, meson and ninja |
 | the controller helper | a C compiler, `pkg-config`, SDL3 development files |

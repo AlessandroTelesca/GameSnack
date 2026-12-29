@@ -36,8 +36,8 @@
 #   75  another change is still running
 #
 # Environment: XDG_CONFIG_HOME, NIRI_CONFIG, NIRI_SOCKET as for niri;
-# GAMESNACK_COMPOSITOR ("niri" or anything else) and GAMESNACK_LOCK_WAIT
-# (seconds, 10).
+# GAMESNACK_LOCK_WAIT (seconds, 10) and what says which compositor runs (see
+# lib/compositor.sh, GAMESNACK_COMPOSITOR among them).
 set -euo pipefail
 shopt -s nullglob
 export LC_ALL=C.UTF-8
@@ -50,6 +50,8 @@ max_input=4096
 json=0
 # Temporary files, removed however this ends.
 pending=()
+# shellcheck source=backend/lib/compositor.sh
+. "$root/backend/lib/compositor.sh"
 
 # respond JQ_ARGS... FILTER: the one line of --json.
 respond() {
@@ -284,18 +286,6 @@ function actions_(at,   depth, result) {
 }
 END { tokenize(); nodes(1, "", 0) }
 '
-
-compositor() {
-    local name=${GAMESNACK_COMPOSITOR-}
-    if [[ -z $name ]]; then
-        if [[ -n ${NIRI_SOCKET-} || :${XDG_CURRENT_DESKTOP-}: == *:niri:* ]]; then
-            name=niri
-        else
-            name=other
-        fi
-    fi
-    printf '%s' "$name"
-}
 
 niri_paths() {
     config=${NIRI_CONFIG-}
@@ -634,9 +624,10 @@ do_check() {
     fi
     if ((json)); then
         respond --arg key "$key" --arg label "$(label "$key")" --argjson needs "$((!included))" \
+            --arg compositor "$(compositor)" \
             --arg config "$config" --arg file "$ours" --arg line "$include_line" --arg backup "$(backup_name)" \
-            '{ok: true, key: $key, label: $label, needsInclude: ($needs == 1), config: $config, file: $file,
-              line: $line, backup: $backup}'
+            '{ok: true, key: $key, label: $label, needsInclude: ($needs == 1), compositor: $compositor,
+              config: $config, file: $file, line: $line, backup: $backup}'
     else
         printf '%s\n' "$key"
     fi

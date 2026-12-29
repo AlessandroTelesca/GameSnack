@@ -12,6 +12,8 @@ export HOME=$tmp/home XDG_CONFIG_HOME=$tmp/home/.config XDG_DATA_HOME=$tmp/home/
 export XDG_CACHE_HOME=$tmp/home/.cache XDG_RUNTIME_DIR=$tmp/runtime
 export LOG=$tmp/calls
 unset CC WAYLAND_DISPLAY NIRI_SOCKET DBUS_SESSION_BUS_ADDRESS GAMESNACK_INSTALL_UID
+# Nor which compositor this runs under, unless a test says one.
+unset XDG_CURRENT_DESKTOP MANGO_INSTANCE_SIGNATURE GAMESNACK_COMPOSITOR
 mkdir -p "$HOME" "$XDG_RUNTIME_DIR" "$tmp/bin"
 : >"$LOG"
 

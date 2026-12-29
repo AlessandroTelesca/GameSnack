@@ -2,20 +2,20 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 
-// Holds the keyboard during navigation mode, and exists only then. niri gives
-// on-demand focus to a newly mapped surface, not to one that merely changes its
-// keyboard interactivity, and remapping the cards would make them blink. What
-// the keys do is in Session; the search field is shown by the shelf, and the
-// text fields of the settings page by the page.
+// Holds the keyboard during navigation mode, and exists only then. It is a
+// surface of its own as on-demand focus is given to a newly mapped surface, and
+// remapping the cards would make them blink. What the keys do is in Session; the
+// search field is shown by the shelf, and the text fields of the settings page
+// by the page.
 //
-// Automatic mode asks for exclusive focus instead. On the bottom layer niri
-// honours it only while no window has the focus, any other surface that wants
-// the keys comes first, and they come back here when it is gone.
+// Automatic mode asks for what the compositor's adapter says (Adapter.autoFocus,
+// see Niri.qml).
 PanelWindow {
     id: window
 
     required property Session session
     required property bool automatic
+    required property int autoFocus
     // The navigation session this surface was made for.
     property int round: -1
     property bool hadFocus: false
@@ -264,7 +264,7 @@ PanelWindow {
 
     WlrLayershell.layer: WlrLayer.Bottom
     WlrLayershell.namespace: "gamesnack-keys"
-    WlrLayershell.keyboardFocus: automatic ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
+    WlrLayershell.keyboardFocus: automatic ? autoFocus : WlrKeyboardFocus.OnDemand
 
     Component.onCompleted: {
         round = session.navRound;
@@ -302,7 +302,7 @@ PanelWindow {
     Item {
         id: keys
 
-        // niri takes the focus away when the user focuses or opens a window,
+        // The compositor takes the focus away when the user focuses or opens a window,
         // clicks elsewhere or changes output or workspace.
         readonly property bool focused: Window.active
         onFocusedChanged: {

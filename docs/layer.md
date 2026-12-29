@@ -185,15 +185,17 @@ Navigation mode is either asked for (`gamesnack nav`) or turns itself on, see
 [Automatic mode](#automatic-mode). Asked for, in order:
 
 1. `gamesnack nav` sets `navActive`.
-2. `OutputFocus.qml` asks niri for the focused output. If it is not the
-   configured one, it runs `niri msg action focus-monitor` first, because niri
-   only gives the keyboard to surfaces on the active output. niri moves the
-   mouse pointer to that output when it does. If niri cannot be asked or fails,
-   one line is logged and the next step is taken anyway.
+2. `OutputFocus.qml` asks the compositor's [adapter](#compositors) for the
+   focused output. If it is not the configured one, it makes that one focused
+   first (on niri `niri msg action focus-monitor`), because niri only gives the
+   keyboard to surfaces on the active output. niri moves the mouse pointer to
+   that output when it does. If niri cannot be asked or fails, one line is logged
+   and the next step is taken anyway. Without an adapter for the compositor, the
+   next step is taken at once.
 3. `gamesnack-keys` is mapped. niri gives on-demand focus to a newly mapped
    surface, so the keys arrive without a click.
-4. Until the mode ends, the events of `Niri.qml` are watched for another window
-   or workspace.
+4. Until the mode ends, the adapter's events (`compositor/Niri.qml`) are
+   watched for another window or workspace.
 
 It ends on:
 
@@ -381,7 +383,8 @@ or click, and shows no facts, message or hints of its own.
 `openSettings`). All of them turn navigation mode on where needed.
 
 **Hotkeys** (the Behavior section) are the compositor's. `Hotkeys.qml` runs
-`backend/hotkeys.sh`, which holds all that knows niri: the binds go to
+`backend/hotkeys.sh`, which can do this for niri only and holds all that knows
+niri's config: the binds go to
 `gamesnack.kdl` beside niri's config, and the one include line is added at the
 top of the config, once, after `ui/PaneInclude.qml` has asked. At the top, so
 that whatever the user binds comes later and wins: niri lets the later of two
@@ -1085,9 +1088,41 @@ If something was downloaded, a scan follows and puts it into the library. The
 script runs under `setpriv --pdeathsig` and gets TERM when fetching is switched
 off, or after 15 minutes should it hang.
 
+## Compositors
+
+What GameSnack needs of a compositor is behind one interface,
+`shell/compositor/Adapter.qml`. An adapter derives from it:
+
+| Adapter | For | What it does |
+|---|---|---|
+| `Niri.qml` | niri | all of it, by [the event stream](#niris-event-stream) and `niri msg` |
+| `Generic.qml` | everything else, Mango for now | nothing: no window or output is known, no program is asked |
+
+| Member | Means |
+|---|---|
+| `connected` | the state below is known and current |
+| `focusedOutput`, `focusedWindowId` | the focused output; the window with the keyboard, or null |
+| `isEmpty(output)` | the workspace shown there has no window |
+| `windowOpened`, `windowClosed`, `windowActivated`, `workspaceFocused` | what has happened |
+| `focusedOutputCommand()`, `parseFocusedOutput()`, `focusOutputCommand()`, `tool` | asking for and focusing an output; an empty command means it cannot be done |
+| `automaticSupported`, `autoFocus` | whether navigation mode can turn itself on, and the keyboard interactivity it asks for then (`exclusive` on niri, else `on-demand`) |
+| `keysHeld` | set by the shell: the key surface has the keyboard, for a compositor which still names a window as focused then |
+
+With `connected` false there is no automatic mode and no gamepad.
+
+**Which one** (`Choice.js`, and the same rule in `backend/lib/compositor.sh`
+for the scripts): `GAMESNACK_COMPOSITOR` if set; else niri, if `NIRI_SOCKET` is
+that of the display GameSnack is on (`niri.<display>.<pid>.sock`), which also
+holds for a niri nested in another session; else what `XDG_CURRENT_DESKTOP`
+names (`niri`, `mango`); else by `MANGO_INSTANCE_SIGNATURE`, or a `NIRI_SOCKET`
+which is not another display's. It is chosen once, at the start.
+
+Another adapter is a file there, a line in `Compositor.qml` and its name in the
+two rules.
+
 ## niri's event stream
 
-`Niri.qml` runs `niri msg --json event-stream` for as long as GameSnack does and
+`compositor/Niri.qml` runs `niri msg --json event-stream` for as long as GameSnack does and
 keeps only: per output the workspace it shows, the focused workspace, the
 workspace of every window and the focused window. It offers `connected`,
 `focusedOutput`, `focusedWindowId`, `isEmpty(output)` and the signals
@@ -1336,6 +1371,12 @@ drawn on the screen named or nowhere, and `GAMESNACK_MONITOR_TRIAL_MS` is the
 time a new one is on trial.
 The nested niri has one output, so `output.test.sh` and `auto.test.sh` stand a
 fake `niri` in GameSnack's `PATH`.
+
+`generic.test.sh` runs GameSnack without an adapter, in a nested niri of which it
+is not told. `tests/compositor/choice.test.sh` holds the two rules for the choice
+of the adapter against a table of environments, and
+`tests/install/compositors.test.sh` judges the unit's conditions with
+`systemd-analyze condition`.
 
 `alone.test.sh` leaves GameSnack alone for 60 s and counts CPU time and frames,
 with `tests/pad/harness.c` as the pad helper and its virtual pad.

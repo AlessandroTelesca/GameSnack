@@ -60,7 +60,7 @@ Singleton {
     // What happens round what is selected in "modern": "light" of the settings,
     // which in a design is something else.
     property string lightStyle: "circle"
-    // GameSnack is shown, and no window is on its workspace, as far as niri tells
+    // GameSnack is shown, and no window is on its workspace, as far as the compositor tells
     // (shell.qml). What moves without end stops otherwise.
     property bool awake: true
     property real backdrop: 0.5

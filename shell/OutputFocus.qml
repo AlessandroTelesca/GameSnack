@@ -1,15 +1,18 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "compositor"
 
-// niri only gives the keyboard to surfaces on the active output, so navigation
-// mode makes the configured one active first and goes back afterwards. Calls to
-// niri run one at a time; next() decides what is still needed after each.
+// The keyboard may only be had on the focused output (so on niri), so navigation
+// mode makes the configured one focused first and goes back afterwards. Calls to
+// the compositor run one at a time; next() decides what is still needed after
+// each. Where the adapter has no command for it, the keys are just taken.
 Scope {
     id: root
 
-    // Time to take the keyboard: the wanted output is active, or niri could not
-    // tell and we try anyway.
+    required property Adapter compositor
+    // Time to take the keyboard: the wanted output is active, or the compositor
+    // could not tell and we try anyway.
     property bool ready: false
 
     // Output to make active, empty outside navigation mode.
@@ -38,24 +41,27 @@ Scope {
     function next(): void {
         if (step !== "") return;
         if (wanted !== "") {
-            if (!ready) run("query", ["--json", "focused-output"]);
+            if (ready) return;
+            const query = compositor.focusedOutputCommand();
+            if (query.length === 0) ready = true;
+            else run("query", query);
         } else if (goBack && previous !== "") {
             const name = previous;
             previous = "";
-            run("return", ["action", "focus-monitor", name]);
+            run("return", compositor.focusOutputCommand(name));
         }
     }
 
-    function run(name: string, args: var): void {
+    function run(name: string, command: var): void {
         step = name;
-        // Through env, so that a missing niri is just another failed command.
-        niri.command = ["env", "niri", "msg", ...args];
-        niri.running = true;
+        // Through env, so that a missing program is just another failed command.
+        call.command = ["env", ...command];
+        call.running = true;
         watchdog.restart();
     }
 
     function complain(what: string): void {
-        console.warn("gamesnack: nav: niri msg could not " + what + ", carrying on");
+        console.warn("gamesnack: nav: " + compositor.tool + " could not " + what + ", carrying on");
     }
 
     function done(ok: bool): void {
@@ -72,7 +78,7 @@ Scope {
         if (wanted === "") return;
         let name = "";
         try {
-            name = JSON.parse(text)?.name ?? "";
+            name = compositor.parseFocusedOutput(text);
         } catch (error) {}
         if (!ok || name === "") {
             complain("tell the focused output");
@@ -81,7 +87,7 @@ Scope {
             ready = true;
         } else {
             previous = name;
-            run("move", ["action", "focus-monitor", wanted]);
+            run("move", compositor.focusOutputCommand(wanted));
         }
     }
 
@@ -95,7 +101,7 @@ Scope {
 
     // Must stay short-lived: children inherit the lock that "gamesnack run" holds.
     Process {
-        id: niri
+        id: call
         stdout: StdioCollector { id: reply }
         onExited: (exitCode, exitStatus) => root.done(exitCode === 0 && exitStatus === 0)
     }
@@ -104,7 +110,7 @@ Scope {
         id: watchdog
         interval: 1000
         onTriggered: {
-            if (niri.running) niri.running = false;
+            if (call.running) call.running = false;
             else root.done(false);
         }
     }

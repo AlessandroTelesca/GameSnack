@@ -5,9 +5,11 @@ Description=GameSnack game library
 PartOf=graphical-session.target
 After=graphical-session.target
 Requisite=graphical-session.target
-# niri sets both for its session and niri-session removes them again, so under
-# another desktop the start is skipped without an error.
-ConditionEnvironment=NIRI_SOCKET
+# Only under a compositor GameSnack knows: niri or Mango, which tell systemd of
+# these for their session and remove them again. One of the lines with "|" has to
+# hold, so under another desktop the start is skipped without an error.
+ConditionEnvironment=|NIRI_SOCKET
+ConditionEnvironment=|MANGO_INSTANCE_SIGNATURE
 ConditionEnvironment=WAYLAND_DISPLAY
 # At most 5 starts a minute: a crash is recovered from, a broken setup is left
 # failed. "systemctl --user reset-failed gamesnack" clears it.

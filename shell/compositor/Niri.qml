@@ -1,29 +1,43 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Wayland
 
-// What niri's event stream says, as far as GameSnack needs it: where the focus
-// is and which outputs show a workspace without windows.
-Scope {
+// niri, by its event stream and "niri msg".
+//
+// niri gives on-demand focus to a newly mapped surface, not to one which merely
+// changes its keyboard interactivity, and only on the focused output, which is
+// therefore made so first (OutputFocus.qml). Exclusive focus on the bottom layer
+// it honours only while no window has the focus, any other surface which wants
+// the keys comes first, and they come back when it is gone: what automatic mode
+// needs. A layer surface which has the keys leaves no window focused.
+//
+// Some actions, "focus-window" among them, make another window active and leave
+// the keyboard on a layer surface: hence windowActivated.
+Adapter {
     id: root
 
-    // The whole state has arrived and the stream is alive. Everything below is
-    // empty otherwise.
-    readonly property bool connected: internal.connected
-    readonly property string focusedOutput: internal.focusedOutput
-    // The window that has the keyboard, null if none has.
-    readonly property var focusedWindowId: internal.focusedWindowId
+    connected: internal.connected
+    focusedOutput: internal.focusedOutput
+    focusedWindowId: internal.focusedWindowId
+    automaticSupported: true
+    autoFocus: WlrKeyboardFocus.Exclusive
+    tool: "niri msg"
 
-    signal windowOpened(id: var)
-    signal windowClosed(id: var)
-    // A workspace has another active window now.
-    signal windowActivated
-    // switched: the output did not show this workspace before.
-    signal workspaceFocused(output: string, switched: bool)
-
-    // Whether the workspace shown on that output has no window.
     function isEmpty(output: string): bool {
         return internal.emptyOutputs.includes(output);
+    }
+
+    function focusedOutputCommand(): var {
+        return ["niri", "msg", "--json", "focused-output"];
+    }
+
+    function parseFocusedOutput(text: string): string {
+        return JSON.parse(text)?.name ?? "";
+    }
+
+    function focusOutputCommand(output: string): var {
+        return ["niri", "msg", "action", "focus-monitor", output];
     }
 
     QtObject {
