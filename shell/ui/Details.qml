@@ -33,11 +33,6 @@ Rectangle {
     signal favored
     signal hid
 
-    function flash(name: string): void {
-        if (name === "favorite") favorite.flash();
-        else if (name === "hide") hide.flash();
-    }
-
     // What is where, for the tests.
     function report(): var {
         const rect = item => {

@@ -29,8 +29,6 @@ Item {
     // The one waiting after the row: seen faintly, as a sign that there is more.
     property bool peek: false
     property bool navActive: false
-    // Navigation mode is on, also with the settings page over the shelf.
-    property bool live: false
     // The keys go into the search field.
     property bool searching: false
     property bool favorite: false
@@ -57,17 +55,21 @@ Item {
     signal activated
     signal wheeled(delta: real)
 
+    // The light has not yet shown that this game has become the selected one.
+    property bool due: false
+    signal played
+
     // It has been started by other means than a press on it.
     function flash(): void {
-        light.item?.flash();
+        light.item?.play(true);
     }
 
     // Of a wide card: how far it has become one, from 0 to 1, and what it shows.
     property real wide: selected ? 1 : 0
     readonly property var shows: wider.item
 
-    // Over its neighbours where a glow reaches beyond it.
-    z: selected && Theme.style.wideCard && (Theme.lightStyle === "pulse" || Theme.lightStyle === "breathe") ? 1 : 0
+    // Over its neighbours while its light reaches beyond it.
+    z: selected && (light.item?.playing ?? false) ? 1 : 0
 
     Behavior on wide { enabled: card.animate; NumberAnimation { duration: Theme.move; easing.type: Easing.OutCubic } }
 
@@ -115,8 +117,6 @@ Item {
             radius: face.radius
             blur: card.basis * (card.selected ? Theme.style.glowBlur : 0.09)
             offset.y: card.basis * (card.selected ? Theme.style.glowDrop : 0.045)
-            // Its coloured glow, with the light "breathe".
-            opacity: 0.25 + 0.75 * (light.item?.breath ?? 1)
             color: card.selected ? Theme.style.coverShadowSelected : Theme.style.coverShadow
         }
 
@@ -281,14 +281,14 @@ Item {
         Loader {
             id: light
             anchors.fill: parent
-            active: Theme.style.wideCard && card.interactive
-            sourceComponent: Decor {
+            active: Theme.style.cardLight && card.interactive
+            sourceComponent: Light {
                 radius: face.radius
-                focused: card.selected
-                ownFocus: true
-                quiet: true
-                resting: !card.live && !pointer.containsMouse
+                selected: card.selected
                 pressed: pointer.pressed
+                due: card.selected && card.due
+                name: card.game?.id ?? ""
+                onPlayed: card.played()
             }
         }
     }

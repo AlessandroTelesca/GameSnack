@@ -572,7 +572,7 @@ expect_page "the message goes" '.status == ""'
 # The light is for "modern" alone, and says so otherwise.
 to light
 expect_page "not in this design" "($(row light).enabled | not) and ($(row light).detail | test(\"Modern\"))
-    and [$(row light).choices[] | .label] == [\"Circle\", \"Pulse\", \"Breathe\", \"Still\"]"
+    and [$(row light).choices[] | .label] == [\"Circle\", \"Glow\", \"Still\"]"
 press Right Return
 to design
 press Right Right
@@ -582,9 +582,7 @@ press Down
 at light
 expect_page "in modern" "$(row light).enabled and $(row light).value == \"circle\" and $(row light).reset == null"
 press Right
-filed '.light == "pulse"'
-press Right
-filed '.light == "breathe"'
+filed '.light == "glow"'
 press Return
 filed '.light == "still"'
 press Right
@@ -592,7 +590,7 @@ expect_page "the end holds" "$(row light).value == \"still\""
 press Return
 filed '(.light // "circle") == "circle"'
 press Right
-filed '.light == "pulse"'
+filed '.light == "glow"'
 press Delete
 filed 'has("light") | not'
 press Up

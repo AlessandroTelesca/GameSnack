@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # The design "modern", inside a nested niri: the shapes of its row in lists of
 # several lengths and in windows of several shapes, that empty wallpaper lets
-# clicks through while the row moves, the colour taken from the art, when the
-# light runs round a button and when it does not, that nothing is drawn once it
-# has run, and on screenshots that the text can be read over white, black and
-# busy wallpapers. Exit code 77: skipped.
+# clicks through while the row moves, the colour taken from the art, that nothing
+# is drawn once the light has run, the outline of Play, and on screenshots that
+# the text can be read over white, black and busy wallpapers. Exit code 77:
+# skipped.
 set -euo pipefail
 
 self=$(readlink -f -- "${BASH_SOURCE[0]}")
@@ -110,29 +110,12 @@ lights() {
     debug lights | grep -m1 '^{'
 }
 
-laps() {
-    lights | jq .count
-}
-
 # dark DESCRIPTION: no light is running.
 dark() {
     local deadline=$((SECONDS + 10))
     until [[ $(lights | jq .running) == 0 ]]; do
         ((SECONDS < deadline)) || die "$1: a light does not end: $(lights)"
         sleep 0.05
-    done
-}
-
-# lit BEFORE QUICK RECT DESCRIPTION: since there were BEFORE laps, one of that
-# kind has run round the rectangle {x,y,w,h}.
-lit() {
-    local deadline=$((SECONDS + 10)) found
-    found=".count > $1 and (.started[-(.count - $1):] | any(.quick == $2
-        and ((.x - $3.x) | fabs) <= 2 and ((.y - $3.y) | fabs) <= 2
-        and ((.w - $3.w) | fabs) <= 2 and ((.h - $3.h) | fabs) <= 2))"
-    until lights | jq -e "$found" >/dev/null; do
-        ((SECONDS < deadline)) || die "$4: no light round $3: $(lights)"
-        sleep 0.03
     done
 }
 
@@ -349,80 +332,8 @@ expect_shown "five again" '.count == 5'
 
 # ------------------------------------------------------------------ the light
 
-debug select 0 >/dev/null
-dark "at rest"
-# Navigation mode gives Play the focus, which is no arrival of anything.
-expect 0 "" nav off
-wait_for "navigation mode to end" status_is '.nav | not'
-before=$(laps)
-nav_on
-sleep 0.3
-(($(laps) == before)) || die "a lap as navigation mode turns on: $(lights)"
-
-before=$(laps)
-press Return
-lit "$before" true "$(rect .play)" "Enter"
-dark "Enter"
-expect_ui "the end of the launch" '.launching == ""'
-
-nav_on
-dark "Play again"
-before=$(laps)
-printf 'press a\nrelease a\n' >&8
-lit "$before" true "$(rect .play)" "A of the pad"
-dark "A of the pad"
-expect_ui "the end of the launch" '.launching == ""'
-
-# Without the keys the pointer alone lights what it is on.
-pointer move 3 3
-before=$(laps)
-read -r x y < <(report | jq -r '.more | "\(.x + .w / 2 | floor) \(.y + .h / 2 | floor)"')
-pointer move "$x" "$y"
-lit "$before" false "$(rect .more)" "the pointer on the facts button"
-dark "the pointer on the facts button"
-before=$(laps)
-pointer move "$x" "$y" click
-lit "$before" true "$(rect .more)" "a click on the facts button"
-expect_shown "the facts" '.details != null'
-dark "the facts"
-
-before=$(laps)
-read -r x y < <(report | jq -r '.details.favorite | "\(.x + .w / 2 | floor) \(.y + .h / 2 | floor)"')
-pointer move "$x" "$y"
-lit "$before" false "$(rect .details.favorite)" "the pointer on Favorite"
-before=$(laps)
-# Its width changes with what it says.
-favorite=$(rect .details.favorite)
-pointer move "$x" "$y" click
-lit "$before" true "$favorite" "a click on Favorite"
-dark "Favorite"
-before=$(laps)
-read -r x y < <(report | jq -r '.details.close | "\(.x + .w / 2 | floor) \(.y + .h / 2 | floor)"')
-pointer move "$x" "$y"
-lit "$before" false "$(rect .details.close)" "the pointer on the close button"
-pointer move "$x" "$y" click
-expect_shown "the facts closed" '.details == null'
-dark "closed"
-
-pointer move 3 3
-nav_on
-before=$(laps)
-press Down
-lit "$before" true "$(rect '.bar.chips[] | select(.marked) | .rect')" "the next category"
-dark "the next category"
-before=$(laps)
-printf 'press lb\nrelease lb\n' >&8
-expect_view "a category back" '.category == "all"'
-lit "$before" true "$(rect '.bar.chips[] | select(.marked) | .rect')" "LB of the pad"
-dark "LB of the pad"
-
-# The settings button, the page and its rows.
-before=$(laps)
-read -r x y < <(report | jq -r '.settings | "\(.x + .w / 2 | floor) \(.y + .h / 2 | floor)"')
-pointer move "$x" "$y"
-lit "$before" false "$(rect .settings)" "the pointer on the settings button"
-pointer move 3 3
-dark "the settings button"
+# Only the selected cover has one: when it plays, and that no button has one, is
+# in light.test.sh. Here: that it ends, and nothing is drawn afterwards.
 page() {
     debug page | grep -m1 '^{'
 }
@@ -430,216 +341,8 @@ page_is() {
     local reply
     reply=$(page 2>/dev/null) && jq -e "$1" <<<"$reply" >/dev/null
 }
-press s
-wait_for "the page" page_is '.section == "display"'
-press Down
-wait_for "a row in focus" page_is '.rows | any(.focused and .id == "design")'
-dark "the page"
-before=$(laps)
-press Down Down Down Down Down
-wait_for "a row further down in focus" page_is '.rows | any(.focused and .id == "cardPosition")'
-lit "$before" false "$(page | jq -c '.rows[] | select(.id == "cardPosition") | .rect')" "a row in focus"
-dark "a row in focus"
-
-# Many steps at once: the lights do not pile up.
-press Up Up Up Down Down Down Up Up Up Down Down Down
-(($(lights | jq .running) <= 2)) || die "the lights pile up: $(lights)"
-dark "after many steps"
-
-# To the last row, which the page has to scroll to: the pointer finds it below.
-press Down Down
-wait_for "the last row in sight" page_is '.view as $view | .rows
-    | any(.focused and .id == "animations" and .rect.y + .rect.h <= $view.y + $view.h)'
-dark "the last row"
-
-# ------------------------------------------------------------------ arrivals
-
-# since BEFORE RECT: of the laps round the rectangle since there were BEFORE,
-# whether each was quick, in their order: "false", "false true" or nothing.
-since() {
-    lights | jq -r --argjson at "$2" "(.count - $1) as \$n
-        | [(if \$n > 0 then .started[-\$n:][] else empty end)
-           | select(((.x - \$at.x) | fabs) <= 2 and ((.y - \$at.y) | fabs) <= 2
-                and ((.w - \$at.w) | fabs) <= 2 and ((.h - \$at.h) | fabs) <= 2)
-           | .quick | tostring] | join(\" \")"
-}
-
-middle() {
-    jq -r '"\(.x + .w / 2 | floor) \(.y + .h / 2 | floor)"' <<<"$1"
-}
-
-# arrives RECT WHAT: the pointer coming onto it from the wallpaper runs one lap
-# there, and none as it leaves again.
-arrives() {
-    local x y before
-    read -r x y < <(middle "$1")
-    pointer move 3 3
-    dark "$2: the pointer away"
-    before=$(laps)
-    pointer move "$x" "$y"
-    lit "$before" false "$1" "the pointer on $2"
-    sleep 0.3
-    [[ $(since "$before" "$1") == false ]] || die "$2: not one lap for one arrival: $(lights)"
-    dark "$2"
-    before=$(laps)
-    pointer move 3 3
-    sleep 0.3
-    (($(laps) == before)) || die "$2: a lap as the pointer leaves: $(lights)"
-}
-
-# rests RECT WHAT: the pointer comes onto it and stays, and its lap has run.
-rests() {
-    local x y
-    read -r x y < <(middle "$1")
-    pointer move 3 3
-    pointer move "$x" "$y"
-    sleep 0.3
-    dark "$2"
-}
-
-of_page() {
-    page | jq -c "$1"
-}
-
-# On the settings page, which is open.
-arrives "$(of_page .close)" "the close button of the page"
-arrives "$(of_page '.tabs[0].rect')" "the current tab"
-arrives "$(of_page '.tabs[1].rect')" "another tab"
-arrives "$(of_page '.rows[] | select(.id == "animations") | .rect')" "the row animations"
-# And back to the top, with the focus on neither of the two rows there.
-press Home Down Down
-wait_for "the first rows in sight" page_is '.contentY == 0 and (.rows | any(.focused and .id == "light"))'
-dark "the top of the page"
-for row in monitor design; do
-    arrives "$(of_page ".rows[] | select(.id == \"$row\") | .rect")" "the row $row"
-done
-# The last rows again, for what follows.
-press End Up Up
-wait_for "the last rows in sight" page_is '.contentY > 0 and (.rows | any(.focused and .id == "cardPosition"))'
-dark "the end of the page"
-# A button in a row has the lap, not the row which takes the focus with it.
-design=$(of_page '.rows[] | select(.id == "design") | .rect')
-rests "$(of_page '.rows[] | select(.id == "animations") | .rect')" "the row animations"
-before=$(laps)
-read -r x y < <(middle "$(of_page '.rows[] | select(.id == "design") | .choices[1].rect')")
-pointer move "$x" "$y"
-wait_for "the row of the choice in focus" page_is '.rows | any(.focused and .id == "design")'
-sleep 0.3
-(($(laps) == before + 1)) || die "a choice under the pointer: $(lights)"
-[[ -z $(since "$before" "$design") ]] || die "the row has the lap of its choice: $(lights)"
-dark "a choice"
-
-# The keys and the pad bring the focus back to the row under a resting pointer.
-row=$(of_page '.rows[] | select(.id == "animations") | .rect')
-rests "$row" "the row under the pointer"
-for way in keys pad; do
-    before=$(laps)
-    if [[ $way == keys ]]; then press Up; else printf 'press up\nrelease up\n' >&8; fi
-    wait_for "$way: the focus away" page_is '.rows | any(.focused and .id == "animations") | not'
-    dark "$way: the focus away"
-    if [[ $way == keys ]]; then press Down; else printf 'press down\nrelease down\n' >&8; fi
-    wait_for "$way: the focus back" page_is '.rows | any(.focused and .id == "animations")'
-    lit "$before" false "$row" "$way: the focus on the row under the pointer"
-    sleep 0.3
-    [[ $(since "$before" "$row") == false ]] || die "$way: not one lap on the row: $(lights)"
-    dark "$way: the row"
-done
-pointer move 3 3
-# Up from the last row to the first and on to the tabs, where the keys are on
-# the current one.
-press Up Up Up Up Up Up Up Up
-wait_for "the first row" page_is '.rows | any(.focused and .id == "monitor")'
-dark "the first row"
-tab=$(of_page '.tabs[0].rect')
-before=$(laps)
-press Up
-wait_for "the tabs" page_is '.focus == "@tabs"'
-lit "$before" false "$tab" "the keys on the tabs"
-dark "the tabs"
-press Escape
-wait_for "the page closed" status_is '.settings | not'
-
-# On the shelf, in navigation mode and out of it.
-for mode in out in; do
-    if [[ $mode == in ]]; then
-        nav_on
-    else
-        expect 0 "" nav off
-        wait_for "navigation mode to end" status_is '.nav | not'
-    fi
-    for path in .play .more .bar.search '.bar.chips[0].rect' '.bar.chips[1].rect' .settings .stow \
-        .bar.earlier .bar.later; do
-        found=$(rect "$path")
-        # No arrows where all categories are in sight.
-        [[ $found != null || ($path != .bar.earlier && $path != .bar.later) ]] || continue
-        arrives "$found" "$path, navigation mode $mode"
-    done
-done
-
-# Neither navigation mode nor another game is an arrival at Play under a resting
-# pointer.
-play=$(rect .play)
-rests "$play" "Play under the pointer"
-before=$(laps)
-expect 0 "" nav off
-wait_for "navigation mode to end" status_is '.nav | not'
-nav_on
-sleep 0.3
-(($(laps) == before)) || die "a lap as navigation mode goes and comes: $(lights)"
-press Right
-wait_for "the next game" status_is '.selected == 1'
-sleep 0.5
-[[ -z $(since "$before" "$play") ]] || die "a lap on Play as the game changes under the pointer: $(lights)"
-press Left
-wait_for "the first game again" status_is '.selected == 0'
-pointer move 3 3
-dark "the first game again"
-
-# A press which follows at once is the only lap which is left.
-more=$(rect .more)
-read -r x y < <(middle "$more")
-before=$(laps)
-pointer move "$x" "$y" click
-expect_shown "the facts" '.details != null'
-sleep 0.3
-[[ $(since "$before" "$more") =~ ^(false\ )?true$ ]] || die "arriving and pressing: $(lights)"
-dark "arriving and pressing"
-
-for button in favorite hide close; do
-    arrives "$(rect ".details.$button")" "$button in the facts"
-done
-
-# A button which comes under a resting pointer: the pointer at the right end of
-# "Unfavorite", which as "Favorite" is narrower, so that "Hide" moves there.
-game_id=$(report | jq -r .selectedId)
-shows '.details.icon == "star"' || debug toggleFavorite "$game_id" >/dev/null
-expect_shown "a favorite" '.details.icon == "star"'
-read -r x y < <(report | jq -r '.details.favorite | "\(.x + .w - 3 | floor) \(.y + .h / 2 | floor)"')
-pointer move 3 3
-pointer move "$x" "$y"
-sleep 0.3
-dark "the end of Unfavorite"
-before=$(laps)
-debug toggleFavorite "$game_id" >/dev/null
-expect_shown "no favorite" '.details.icon == "star-outline"'
-hide=$(rect .details.hide)
-jq -e --argjson x "$x" '.x <= $x and .x + .w > $x' <<<"$hide" >/dev/null || die "Hide is not under the pointer: $(report)"
-sleep 0.5
-[[ -z $(since "$before" "$hide") ]] || die "a lap on what came under a resting pointer: $(lights)"
-press Escape
-expect_shown "the facts closed" '.details == null'
-
-# A cover which the pointer selects has its lap round it.
-read -r x y < <(report | jq -r '.cards[] | select(.index == 1) | .hit | "\(.x + .w / 2 | floor) \(.y + .h / 2 | floor)"')
-pointer move 3 3
-dark "before a cover"
-before=$(laps)
-pointer move "$x" "$y" wait 100 move $((x + 2)) "$y"
-wait_for "the cover selected" status_is '.selected == 1'
-sleep 0.3
-(($(laps) == before + 1)) || die "a cover selected by the pointer: $(lights)"
-pointer move 3 3
 debug select 0 >/dev/null
+status_is .nav || nav_on
 dark "the first game"
 press s
 wait_for "the page" page_is '.section == "display"'
@@ -663,27 +366,7 @@ sleep 4
 printf 'modern at rest with Play lit: %d frames in 4 s\n' $(($(frames) - drew))
 (($(frames) == drew)) || die "frames were drawn at rest"
 
-# ------------------------------------------------------------------ without animations
-
-change '{"animations": false}' '.animations == false'
-dark "animations off"
-before=$(laps)
-press Right Left Down Up
-pointer move 3 3
-read -r x y < <(report | jq -r '.more | "\(.x + .w / 2 | floor) \(.y + .h / 2 | floor)"')
-pointer move "$x" "$y"
-pointer move "$x" "$y" click
-expect_shown "the facts" '.details != null'
-press Escape
-press Return
-expect_ui "the end of the launch" '.launching == ""'
-printf 'press a\nrelease a\n' >&8
-sleep 1
-(($(laps) == before)) || die "a light ran without animations: $(lights)"
-
-change '{"animations": null}' '.animations == true'
-
-# ------------------------------------------------------------------ where the glow stays
+# ------------------------------------------------------------------ beside the buttons
 
 # Over the wallpaper alone, so that nothing else changes beside a button.
 change '{"backdrop": 0}' '.backdrop == 0'
@@ -725,16 +408,16 @@ nav_on
 dark "the keys on the row"
 settled
 beside "$play" "$work/keys.png"
-(($(differ "$work/without.png" "$work/keys.png") == 0)) || die "Play glows although the keys are on the row"
+(($(differ "$work/without.png" "$work/keys.png") > 0)) || die "no outline on Play, which Enter presses"
 read -r x y < <(report | jq -r '.play | "\(.x + .w / 2 | floor) \(.y + .h / 2 | floor)"')
 pointer move "$x" "$y"
 dark "the pointer on Play"
 settled
 beside "$play" "$work/hover.png"
-(($(differ "$work/without.png" "$work/hover.png") > 0)) || die "no glow around Play under the pointer"
+(($(differ "$work/without.png" "$work/hover.png") > 0)) || die "no outline on Play under the pointer"
 pointer move 3 3
-# The current category is tinted, not glowing: beside it the same as when
-# another one is.
+# The current category is tinted and edged, without an outline around it: beside
+# it the same as when another one is.
 dark "the pointer away again"
 settled
 all=$(rect '.bar.chips[0].rect')
@@ -744,7 +427,7 @@ expect_view "the next category" '.category != "all"'
 dark "the next category"
 settled
 beside "$all" "$work/other.png"
-(($(differ "$work/current.png" "$work/other.png") == 0)) || die "the current category glows"
+(($(differ "$work/current.png" "$work/other.png") == 0)) || die "something around the current category"
 press Up
 expect_view "all again" '.category == "all"'
 
