@@ -316,8 +316,10 @@ Item {
         const stopped = stops.indexOf(focusId);
         // At the ends, with the notes before and after them.
         const low = stopped === (tabbed ? 1 : 0) ? 0 : top;
-        // Above the fade, which covers the end of the view while more follows.
-        const high = stopped === stops.length - 1 ? list.height : Math.min(list.height, bottom + fade.height);
+        // Above the arrow's strip and the fade, which take the end of the view
+        // while more follows.
+        const high = stopped === stops.length - 1 ? list.height
+            : Math.min(list.height, bottom + fade.height + view.strip);
         if (low < view.contentY) view.contentY = low;
         if (high > view.contentY + view.height) view.contentY = Math.min(top, high - view.height);
         view.contentY = Math.max(0, Math.min(most, view.contentY));
@@ -437,7 +439,7 @@ Item {
         return {
             section: sections[section].key, sub: pane === sections[section] ? "" : pane.key,
             title: title.text, focus: focusId, rect: rect(box), close: rect(cross), sign: cross.sign,
-            back: back.visible ? rect(back) : null, tabs: strip, rows: shown, view: rect(view),
+            back: back.visible ? rect(back) : null, tabs: strip, rows: shown, view: rect(rowArea),
             contentY: view.contentY, contentHeight: list.height, fade: fade.visible ? rect(fade) : null,
             more: more.visible ? rect(more) : null,
             banner: notice.visible ? { text: notice.text, rect: rect(notice), cut: notice.truncated } : null,
@@ -729,59 +731,75 @@ Item {
             x: sheet.padding
             y: notice.y + (notice.visible ? notice.height : 0) + Math.round(sheet.textSize * (notice.visible ? 0.5 : 0))
             width: header.width
-            height: Math.max(0, footer.y - y - Math.round(sheet.textSize * 0.4))
-            clip: true
+            height: Math.max(0, footer.y - y - gap)
             onHeightChanged: Qt.callLater(sheet.reveal)
 
-            HoverHandler {
-                onPointChanged: if (hovered) sheet.hovered(point.scenePosition)
-            }
+            readonly property bool moreBelow: list.height - contentY - height > 1
+            // Between the view and the footer.
+            readonly property int gap: Math.round(sheet.textSize * 0.4)
+            // What the rows give up at the end of the view while more follows: with
+            // the gap under it, room for the arrow, so that it lies on none of them.
+            readonly property int strip: more.height - gap
 
-            Column {
-                id: list
-                y: -view.contentY
-                width: parent.width - (marker.visible ? marker.width + 4 : 0)
-                spacing: Math.round(sheet.textSize * Theme.style.rowGap)
-                onHeightChanged: sheet.scroll(0)
-
-                Repeater {
-                    id: rows
-                    model: sheet.pane.ids
-
-                    SettingsRow {
-                        page: box.parent
-                        width: list.width
-                    }
-                }
-            }
-
-            // Says that more follows, so that a row cut off does not look like a
-            // few specks. It is still while the list is.
-            Rectangle {
-                id: fade
-                visible: list.height - view.contentY - view.height > 1
+            // Where the rows are.
+            Item {
+                id: rowArea
                 width: parent.width
-                height: sheet.textSize
-                y: parent.height - height
-                gradient: Gradient {
-                    GradientStop {
-                        position: 0
-                        color: Qt.alpha(sheet.paper, 0)
-                    }
-                    GradientStop {
-                        position: 1
-                        color: sheet.paper
+                height: view.height - (view.moreBelow ? view.strip : 0)
+                clip: true
+
+                HoverHandler {
+                    onPointChanged: if (hovered) sheet.hovered(point.scenePosition)
+                }
+
+                Column {
+                    id: list
+                    y: -view.contentY
+                    width: parent.width - (marker.visible ? marker.width + 4 : 0)
+                    spacing: Math.round(sheet.textSize * Theme.style.rowGap)
+                    onHeightChanged: sheet.scroll(0)
+
+                    Repeater {
+                        id: rows
+                        model: sheet.pane.ids
+
+                        SettingsRow {
+                            page: box.parent
+                            width: list.width
+                        }
                     }
                 }
 
-                Icon {
-                    id: more
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.bottom: parent.bottom
-                    name: "chevron"
-                    color: Theme.textDim
-                    size: Math.round(sheet.textSize * 0.9)
+                // So that a row cut off does not look like a few specks. It is
+                // still while the list is.
+                Rectangle {
+                    id: fade
+                    visible: view.moreBelow
+                    width: parent.width
+                    height: sheet.textSize
+                    y: parent.height - height
+                    gradient: Gradient {
+                        GradientStop {
+                            position: 0
+                            color: Qt.alpha(sheet.paper, 0)
+                        }
+                        GradientStop {
+                            position: 1
+                            color: sheet.paper
+                        }
+                    }
                 }
+            }
+
+            // Says that more follows.
+            Icon {
+                id: more
+                visible: view.moreBelow
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.top: rowArea.bottom
+                name: "chevron"
+                color: Theme.textDim
+                size: Math.round(sheet.textSize * 0.9)
             }
 
             // Where the rows are within a longer list.

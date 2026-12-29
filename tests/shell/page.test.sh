@@ -764,8 +764,8 @@ expect_page "marked, not filled, without the focus" '([.tabs[] | select(.filled)
 # While more follows, the end of the view fades out, below the focused row, and
 # a sign in the middle of it points down.
 expect_page "a fade" '.fade != null and .fade.y + .fade.h == .view.y + .view.h'
-expect_page "a sign that more follows" '.more != null and .more.y >= .fade.y
-    and .more.y + .more.h <= .fade.y + .fade.h and ((.more.x + .more.w / 2) - (.view.x + .view.w / 2) | fabs) <= 1'
+expect_page "a sign that more follows, under the rows" '.more != null and .more.y >= .view.y + .view.h - 0.5
+    and .more.y + .more.h <= .hints.rect.y and ((.more.x + .more.w / 2) - (.view.x + .view.w / 2) | fabs) <= 1'
 press End
 at game:steam:39
 in_sight "End"

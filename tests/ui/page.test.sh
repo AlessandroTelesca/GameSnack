@@ -120,7 +120,13 @@ fits() {
           and ([.rows[] | . as \$row | (.chip, .reset, .track, .sign) | select(. != null) | inside(\$row.rect)] | all)
           and ([.rows[] | .markCut | not] | all)
           and ((.fade == null) == (.more == null))
-          and (.more == null or (.more | inside(\$p.fade)))
+          and (.more == null or ((.more | inside(\$p.rect))
+              and .more.y >= \$p.view.y + \$p.view.h - 0.5 and .more.y + .more.h <= \$p.hints.rect.y))
+          and (.more == null or ([.rows[].rect
+              | {x, w, y: ([.y, \$p.view.y] | max), end: ([.y + .h, \$p.view.y + \$p.view.h] | min)}
+              | select(.end > .y)
+              | .x + .w <= \$p.more.x or \$p.more.x + \$p.more.w <= .x
+                or .end <= \$p.more.y + 0.5 or \$p.more.y + \$p.more.h <= .y] | all))
           and ([.rows[] | select(.reset != null and .chip != null) | .reset.x + .reset.w <= .chip.x] | all)
           and ([.rows[] | . as \$row | .field.box? | select(. != null) | inside(\$row.rect)] | all)
           and ([.rows[] | select(.focused) | .rect.y >= \$p.view.y - 1
