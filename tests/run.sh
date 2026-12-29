@@ -27,12 +27,20 @@ fi
 # Tests that start a nested niri clash if they share XDG_RUNTIME_DIR: one removes
 # the display socket of another, and two Quickshells started at once from the
 # same directory report an error. So each test gets a runtime directory of its
-# own and reaches the live display by its full path.
+# own.
+#
+# The nested niris are windows of compositors without a screen (nested.sh), so no
+# test is told of the session this runs in. With GAMESNACK_TEST_VISIBLE=1 they
+# are windows of that session, which the tests reach by its full path.
 live=""
-if [[ -n ${XDG_RUNTIME_DIR-} && -n ${WAYLAND_DISPLAY-} ]]; then
-    live=$WAYLAND_DISPLAY
-    [[ $live == /* ]] || live=$XDG_RUNTIME_DIR/$live
-    [[ -S $live ]] || live=""
+hidden=(-u DISPLAY -u WAYLAND_DISPLAY -u WAYLAND_SOCKET -u NIRI_SOCKET)
+if [[ ${GAMESNACK_TEST_VISIBLE-} == 1 ]]; then
+    hidden=()
+    if [[ -n ${XDG_RUNTIME_DIR-} && -n ${WAYLAND_DISPLAY-} ]]; then
+        live=$WAYLAND_DISPLAY
+        [[ $live == /* ]] || live=$XDG_RUNTIME_DIR/$live
+        [[ -S $live ]] || live=""
+    fi
 fi
 
 failed=0
@@ -76,16 +84,17 @@ trap 'stop 129' HUP
 # start INDEX
 start() {
     local index=$1 dir entry environment=()
-    if [[ -n $live ]]; then
+    if [[ -n ${XDG_RUNTIME_DIR-} && -d $XDG_RUNTIME_DIR ]]; then
         dir=$(mktemp -d "$XDG_RUNTIME_DIR/gs-test.XXXXXX")
         runtimes[index]=$dir
         # What ccorral needs to start a process.
         for entry in bus systemd ccorral.sock; do
             [[ ! -e $XDG_RUNTIME_DIR/$entry ]] || ln -s "$XDG_RUNTIME_DIR/$entry" "$dir/$entry"
         done
-        environment=("XDG_RUNTIME_DIR=$dir" "WAYLAND_DISPLAY=$live")
+        environment=("XDG_RUNTIME_DIR=$dir")
     fi
-    env "${environment[@]}" bash "${files[index]}" >"$logs/$index" 2>&1 </dev/null &
+    [[ -z $live ]] || environment+=("WAYLAND_DISPLAY=$live")
+    env "${hidden[@]}" "${environment[@]}" bash "${files[index]}" >"$logs/$index" 2>&1 </dev/null &
     running[$!]=$index
 }
 

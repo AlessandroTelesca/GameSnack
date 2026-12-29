@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# Runs a command against a throwaway niri nested in the current Wayland session.
+# Runs a command against a throwaway niri, itself a window of a sway without a
+# screen which is started here, so that nothing shows on your desktop. With
+# GAMESNACK_TEST_VISIBLE=1 it is a window in the current Wayland session, to
+# watch.
 #
 #   nested.sh -- COMMAND [ARGS...]
 #
@@ -7,7 +10,8 @@
 # code is returned. If those cannot be established for certain, nothing is run:
 # a test command must never reach the live desktop.
 #
-# Exit codes of the script itself: 64 usage, 70 nested session not available.
+# Exit codes of the script itself: 64 usage, 70 nested session not available,
+# 77 sway is missing.
 set -euo pipefail
 
 die() {
@@ -26,7 +30,8 @@ timeout_s=${NESTED_TIMEOUT:-20}
 export vblank_mode=0
 
 [[ -n ${XDG_RUNTIME_DIR-} ]] || die "XDG_RUNTIME_DIR is not set"
-[[ -n ${WAYLAND_DISPLAY-} ]] || die "not inside a Wayland session (WAYLAND_DISPLAY is not set)"
+visible=""
+[[ ${GAMESNACK_TEST_VISIBLE-} != 1 ]] || visible=1
 for tool in niri ccorral jq; do
     command -v "$tool" >/dev/null || die "$tool not found"
 done
@@ -37,8 +42,16 @@ socket_path() {
         *) printf '%s/%s\n' "$XDG_RUNTIME_DIR" "$1" ;;
     esac
 }
-live_display=$(socket_path "$WAYLAND_DISPLAY")
-[[ -S $live_display ]] || die "live Wayland socket not found: $live_display"
+live_display=""
+[[ -z ${WAYLAND_DISPLAY-} ]] || live_display=$(socket_path "$WAYLAND_DISPLAY")
+if [[ -n $visible ]]; then
+    [[ -n $live_display ]] || die "not inside a Wayland session (WAYLAND_DISPLAY is not set)"
+    [[ -S $live_display ]] || die "live Wayland socket not found: $live_display"
+else
+    # Never a window on the desktop instead, unasked.
+    command -v sway >/dev/null ||
+        die "sway not found, which keeps the test windows off your desktop; GAMESNACK_TEST_VISIBLE=1 shows them there instead" 77
+fi
 live_niri=${NIRI_SOCKET-}
 
 run=""
@@ -46,6 +59,7 @@ launcher=""
 command_pid=""
 niri_pid=""
 nested_niri=""
+sway=""
 
 # PIDs of processes whose given /proc file (cmdline or environ) has an entry
 # matching the fixed string.
@@ -59,38 +73,59 @@ pids_with() {
     done
 }
 
-# Every process of this run: niri (found by its unique config path, whatever
-# ccorral put in between), the launcher, the command, and anything that still
-# carries the nested NIRI_SOCKET in its environment.
-our_pids() {
-    {
-        [[ -z $launcher ]] || echo "$launcher"
-        [[ -z $command_pid ]] || echo "$command_pid"
-        [[ -z $run ]] || pids_with cmdline "$run/config.kdl"
-        [[ -z $nested_niri ]] || pids_with environ "NIRI_SOCKET=$nested_niri"
-    } | sort -u | while read -r pid; do
+# alive: of the PIDs on stdin, the other processes which still run.
+alive() {
+    sort -u | while read -r pid; do
         if [[ $pid != "$$" && $pid != "$BASHPID" ]] && kill -0 "$pid" 2>/dev/null; then
             echo "$pid"
         fi
     done
 }
 
+# Every process of this run but sway: niri (found by its unique config path,
+# whatever ccorral put in between), the launcher, the command, and anything that
+# still carries the nested NIRI_SOCKET in its environment.
+our_pids() {
+    {
+        [[ -z $launcher ]] || echo "$launcher"
+        [[ -z $command_pid ]] || echo "$command_pid"
+        [[ -z $run ]] || pids_with cmdline "$run/config.kdl"
+        [[ -z $nested_niri ]] || pids_with environ "NIRI_SOCKET=$nested_niri"
+    } | alive
+}
+
+sway_pids() {
+    [[ -n $sway ]] || return 0
+    {
+        echo "$sway"
+        pids_with cmdline "$run/sway.conf"
+    } | alive
+}
+
+# end LIST: stops the processes LIST names, and kills those which do not stop.
+end() {
+    local pids i
+    pids=$("$1")
+    [[ -n $pids ]] || return 0
+    kill -TERM $pids 2>/dev/null
+    for ((i = 0; i < 100; i++)); do
+        pids=$("$1")
+        [[ -n $pids ]] || return 0
+        sleep 0.05
+    done
+    kill -KILL $pids 2>/dev/null
+}
+
 cleanup() {
-    local status=$? pids i
+    local status=$?
     trap - EXIT
     trap '' INT TERM HUP
     set +e
-    pids=$(our_pids)
-    if [[ -n $pids ]]; then
-        kill -TERM $pids 2>/dev/null
-        for ((i = 0; i < 100; i++)); do
-            pids=$(our_pids)
-            [[ -n $pids ]] || break
-            sleep 0.05
-        done
-        [[ -z $pids ]] || kill -KILL $pids 2>/dev/null
-    fi
+    end our_pids
+    # After niri, which is a client of it.
+    end sway_pids
     [[ -z $launcher ]] || wait "$launcher" 2>/dev/null
+    [[ -z $sway ]] || wait "$sway" 2>/dev/null
     # niri removes its sockets and lock file when it ends. Its display name
     # (wayland-N) is then free and another session may have taken it, so it is
     # never removed here: what a killed niri leaves, the next one takes over.
@@ -111,10 +146,43 @@ niri validate -c "$run/config.kdl" >"$run/niri.log" 2>&1 || {
     die "invalid config"
 }
 
+deadline=$((SECONDS + timeout_s))
+
+# parent: the compositor in which niri is a window.
+parent=$live_display
+if [[ -z $visible ]]; then
+    # A sway of this run alone: it shares its output among its windows, so with
+    # one for several, the size of a nested niri would depend on the others. Its
+    # runtime directory is this run's, so that it takes no display name of the
+    # session's.
+    cat >"$run/sway.conf" <<EOF
+xwayland disable
+default_border none
+output * resolution 1920x1080
+exec printf '%s' "\$WAYLAND_DISPLAY" >"$run/sway.tmp" && mv -- "$run/sway.tmp" "$run/sway.display"
+EOF
+    env -u DISPLAY -u WAYLAND_DISPLAY -u WAYLAND_SOCKET -u NIRI_SOCKET -u SWAYSOCK \
+        ccorral -- env XDG_RUNTIME_DIR="$run" WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 \
+        sway -c "$run/sway.conf" >"$run/sway.log" 2>&1 </dev/null &
+    sway=$!
+
+    fail_sway() {
+        sed 's/^/  sway: /' "$run/sway.log" >&2
+        die "$1"
+    }
+    until [[ -s $run/sway.display ]]; do
+        kill -0 "$sway" 2>/dev/null || fail_sway "headless sway exited during startup"
+        ((SECONDS < deadline)) || fail_sway "timed out waiting for headless sway"
+        sleep 0.05
+    done
+    parent=$run/$(<"$run/sway.display")
+    [[ -S $parent ]] || fail_sway "headless display is not a socket: $parent"
+fi
+
 # niri runs the command after "--" once it is up, with its own WAYLAND_DISPLAY
 # and NIRI_SOCKET. That is how we learn them, without guessing. Never --session.
 # shellcheck disable=SC2016  # expanded by the inner shell
-env -u NIRI_SOCKET -u DISPLAY -u WAYLAND_SOCKET WAYLAND_DISPLAY="$live_display" \
+env -u NIRI_SOCKET -u DISPLAY -u WAYLAND_SOCKET WAYLAND_DISPLAY="$parent" \
     ccorral -- niri -c "$run/config.kdl" -- \
     bash -c 'printf "%s\n%s\n" "$WAYLAND_DISPLAY" "$NIRI_SOCKET" >"$1.tmp" && mv -- "$1.tmp" "$1"' \
     nested-env "$run/env" >"$run/niri.log" 2>&1 </dev/null &
@@ -125,7 +193,6 @@ fail_start() {
     die "$1"
 }
 
-deadline=$((SECONDS + timeout_s))
 until [[ -s $run/env ]]; do
     kill -0 "$launcher" 2>/dev/null || fail_start "nested niri exited during startup"
     ((SECONDS < deadline)) || fail_start "timed out waiting for nested niri"
@@ -141,7 +208,9 @@ done
 display_path=$(socket_path "$display")
 [[ -S $display_path ]] || fail_start "nested display is not a socket: $display_path"
 [[ -S $socket ]] || fail_start "nested niri socket is not a socket: $socket"
-[[ ! $display_path -ef $live_display ]] || fail_start "nested display equals the live one"
+[[ ! $display_path -ef $parent ]] || fail_start "nested display equals the one niri is a window of"
+[[ -z $live_display || ! $display_path -ef $live_display ]] ||
+    fail_start "nested display equals the live one"
 [[ -z $live_niri || (! $socket -ef $live_niri && $socket != "$live_niri") ]] ||
     fail_start "nested niri socket equals the live one"
 # niri names its socket niri.<display>.<pid>.sock: that PID must be the niri we

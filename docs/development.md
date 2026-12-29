@@ -9,34 +9,45 @@ tests/run.sh          # all tests
 tests/run.sh cli      # only test files whose path contains "cli"
 ```
 
+The tests open no window on your desktop, and you can go on using it while they
+run. To watch them, set `GAMESNACK_TEST_VISIBLE=1`: the nested niri windows then
+open in your Wayland session. Do not use them while the tests run.
+
 A test file whose tools are missing is reported as `SKIP`.
 
 | Tests | Need |
 |---|---|
-| with nested niri windows | a Wayland session, niri, `qs`, `ccorral`; most also `wtype`, some `pgrep`, `prlimit` or `gcc` |
-| clicking in those windows | `gcc`, `wayland-scanner`, `pkg-config`, the wayland-client headers |
+| with a nested niri | niri, `sway`, `qs`, `ccorral`; most also `wtype`, some `pgrep`, `prlimit` or `gcc` |
+| clicking in it | `gcc`, `wayland-scanner`, `pkg-config`, the wayland-client headers |
 | building the native programs | a C compiler, meson and ninja |
 | the controller helper | a C compiler, `pkg-config`, SDL3 development files |
 | Lutris | `sqlite3` |
-| moving to another monitor | `sway`, `qs`, `grim`, `gcc`, `wayland-scanner`, `pkg-config`, the wayland-client headers; opens no window in your session |
-| left alone (takes over a minute) | as for the nested niri windows; a virtual gamepad if SDL3 development files are present |
-
-Do not use the nested windows while they run.
+| moving to another monitor | `sway`, `qs`, `grim`, `gcc`, `wayland-scanner`, `pkg-config`, the wayland-client headers |
+| left alone (takes over a minute) | as for the nested niri; a virtual gamepad if SDL3 development files are present |
 
 ## Nested test session
 
-Runs a command inside a throwaway niri, shown as a window in your current
-Wayland session, using `tests/nested/config.kdl`:
+Runs a command inside a throwaway niri, using `tests/nested/config.kdl`:
 
 ```sh
 tests/nested/nested.sh -- niri msg outputs
 ```
 
-The script waits for the nested niri, points `WAYLAND_DISPLAY` and
-`NIRI_SOCKET` at it, runs the command, stops niri and returns the command's
-exit code. It needs `ccorral` (a launcher that runs processes in the
-`claude.slice` cgroup) on `PATH`. The D-Bus session and `systemctl --user` are
-still those of your real session.
+The script starts a headless sway, with one 1920x1080 output which is shown
+nowhere, and the niri as a window of it. It waits for the niri, points
+`WAYLAND_DISPLAY` and `NIRI_SOCKET` at it, runs the command, stops niri and sway
+and returns the command's exit code. It needs `ccorral` (a launcher that runs
+processes in the `claude.slice` cgroup) on `PATH`. The D-Bus session and
+`systemctl --user` are still those of your real session.
+
+To see the niri, have it as a window in your current Wayland session instead:
+
+```sh
+GAMESNACK_TEST_VISIBLE=1 tests/nested/nested.sh -- niri msg outputs
+```
+
+Without `sway` and without that variable the script runs nothing and exits
+with 77, so its tests are reported as `SKIP`.
 
 ## Technical details
 

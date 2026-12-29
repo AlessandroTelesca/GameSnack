@@ -24,7 +24,9 @@ set_design() {
 enter_nested() {
     local tool
     if [[ ${1-} != --* ]]; then
-        [[ -n ${XDG_RUNTIME_DIR-} && -n ${WAYLAND_DISPLAY-} ]] || skip "no Wayland session"
+        [[ -n ${XDG_RUNTIME_DIR-} ]] || skip "XDG_RUNTIME_DIR is not set"
+        # Only a nested niri which is to be seen needs a session.
+        [[ ${GAMESNACK_TEST_VISIBLE-} != 1 || -n ${WAYLAND_DISPLAY-} ]] || skip "no Wayland session"
         for tool in niri qs ccorral jq flock setpriv ${needs-}; do
             command -v "$tool" >/dev/null || skip "$tool not found"
         done
