@@ -27,7 +27,7 @@ coming back to the empty desktop (with "Controls work on an empty desktop"),
 brings the keys back. It closes with `×`, Escape or B, Start, Ctrl+,, `gamesnack
 nav off`, `gamesnack hide`, or when its monitor goes.
 
-![The settings page, open at Display with the choice of the design](images/settings.webp)
+![The settings page, open at Display: design, light, the sizes of the covers, outline and position of the cards](images/settings.webp)
 
 ## Designs
 
@@ -90,6 +90,8 @@ In every design, under **Display**:
   categories, the line which tells where you are in the list, the covers, the
   logo and the facts, and the buttons; the large picture moves to the bottom. The
   key hints stay where they are, and keys and pad work as before.
+
+![Modern with the cards at the top: categories and line, the cards, then the facts and the buttons](images/design-modern-top.webp)
 
 What is too large for your window is cut to what fits: covers grow only as far
 as the facts keep their room, which in a low window is not at all.

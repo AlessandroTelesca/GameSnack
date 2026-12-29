@@ -50,11 +50,11 @@ on other wlroots compositors only the [basics](docs/install.md#compositors) work
   </tr>
   <tr>
     <td width="50%"><a href="docs/images/design-modern.webp"><img src="docs/images/design-modern.webp" alt="The Modern design with the same game: the selected game is a wide card, the covers after it get smaller, and buttons and frame have the teal of its picture"></a></td>
-    <td width="50%"><a href="docs/images/design-modern-light.webp"><img src="docs/images/design-modern-light.webp" alt="Modern in motion: a light runs round each selected card"></a></td>
+    <td width="50%"><a href="docs/images/design-modern-light.webp"><img src="docs/images/design-modern-light.webp" alt="The cards of Modern in motion, close up: a light runs once round each of three selected cards, then a soft glow swells once round each of three more"></a></td>
   </tr>
   <tr>
     <td valign="top"><b>Modern</b> has a wide card for the selected game, dark glass, and colours taken from the game's picture.</td>
-    <td valign="top">In Modern, a light runs once round the game you select, or its glow swells once.</td>
+    <td valign="top">In Modern, a light runs once round the card you select (Circle), or a glow round it swells once (Glow). Still has neither.</td>
   </tr>
 </table>
 
@@ -63,6 +63,23 @@ Design; it changes at once. DMS takes its colours from the file that
 [matugen](https://github.com/InioX/matugen) writes for DankMaterialShell, and has
 its own without one.
 [More about the designs](docs/settings.md#designs)
+
+## Make it yours
+
+<table>
+  <tr>
+    <td width="50%"><a href="docs/images/design-modern-top.webp"><img src="docs/images/design-modern-top.webp" alt="Modern with the cards at the top: the categories and the progress line first, the row of cards under them, then the facts and the play button"></a></td>
+    <td valign="top">On the settings page, in every design:<br><br>
+    <b>Position</b> of the cards: bottom, or top as here<br>
+    <b>Size</b> of the selected cover, and of the others<br>
+    <b>Outline</b> of the selected cover, from thick to none<br>
+    <b>Wallpaper:</b> how much of it shows<br>
+    <b>Hotkeys</b> to show or hide GameSnack and more<br><br>
+    In Modern also the <b>light</b>: Circle, Glow or Still.</td>
+  </tr>
+</table>
+
+[All settings](docs/settings.md)
 
 ## In pictures
 
@@ -83,7 +100,7 @@ These show the DMS design.
   </tr>
   <tr>
     <td width="50%"><a href="docs/images/details.webp"><img src="docs/images/details.webp" alt="A panel with the source, the last time played and the playtime of a game"></a></td>
-    <td width="50%"><a href="docs/images/settings.webp"><img src="docs/images/settings.webp" alt="The settings page, open at Display with the choice of the design"></a></td>
+    <td width="50%"><a href="docs/images/settings.webp"><img src="docs/images/settings.webp" alt="The settings page, open at Display: design, light, the sizes of the covers, outline and position of the cards"></a></td>
   </tr>
   <tr>
     <td align="center">Details of a game</td>
