@@ -47,7 +47,6 @@ Scope {
     // "cardSize"; "selectedSizeSet": the file has one.
     property real selectedSize: 1
     property bool selectedSizeSet: false
-    // How far the row is moved: -1 as low and 1 as high as there is room.
     // How much the pictures cover the wallpaper: 1 all of it, see Theme.
     property real backdrop: 0.5
     property bool animations: true

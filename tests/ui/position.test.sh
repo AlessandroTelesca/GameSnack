@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # "cardPosition" at "top", in each design, inside a nested niri, in windows of
-# 1920x1080, 1280x720 and 640x360: from the top come the covers, the line under
-# them, the categories, the logo and the facts, the buttons and the hints, and
-# nothing lies over anything else or leaves the window; at the ends of both
-# sizes, with the facts and the search field open, with a hidden game and with an
-# empty library. Switching works while it runs, "bottom" comes back as it was,
-# a click lands on what is shown, and a bar at the top is kept clear of. Exit
-# code 77: skipped.
+# 1920x1080, 1280x720 and 640x360: from the top come the categories, the line,
+# the covers, the logo and the facts, the buttons and the hints, and nothing lies
+# over anything else or leaves the window; at the ends of both sizes, with the
+# facts and the search field open, with a hidden game and with an empty library.
+# Switching works while it runs, "bottom" comes back as it was, a click on a
+# category, a cover and Play lands on what is shown, and a bar at the top is kept
+# clear of. Exit code 77: skipped.
 set -euo pipefail
 
 self=$(readlink -f -- "${BASH_SOURCE[0]}")
@@ -151,22 +151,24 @@ turned() {
         and ([.cards[] | select(.ring != null) | . as \$s | (.drawn.y - .ring.reach >= 1
             and (\$r.cards | all(.index == \$s.index or .hit.x + .hit.w <= \$s.drawn.x - \$s.ring.reach
                 or .hit.x >= \$s.drawn.x + \$s.drawn.w + \$s.ring.reach)))] | all)
+        and (([.bar.search, .bar.earlier, .bar.chips[].rect, .bar.later, .bar.field.rect, .settings, .stow]
+                | map(select(. != null))) as \$bar
+            | (\$bar | length) > 0 and (\$bar | all(inside))
+            and ([\$bar[] | .y] | min) >= ($height * 0.025 | floor)
+            and (([\$bar[] | .y + .h] | max) as \$under
+                | (.scroll | below(\$under + 3))
+                and ((if .scroll == null then \$under else .scroll.y + .scroll.h end) as \$line
+                    | ([.cards[] | .hit.y] + [.cards[] | select(.ring != null) | .drawn.y - .ring.reach - 1]
+                        | min) >= \$line)))
         and (([.cards[] | .hit.y + .hit.h] + [.cards[] | select(.ring != null) | .drawn.y + .drawn.h + .ring.reach]
                 | max) as \$row
-            | (.scroll | below(\$row))
-            and ((if .scroll == null then \$row else .scroll.y + .scroll.h end) as \$line
-                | ([.bar.search, .bar.earlier, .bar.chips[].rect, .bar.later, .bar.field.rect, .settings, .stow]
-                    | map(select(. != null))) as \$bar
-                | (\$bar | length) > 0 and (\$bar | all(inside and .y >= \$line))
-                and ([\$bar[] | .y + .h] | max) as \$under
-                | (.info.h == 0 or (.info.y >= \$under))
-                and ([.play, .more] | all(below(\$under)))))
+            | (.info.h == 0 or (.info.y >= \$row)) and ([.play, .more] | all(below(\$row))))
         and (.play == null or ((.play | inside) and (.more | inside) and .info.y + .info.h <= .play.y))
         and (.hints == null or ((.hints.rect | inside)
             and ([.play, .more, .info] | map(select(. != null and .h > 0) | .y + .h) | all(. <= \$r.hints.rect.y))))"
 }
 
-# The panel with the facts, between the categories and the hints.
+# The panel with the facts, below the categories and above the hints.
 panel_between() {
     press i
     expect_shown "$1: the panel" "
@@ -213,7 +215,7 @@ for design in classic dms modern; do
         before=$(places)
         set_to '{"cardPosition": "top"}'
         turned "$name"
-        expect_shown "$name: not at the top" "([.cards[].hit.y] | min) < $h * 0.15"
+        expect_shown "$name: not at the top" "([.cards[].hit.y] | min) < $h * 0.3 and .settings.y < $h * 0.1"
         # And back as it was.
         set_to '{"cardPosition": "bottom"}'
         expect_shown "$name: not back to $before" "$before == {cards: [\$r.cards[] | [.index, .hit.x, .hit.y, .hit.w, .hit.h]],
@@ -240,7 +242,7 @@ for design in classic dms modern; do
         enter "zzzz"
         expect_shown "$name: nothing found" '.count == 0 and .empty'
         expect_shown "$name: what is left" "(.cards | length) == 0 and .settings != null and .bar.field != null
-            and .settings.y + .settings.h <= (.hints.rect.y // $height) and .settings.y < $height * 0.6"
+            and .settings.y < $h * 0.1"
         press Escape
         expect_shown "$name: all again" '.count == 12 and .bar.field == null and .hints != null'
     done
@@ -265,11 +267,25 @@ for design in dms modern; do
     done
 done
 
-# Below a bar at the top the surface starts, and a click lands on what is shown.
+# Below a bar at the top the surface starts, at the ends of both sizes as well.
+for design in classic dms modern; do
+    set_to "{\"design\": \"$design\"}"
+    for shape in "1920 1040" "1280 720" "640 360"; do
+        read -r w h <<<"$shape"
+        window "$w" "$h" 40
+        for size in null 1.5 0.7; do
+            set_to "{\"cardSize\": $size, \"selectedSize\": $size}"
+            select_game 5
+            turned "$design ${w}x$h below a bar, $size"
+        done
+        set_to '{"cardSize": null, "selectedSize": null}'
+    done
+done
+
+# And there a click lands on what is shown.
 design=dms
 set_to '{"design": "dms"}'
 window 1920 1040 40
-turned "below a bar"
 nav_ended_before=$(lines "$log" "nav off")
 press Escape
 wait_for "navigation mode to end" more_than "$nav_ended_before" "$log" "nav off"
@@ -284,6 +300,11 @@ for position in bottom top; do
     set_to "{\"cardPosition\": \"$position\"}"
     select_game 0
     expect_ui "the end of a launch" '.launching == ""'
+    for category in recent all; do
+        click "(.bar.chips[] | select(.key == \"$category\") | .rect)"
+        expect_shown "$position: the click on $category" ".bar.chips | any(.key == \"$category\" and .marked)"
+    done
+    select_game 0
     seen=$(lines "$log" "gamesnack: activate 2")
     click '(.cards[] | select(.index == 2) | .hit)'
     wait_for "$position: the click on a cover" more_than "$seen" "$log" "gamesnack: activate 2"
@@ -334,12 +355,13 @@ page_box() {
     page=$(debug page 2>/dev/null | grep -m1 '^{') && reply=$(report 2>/dev/null) &&
         jq -e --argjson r "$reply" ".section == \"display\" and (.rect | $1)" <<<"$page" >/dev/null
 }
-wait_for "the page below the row" page_box '.y >= $r.scroll.y + $r.scroll.h and .y + .h <= 1000 and .h > 300'
+wait_for "the page below the row" page_box '.y >= ([$r.cards[].hit | .y + .h] | max) and .y + .h <= 1000 and .h > 300'
 set_to '{"cardPosition": "bottom"}'
 wait_for "the page on the row" page_box '.y >= 0 and .y + .h <= ([$r.cards[].hit.y] | min) and .h > 300'
 press Escape
 expect_ui "the page gone" '.settings | not'
 
+set_to '{"cardPosition": "top"}'
 printf '[]\n' >"$library"
 for design in classic dms modern; do
     set_to "{\"design\": \"$design\"}"
@@ -348,7 +370,7 @@ for design in classic dms modern; do
         window "$w" "$h"
         expect_shown "$design ${w}x$h: empty" "
             .empty and .count == 0 and (.cards | length) == 0 and .play == null
-            and .settings != null and .settings.y >= 0 and .settings.y < $h * 0.6
+            and .settings != null and .settings.y >= 0 and .settings.y < $h * 0.15
             and (.hints == null or .settings.y + .settings.h <= .hints.rect.y)"
     done
 done

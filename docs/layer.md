@@ -36,9 +36,10 @@ button with the button for the facts, then logo or title and one line of facts.
 Sizes follow the window, those of the covers also `cardSize` and
 `selectedSize` (see [Settings](#settings-settingsjson)).
 
-With `cardPosition` at `top` it is turned over. From the top: the covers, the
-line under them, the category bar, then logo or title and facts, then the
-buttons; the hints stay at the bottom edge. See `cardPosition` under
+With `cardPosition` at `top` the covers are at the upper edge. From the top: the
+category bar, the line which tells where the row is, the covers, then logo or
+title and facts, then the buttons; the hints stay at the bottom edge. See
+`cardPosition` under
 [Settings](#settings-settingsjson).
 
 | Control | |
@@ -832,18 +833,20 @@ read, gives all defaults and one line; for the scan it means every launcher.
   row, so in a low window a large value does little or nothing. Art is read for
   the larger of the two sizes.
 - **`cardPosition`** at `top` (`turned` in `Theme.qml` and `Shelf.qml`) puts the
-  row at the upper edge, as far from it as the hints are from the lower one, but
-  never so near that the ring is cut. Covers of different heights hang from a
-  common line, in `modern` around a common middle. Under them come the line
-  which tells where the row is, then the categories with the gear and the arrow.
-  Logo, facts and buttons stand between these and the hints, a little above the
-  middle of what is there. The facts panel stays between the categories and the
-  hints. A message which finds no room beside the categories is at the bottom,
-  right of the buttons. The sharp art is at the bottom and fades upwards, and
-  the shade has its full strength from the row down. In a tall window the
-  settings page hangs below the row. The limit on sizes above 1 is the one of
-  `bottom`, so switching changes no size. Where a row leaves too little room,
-  in either position, logo and title give way.
+  categories with the gear and the arrow at the upper edge, as far from it as the
+  hints are from the lower one, under them the line which tells where the row is,
+  and under that the row, with room for the ring of the selected cover and for
+  its glow. Covers of different heights hang from a common line, in `modern`
+  around a common middle. Logo, facts and buttons stand close under the row; what
+  is left over stays below them, with the art. The message of a search without a
+  match is under the categories. The facts panel starts below the covers, and
+  reaches up over them only where it has no room below. A message which finds no
+  room beside the categories is at the bottom, right of the buttons. The sharp
+  art is at the bottom and fades upwards, and the shade has its full strength
+  from the row down. In a tall window the settings page hangs below the row. The
+  limit on sizes above 1 is the one of `bottom`, so switching changes no size.
+  Where a row leaves too little room, in either position, logo and title give
+  way.
 - **`backdrop`** has two halves (`Theme.qml`); the settings page shows
   `1 - backdrop` as the share of wallpaper.
 
@@ -1266,7 +1269,7 @@ design, and then has each of `cardSize` and `selectedSize` change what it should
 and nothing lie over anything else at the ends; `tests/ui/position.test.sh` has
 the covers at the top: the order from the top in every design and size of window,
 the facts, the search, a message, an empty library, switching while it runs,
-clicks, and a bar at the top;
+clicks, and a bar panel at the top;
 `tests/ui/light.test.sh` has the four lights of `modern` (the debug function
 `breath`, and `GAMESNACK_LIGHT_SLOW`) and counts the frames of each at rest.
 `tests/ui/design.test.sh`

@@ -73,11 +73,11 @@ In every design, under **Display**:
 - **Size of the other covers** (`cardSize`) and **Size of the selected cover**
   (`selectedSize`), each from 70% to 150%. Until you set the second it follows
   the first; `Reset` on it brings that back.
-- **Position of the cards** (`cardPosition`): **Bottom**, or **Top**, which turns
-  the screen over. The covers are then at the top, and below them, in this order,
-  the line which tells where you are in the list, the categories, the logo and
-  the facts, and the buttons; the large picture moves to the bottom. The key
-  hints stay where they are, and keys and pad work as before.
+- **Position of the cards** (`cardPosition`): **Bottom**, or **Top**, which puts
+  the covers at the top of the screen. From the top there are then the
+  categories, the line which tells where you are in the list, the covers, the
+  logo and the facts, and the buttons; the large picture moves to the bottom. The
+  key hints stay where they are, and keys and pad work as before.
 
 What is too large for your window is cut to what fits: covers grow only as far
 as the facts keep their room, which in a low window is not at all.

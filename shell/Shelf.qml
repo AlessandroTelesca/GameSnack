@@ -24,8 +24,8 @@ Item {
     // Everything follows the size of the window.
     readonly property int unit: Math.min(width, height)
     readonly property int margin: Math.round(width * 0.055)
-    // "cardPosition" at "top": the covers at the top and everything else below
-    // them.
+    // "cardPosition" at "top": the categories, the line and the covers at the
+    // top, the text and the buttons below them.
     readonly property bool turned: Theme.turned
     // Where the row stands at the bottom. Below it: the scroll line and the
     // hints, which need their room also in a low window.
@@ -73,10 +73,15 @@ Item {
         return most;
     }
     readonly property int rowWidth: widthOfRow(places)
-    // Turned, it keeps as much from the upper edge as the hints leave above
-    // the lower one, and the ring has its place.
-    readonly property int rowTop: turned
-        ? Math.max(ringReach(selectedWidth) + 3, Math.round((height - sill) * 0.65)) : sill - rowHeight
+    // Turned: from the top the categories, as far from the upper edge as the
+    // hints are from the lower one, the line under them, and the row, with room
+    // above it for the ring of the selected cover and for what its glow shows.
+    // None of the three follows from "turned", or switching would loop.
+    readonly property int topBar: Math.max(barAir, Math.round((height - sill) * 0.65)) + Math.ceil(barHeight / 2)
+    readonly property int topTrack: topBar + Math.floor(barHeight / 2) + Math.max(4, Math.round(height * 0.022))
+    readonly property int topRow: topTrack + trackHeight + Math.max(ringReach(selectedWidth) + 3,
+        Math.round(basisWidth * Theme.style.glowBlur * 0.6), Theme.style.wideCard ? 14 : 0)
+    readonly property int rowTop: turned ? topRow : sill - rowHeight
     readonly property int barText: Theme.style.type(Math.max(12, Math.round(unit * 0.0172)), 14, unit)
     readonly property int barHeight: Theme.style.chipHeight(barText)
     // Kept free above the row for the categories, with room around them also in
@@ -94,28 +99,27 @@ Item {
     readonly property int hintsY: Math.min(height - hints.implicitHeight - 1,
         sill + Math.round((height - sill) * 0.65 - hints.implicitHeight / 2))
     // The line under the row: above the hints also in a low window, and below
-    // the focus ring.
-    readonly property int trackY: floorY + (turned
-        ? Math.max(ringReach(selectedWidth) + 2, Math.round(height * 0.022))
-        : Math.max(2, Math.min(Math.round(height * 0.022), hints.y - floorY - trackHeight - 1)))
-    // The height of the categories: in the middle of the room above the row, or,
-    // turned, as far below the line under it.
+    // the focus ring. Turned, it is above the row, below the categories.
+    readonly property int trackY: turned ? topTrack
+        : sill + Math.max(2, Math.min(Math.round(height * 0.022), hints.y - sill - trackHeight - 1))
+    // The height of the categories: in the middle of the room above the row.
     readonly property int barAir: Math.max(4, Math.round((shelfSpace - barHeight) / 2))
-    readonly property int barMiddle: turned ? trackY + trackHeight + barAir + Math.ceil(barHeight / 2)
-        : rowTop - Math.round(shelfSpace / 2)
-    // Turned, where there is room for text below the categories, and where the
-    // buttons stand: a little above the middle of what there is, with "textRoom"
-    // over them for a logo or a title and its facts.
-    readonly property int textTop: turned ? barMiddle + Math.floor(barHeight / 2) + barAir : 0
-    readonly property int textRoom: Theme.style.wideCard ? factsText * 4 : Math.round(height * 0.19 + factsText * 2.6)
+    readonly property int barMiddle: turned ? topBar : sill - rowHeight - Math.round(shelfSpace / 2)
+    // Turned, where the text may start below the row, and where the buttons
+    // stand: close under the covers, with "textRoom" over them for a logo or a
+    // title and its facts. What is left over stays below, with the art.
+    readonly property int textTop: turned
+        ? floorY + Math.max(ringReach(selectedWidth) + 3, Math.round(height * 0.022)) : 0
+    readonly property int textRoom: Theme.style.wideCard ? factsText * 4 : Math.round(height * 0.17 + factsText * 2.2)
     readonly property int textApart: Math.round(height * 0.026)
     readonly property int playLine: {
         const lowest = hintsY - barAir - play.height;
         const spare = lowest - textTop - textRoom - textApart;
-        return Math.min(lowest, textTop + Math.max(0, Math.round(spare * 0.4)) + textRoom + textApart);
+        const air = Math.max(0, Math.min(Math.round(spare * 0.4), Math.round(height * 0.03)));
+        return Math.min(lowest, textTop + air + textRoom + textApart);
     }
     // What the settings page of a tall window stands on, or, turned, hangs from.
-    readonly property int pageEdge: turned ? trackY + trackHeight : rowTop
+    readonly property int pageEdge: turned ? floorY : rowTop
 
     // Index of the first game within the row.
     property int first: 0
@@ -557,7 +561,7 @@ Item {
         visible: shelf.empty
         x: shelf.margin
         // Next to the categories.
-        y: shelf.turned ? shelf.textTop : play.y + play.height - height
+        y: shelf.turned ? shelf.trackY : play.y + play.height - height
         width: shelf.width - 2 * shelf.margin
         text: shelf.session.search !== "" ? "No matches" : "No games found yet"
         textFormat: Text.PlainText
@@ -801,16 +805,20 @@ Item {
         closeSize: shelf.closeSize
         activateOnPress: shelf.session.navActive
         // Right of the facts, level with the button; or in the place of the facts.
-        // Turned, it grows downwards where the categories leave it no room above.
-        readonly property int floor: shelf.stacked ? play.y - shelf.textApart
+        // Turned, it starts below the covers and grows downwards, and reaches up
+        // over them only where it has no room below.
+        readonly property int lowest: shelf.stacked ? play.y - shelf.textApart : shelf.hintsY - 1
+        readonly property int floor: shelf.stacked ? lowest
             : !shelf.turned ? play.y + play.height
-            : Math.max(play.y + play.height, Math.min(shelf.hintsY - 1, ceiling + implicitHeight))
+            : Math.max(play.y + play.height, Math.min(lowest, ceiling + implicitHeight))
         width: shelf.stacked
             ? Math.min(shelf.width - 2 * shelf.margin, Math.max(shelf.detailsWidth, Math.round(shelf.unit * 0.62)))
             : shelf.detailsWidth
         // With a wide card the row is taller, and in a low window the panel
         // would reach into the message at the top.
-        readonly property int ceiling: shelf.turned ? shelf.barMiddle + Math.ceil(shelf.barHeight / 2) + 1
+        readonly property int ceiling: shelf.turned
+            ? Math.max(shelf.barMiddle + Math.ceil(shelf.barHeight / 2) + 1,
+                       Math.min(shelf.textTop, lowest - implicitHeight))
             : Theme.style.wideCard && toast.visible && !toast.beside
                 ? toast.y + toast.height + 2 : Math.round(shelf.margin * 0.3)
         height: Math.min(implicitHeight, floor - ceiling)

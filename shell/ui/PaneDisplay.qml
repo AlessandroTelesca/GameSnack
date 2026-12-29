@@ -77,7 +77,7 @@ Pane {
             return {
                 kind: "choice", label: "Position of the cards", value: value,
                 options: [{ value: "top", label: "Top" }, { value: "bottom", label: "Bottom" }],
-                detail: "At the top the rest of the screen stands below them.",
+                detail: "At the top the categories are above the covers, the rest below.",
                 enabled: prefs.writable,
                 set: position => page.put("cardPosition", position),
                 reset: value !== prefs.defaults.cardPosition ? () => page.restore("cardPosition") : undefined
