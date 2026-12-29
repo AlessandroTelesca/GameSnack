@@ -111,6 +111,16 @@ came_on() {
     status_is '.nav' || die "automatic mode is not on"
 }
 
+# play_failing: Enter, for a start which fails at once. That it ended navigation
+# mode is read from the log: the mode can be back before one "status" is
+# answered, so nav_ended might never see it off.
+play_failing() {
+    local ended
+    ended=$(lines "$log" "gamesnack: nav off: activated")
+    press Return
+    wait_for "the start to end navigation mode" more_than "$ended" "$log" "gamesnack: nav off: activated"
+}
+
 # stays_off SECONDS WHAT
 stays_off() {
     local end=$((${EPOCHREALTIME/[.,]/} + $1 * 1000000))
@@ -451,8 +461,7 @@ failures() {
 for attempt in 1 2; do
     seen=$(keyboards)
     since=${EPOCHREALTIME/[.,]/}
-    press Return
-    nav_ended activated
+    play_failing
     wait_for "the warning" more_than $((attempt - 1)) "$log" "gamesnack: cannot launch test:game"
     expect_failure '-rf "$(false)" test:game' "game could not be started"
     came_on "$seen"
@@ -655,8 +664,7 @@ fails() {
     select_game "$1"
     for attempt in 1 2; do
         seen=$(keyboards)
-        press Return
-        nav_ended activated
+        play_failing
         warned "$1" "$attempt"
         expect_failure "$2" "$3"
         came_on "$seen"

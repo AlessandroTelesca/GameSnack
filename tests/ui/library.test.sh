@@ -278,8 +278,10 @@ sound "a directory that came back"
 kill -0 "$app" || die "GameSnack ended"
 stop
 logged "Configuration Loaded" || die "no sign of a loaded configuration"
-# Qt says which file it could not read. Only the ones broken on purpose may show.
+# Qt says which file it could not read, and at times names the Loader around the
+# image instead. Only the ones broken on purpose may show.
+image='QML (Image|Loader \(parent or ancestor of Image\))'
 if grep -E '^ *(.\[[0-9;]*m)* *(WARN|ERROR|CRITICAL|FATAL)' "$log" |
-    grep -vE 'gamesnack: library: |QML Image at [^ ]*: (Error decoding|Cannot open): file://[^ ]*/art/broken'; then
+    grep -vE "gamesnack: library: |$image at [^ ]*: (Error decoding|Cannot open): file://[^ ]*/art/broken"; then
     die "warnings or errors in the log"
 fi
