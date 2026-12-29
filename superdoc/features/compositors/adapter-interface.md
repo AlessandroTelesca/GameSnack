@@ -18,6 +18,7 @@ All compositor-specific behaviour of the shell sits behind `shell/compositor/Ada
 | `keysHeld` | set by the shell: the key surface has the keys |
 | `keysComeBack`, `focusMayHaveMoved`, `layersCommand`, `parseLayers` | for a compositor that does not give keys back, used by `shell/KeyReturn.qml` |
 
+- The head comment does not list everything: a new compositor also needs a `ConditionEnvironment=|...` line in `systemd/gamesnack.service.in` (else the service is skipped there) and its name in `install.sh` (`installed_for` and the messages of `install` and `remove`); see `tests/install/compositors.test.sh`.
 - An adapter's long-running processes need `setpriv --pdeathsig`, as they inherit the lock of `gamesnack run`; log an outage once.
 - The choice is made **twice**, in `shell/compositor/Choice.js:compositor` and `backend/lib/compositor.sh:compositor`. Change both, and the rows in `tests/compositor/choice.test.sh`, which holds them together.
 - Order: `GAMESNACK_COMPOSITOR`; niri if `NIRI_SOCKET` belongs to this `WAYLAND_DISPLAY` (a niri nested in another session); `XDG_CURRENT_DESKTOP`; `MANGO_INSTANCE_SIGNATURE`; a `NIRI_SOCKET` that is not another display's; else `other`.

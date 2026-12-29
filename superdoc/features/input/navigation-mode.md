@@ -16,13 +16,13 @@ GameSnack has no keyboard focus at rest. Navigation mode maps a second, 1x1 laye
 
 A click on the visible surface (keyboard `None`) makes niri take the keyboard from the on-demand key surface, and Qt cancels the click. So:
 
-- Every control acts on **press** while navigation mode is on, and on release at rest (`shell/ui/Press.qml:activateOnPress`; `Card.qml` does its own). A control that does not end the mode calls `Session.keysTaken()`. Do not add a control without both, or one click on it ends the mode ([details](../../../docs/layer.md#a-click-on-a-control-during-navigation-mode)).
+- Every control acts on **press** while navigation mode is on, and on release at rest (`shell/ui/Press.qml:activateOnPress`; `Card.qml` does its own). A control that does not end the mode calls `Session.keysTaken()`. Do not add a control without both, or one click on it ends a session asked for ([details](../../../docs/layer.md#a-click-on-a-control-during-navigation-mode)).
 - `shell/KeyGrabber.qml:reclaim` answers `keysTaken` by unmapping and mapping (`remap`). It does nothing only for automatic mode on a compositor that gives the keys back by itself (`keysComeBack`, true on niri, false on [Mango](../compositors/mango.md)).
 - The focus-loss check (the `loss` timer in `KeyGrabber.qml`) waits 100 ms. Do not judge the loss at once. *Why:* QtWayland holds back presses, so the keyboard can be gone before the control has had the press (commit `61d8c7d`).
 
 ### Other traps
 
-- The loss counts only after the keys have arrived once (`hadFocus`). With no keys within 1 s the mode ends ("no focus": fullscreen window or overview).
+- For a session asked for, the loss counts only after the keys have arrived once (`hadFocus`), and with no keys within 1 s the mode ends ("no focus": fullscreen window or overview). [Automatic mode](automatic-mode.md) does neither.
 - A dying key surface must not end the next session: `shell/Session.qml:navRound` against `shell/KeyGrabber.qml:round`, checked in `drop` and on every key.
 - Some niri actions activate another window and leave the keyboard on the layer surface, so `shell/shell.qml:onWindowActivated` and `onWorkspaceFocused` end a session that was asked for. Moving to the configured output (what `acquire` does) must not count.
 - When the mode ends, for any reason, search field and facts close and the search is cleared (after a launch, once the launch is over). *Why:* without the keyboard nothing can edit it, and a filtered shelf looks as if games were gone.
@@ -31,7 +31,7 @@ Tests: `tests/shell/keys.test.sh`, `tests/shell/focus.test.sh`, `tests/shell/out
 
 ## Using it
 
-`gamesnack nav` (toggles; or `on`, `off`) from a shell or a hotkey; the search button also turns it on. Key table: [usage](../../../docs/usage.md#navigation-mode); per-state detail: [Keys](../../../docs/layer.md#keys). It ends on Escape, `nav off`, a launch, a click elsewhere, a window or workspace change, a lost output or putting GameSnack away. `nav` brings a put-away GameSnack back first (`shell/shell.qml:setNav`).
+`gamesnack nav` (toggles; or `on`, `off`) from a shell or a hotkey; the search button also turns it on. Key table: [usage](../../../docs/usage.md#navigation-mode); per-state detail: [Keys](../../../docs/layer.md#keys). It ends on Escape, `nav off`, a launch, a lost output or putting GameSnack away. A session asked for also ends on a click elsewhere or a window or workspace change; [automatic mode](automatic-mode.md) ends when its desktop is left. `nav` brings a put-away GameSnack back first (`shell/shell.qml:setNav`).
 
 ## Related links
 

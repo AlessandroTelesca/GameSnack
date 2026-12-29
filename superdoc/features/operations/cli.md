@@ -24,14 +24,14 @@
 | Target | Where | Functions | When |
 | --- | --- | --- | --- |
 | `gamesnack` | `shell/shell.qml` | `status`, `navOn`, `navOff`, `navToggle`, `openSettings`, `hideShelf`, `showShelf`, `toggleShelf` | always |
-| `gamesnack-settings` | `shell/shell.qml` | `get`, `rules`, `change` (never returns the artwork key) | `GAMESNACK_DEBUG=1` |
+| `gamesnack-settings` | `shell/shell.qml` | `get`, `rules`, `look`, `change` (never returns the artwork key) | `GAMESNACK_DEBUG=1` |
 | `gamesnack-debug` | `shell/DesktopLayer.qml` | test hooks such as `report`, `view`, `ui`, `pad` | `GAMESNACK_DEBUG=1`, and only while the surface exists |
 
 - Every `gamesnack` function returns the same JSON (`shell/shell.qml:statusJson`): `nav`, `selected`, `selectedId`, `games`, `output`, `visible`, `hidden`, `category`, `search`, `settings`. `hidden` means **put away**, not hidden games. The CLI matches the text `"visible":false` and `"hidden":false` in it, so keep the JSON compact.
 - Do not name an IPC function `show`, because `qs ipc call` takes it for its own command. Hence the `...Shelf` names.
 - Despite the names, `hideShelf`, `showShelf` and `toggleShelf` put away or bring back all of GameSnack (`shell/shell.qml:putAway`), not just the shelf.
 - `bin/gamesnack:place` builds the IPC name from the command (`"${command}Shelf"`), so renaming a command or a function means renaming both.
-- `nav` and `openSettings` bring GameSnack back from being put away first (`shell/shell.qml:setNav`).
+- `nav` and `openSettings` bring GameSnack back from being put away first (`shell/shell.qml:setNav` and the `openSettings` IPC function).
 
 **Own games.** `bin/gamesnack:manage` reads the arguments only far enough to find the subcommand, then hands all of them to `backend/manual.sh`. Keep its list of value-taking options in step with `manual.sh`. A failed rescan is one line on stderr and still exit 0, *Why:* the change is saved, and stdout may be the single line of `--json`. See [own games](../library/own-games.md) and [scanning](../library/scanning.md).
 

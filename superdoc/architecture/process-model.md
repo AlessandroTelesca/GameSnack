@@ -13,7 +13,7 @@ systemd user unit gamesnack.service  (or a terminal)
     |     mmsg watch all-...                (Mango)   compositor/Mango.qml
     |     build/gamesnack-pad               (gated)   Controller.qml
     |
-    |-- jobs, setpriv --pdeathsig TERM, stopped by a timer in the shell
+    |-- jobs, setpriv --pdeathsig TERM, long ones stopped by a timer (not settings.sh check)
     |     backend/scan.sh        Scanner.qml    (start, every 5 min, after a window closes, ...)
     |     backend/artwork.sh     ArtFetch.qml
     |     backend/settings.sh    Settings.qml
@@ -51,7 +51,7 @@ All are on the bottom layer. `shell/shell.qml` creates them from `Variants` over
 - long-running child: start it with `setpriv --pdeathsig TERM --` (the contract in `shell/compositor/Adapter.qml` says so too);
 - short child without it: give it a watchdog and keep it short;
 - anything that detaches: close the descriptors (the `setsid` branch of `shell/Launcher.qml:script`);
-- inside a script, do not pass it on to background commands (`9<&-` in `backend/scan.sh` and `backend/artwork.sh`, where fd 9 is that script's own lock).
+- a script with a lock of its own does not pass that on to background commands either (`9<&-` in `backend/scan.sh` and `backend/artwork.sh`; fd 9 is the script's lock, not the session's).
 
 Do not start games as children or in the service, *Why:* they would end with it. See [launching](../features/library/launching.md).
 

@@ -4,7 +4,7 @@ The QML and bash parts run from the checkout as they are; only two C programs ar
 
 ## Never start Mango by hand
 
-**Start Mango only through `tests/mango/mango.sh`.** Mango imports variables into the user's systemd and stops `graphical-session.target` when it ends, which **ends the user's login session**, unless `DBUS_SESSION_BUS_ADDRESS` is unset. The script gives it an environment, `HOME` and runtime directory of its own, checks that neither D-Bus nor systemd can be reached, and refuses otherwise. Do not weaken that guard. (`backend/hotkeys.sh:mango_check` runs `mango -p`, which only parses a config and starts nothing.)
+**Start Mango only through `tests/mango/mango.sh`.** Mango imports variables into the user's systemd and stops `graphical-session.target` when it ends, which **ends the user's login session**, unless `DBUS_SESSION_BUS_ADDRESS` is unset. The script gives it an environment, `HOME` and runtime directory of its own, checks that neither D-Bus nor systemd can be reached, and refuses otherwise. Do not weaken that guard. Two places run Mango outside it, both as `mango -p`, a config check: `backend/hotkeys.sh:mango_check` and, where a Mango is installed, `tests/backend/hotkeys-mango.test.sh`. That this starts nothing rests on the comment at `mango_check`; no test proves it.
 
 ## Build
 
@@ -28,12 +28,12 @@ tests/run.sh backend/   # only files whose path contains the string
 
 | Suites | Need |
 | --- | --- |
-| `backend/`, `artwork/`, `manual/`, `launchers/`, `shortcuts/`, `install/`, `cli`, `syntax` | no compositor, only the usual tools (some cases want `sqlite3`, `gio`, `openssl`, `systemd-analyze`, meson). `backend/hotkeys.test.sh` needs `niri` installed (not running); `backend/hotkeys-mango.test.sh` uses a stub for Mango |
-| `pad/` | a C compiler; SDL3 development files for all but `logic.test.sh`; no real pad |
-| `compositor/*`, `shell/typed` | `qs` only |
-| `shell/*` (but `typed`, `monitor`), `ui/*` | nested niri in a headless sway: `niri`, `sway`, `qs`, `ccorral`, `jq`; many also `wtype`, `gcc`, `wayland-scanner`, `grim`, ImageMagick |
+| `backend/`, `artwork/`, `manual/`, `launchers/`, `shortcuts/`, `install/`, `cli`, `syntax` | no compositor, only the usual tools (`shortcuts/` and `manual/duplicates` need gcc or clang with the sanitizers, `launchers/` needs `sqlite3`; some cases want `sqlite3`, `gio`, `openssl`, `systemd-analyze`, meson). `backend/hotkeys.test.sh` needs `niri` installed (not running); `backend/hotkeys-mango.test.sh` stubs Mango, but with `GAMESNACK_MANGO` or an installed `mango` also runs the real one as `mango -c <temporary config> -p` |
+| `pad/` | a C compiler; SDL3 development files for all but `logic.test.sh`; meson and ninja for `build.test.sh`; no real pad |
+| `compositor/*`, `shell/typed` | `qs`; `compositor/mango` also `setpriv` |
+| `shell/*` (but `typed`, `monitor`), `ui/*` | nested niri in a headless sway: `niri`, `sway`, `qs`, `ccorral`, `jq`; many also `wtype`, `gcc`, `wayland-scanner`, `pkg-config` with the wayland-client headers, `pgrep`, `grim`, ImageMagick, `wl-clipboard`; see each test's `needs` |
 | `shell/monitor` | a headless sway of its own, no niri |
-| `mango/*` | `mango` and `mmsg` (or `GAMESNACK_MANGO=<dir>`), `qs`, `ccorral`, `wtype` |
+| `mango/*` | `mango` and `mmsg` (or `GAMESNACK_MANGO=<dir>`), `qs`, `ccorral`, `wtype`, `jq`; some also `grim`, `pgrep`, `gcc`, `wayland-scanner`, `pkg-config` |
 | by hand only | a real gamepad, Mango on a real screen, two monitors, a real panel, launcher and lock screen |
 
 The nested tests require `ccorral` on `PATH`.
