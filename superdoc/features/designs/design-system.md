@@ -36,8 +36,15 @@ The properties of `Design.qml` are the list; its comments say what each does. Th
 4. `backend/settings.sh`: the name in `def designs` (inside `schema`) and in the header comment. The error message is built from the list.
 5. `shell/ui/PaneDisplay.qml`: an option in the `design` row and its `detail` text.
 6. Check `shell/ui/SettingsPage.qml:tabsNeed`: only `classic` wraps the section tabs; a new design gets one line of tabs and a page as wide as that.
-7. If it needs outside data: a `Theme` property and its binding, and if the first frame depends on it, `lookKnown` in `shell/shell.qml`.
-8. Tests: the expected list and message in `tests/backend/settings.test.sh`; the `for design in ...` loops of `tests/ui/sizes.test.sh` (with its table of expected places) and `tests/ui/position.test.sh`; new `controls-<name>.test.sh` and `page-<name>.test.sh` wrappers in `tests/ui/`.
+7. Extend what is tied to a design's name, as far as the new one needs it:
+   - `shell/Shelf.qml` binds `Theme.art`/`Theme.artHue` only for `modern` (needed for `frost` and an accent from the picture), and `shell/ui/Theme.qml` passes `art`, `hue` and `animations` to the `modern` instance alone.
+   - The `light` row of `shell/ui/PaneDisplay.qml` works only for `modern` (needed for `cardLight`).
+   - Only `dms` loads and waits for the DankMaterialShell files (`shell/shell.qml:lookKnown`). Other outside data needs its own `Theme` property and binding, and a place in `lookKnown` if the first frame depends on it.
+8. Tests:
+   - `tests/backend/settings.test.sh`: the loop over design names, the expected `designs` list and the error message.
+   - `tests/shell/page.test.sh`: the design choices (labels, marks, key stepping).
+   - `tests/ui/sizes.test.sh` (with its table of expected places) and `tests/ui/position.test.sh`: the `for design in ...` loops.
+   - New wrappers: `controls-<name>.test.sh` and `page-<name>.test.sh` in `tests/ui/`, `alone-<name>.test.sh` (and `pointer-<name>.test.sh` if cards differ in shape) in `tests/shell/`.
 9. User docs: `docs/settings.md`, `docs/layer.md`, `README.md`.
 
 `tests/shell/settings.test.sh` fails if the lists of steps 3 and 4 differ.

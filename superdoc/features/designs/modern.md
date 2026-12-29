@@ -28,7 +28,7 @@ All of its numbers are in `shell/ui/ModernDesign.qml`, which switches features o
 
 This is the `light` setting, not `Design.light` (dark ink on a light ground, false here).
 
-- `shell/ui/Light.qml`, on the selected card only (`shell/Card.qml` loads it where `cardLight`). Buttons and rows get a still outline (`buttonRing`) instead. *Why:* commit `9b53f41`: the light is for the selected card alone, once, and nothing moves at rest.
+- `shell/ui/Light.qml`, on the selected card only (`shell/Card.qml` loads it where `cardLight`). Buttons get a still outline (`buttonRing`) instead; settings rows have only their own focus ring (`rowRingWidth`). *Why:* commit `9b53f41`: the light is for the selected card alone, once, and nothing moves at rest.
 - It plays once when **another** game becomes the selected one: `shell/Shelf.qml` sets `due`, and the card's light takes it. A new panel, setting, navigation mode or showing GameSnack again must not replay it. A press or start gives a quick one (`Card.flash`).
 - `circle` is one lap, drawn by `shell/ui/LightBand.qml` as gradients along eight parts of the outline (no custom shader). `glow` is rings which swell once. `still`, or `animations` off, is nothing.
 - **Do not add anything that keeps running**: the effect exists only while its animation runs (`Loader` `active: run.running`).

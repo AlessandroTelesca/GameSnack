@@ -5,7 +5,7 @@
 ## How it works
 
 - `shell/Session.qml:prepare` derives entries from the library plus `favorite`, `hidden`, `launches`, and `lastPlayed` (the later of the launcher's and ours). `shell/Session.qml:currentList` picks the list, `shell/Session.qml:show` publishes it. `entries` is replaced, never changed in place.
-- Categories: `all`, `favorites`, `recent` (20 latest), `source:<name>`, `hidden`. Only non-empty ones are listed; `hidden` is never in the bar. A vanished category falls back to `all`; the category is not saved.
+- Categories: `all`, `favorites`, `recent` (20 latest), `source:<name>`, `hidden`. `all` is always listed, the others only when not empty; `hidden` is never in the bar. A vanished category falls back to `all`; the category is not saved.
 - Default order: latest played, then title. A new source name goes into `shell/Session.qml:sourceNames`, or it sorts after the known ones.
 - **Search:** every typed word must be in the title, over all non-hidden games, whatever the category. `shell/Session.qml:fold` drops case, accents and apostrophes. Choosing a category ends the search.
 - Leaving navigation mode clears the search (`shell/Session.qml:endNav`). *Why:* nothing can edit it without the keyboard, and a shelf of results looks as if games were gone. After a launch it waits until the launch is over (`searchEnds`).
