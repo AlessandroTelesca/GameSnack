@@ -27,11 +27,16 @@ export GAMESNACK_DEBUG=1
 export QT_QPA_PLATFORM=wayland WAYLAND_DISPLAY=${WAYLAND_DISPLAY#"$XDG_RUNTIME_DIR/"}
 printf '{"output":"winit"}\n' >"$settings"
 
-# The programs are started by niri, which knows nothing of this test.
+# The programs are started by the user's systemd, which knows nothing of this
+# test but what GameSnack tells it. The game notes what it was given.
 cat >"$work/game" <<EOF
 #!/usr/bin/env bash
 (LC_ALL=C; printf '%q\n' "\$@") >>"\$0.argv"
 echo "\$\$" >>"\$0.pids"
+env -0 >"\$0.env"
+pwd >"\$0.cwd"
+read -r cgroup </proc/self/cgroup
+echo "\${cgroup##*/}" >>'$work/units'
 [[ ! -e '$work/delay' ]] || sleep "\$(<'$work/delay')"
 exec qs --path '$root/tests/shell/probe' >>'$probe_log' 2>&1
 EOF
@@ -49,10 +54,20 @@ stop_games() {
         fi
     done
 }
-trap 'stop_games; cleanup' EXIT
+# By their exact names, and only those of this test: a game in a session of its
+# own shares the unit of the test itself.
+stop_units() {
+    local unit
+    for unit in $(cat "$work/units" 2>/dev/null); do
+        [[ $unit != app-gamesnack-test_*.service ]] || systemctl --user stop "$unit" 2>/dev/null || true
+    done
+}
+: >"$work/units"
+trap 'stop_games; stop_units; cleanup' EXIT
 
 # Arguments that would not survive a shell, or a careless command line.
-args=("two words" 'a "double" quote' "a 'single' quote" -n --help -- 'back\slash' "\$HOME"
+args=("two words" 'a "double" quote' "a 'single' quote" -n --help -- 'back\slash' 'trailing\' "\$HOME"
+    '${X}' '$X' '$$' '%h' '%%' '%' ';' $'a\ttab\x01'
     "\$(touch $work/pwned)" "\`touch $work/pwned\`" "; touch $work/pwned; & | < >" '*' '~' 'a=b' '' $'two\nlines'
     'ünïcode ☃' --)
 (LC_ALL=C; printf '%q\n' "${args[@]}") >"$work/expected"
@@ -181,7 +196,61 @@ forget_launches() {
     rm -f -- "$state"
 }
 
-start
+# env_of NAME: as the game was given it; status 1 without it.
+env_of() {
+    local entry
+    while IFS= read -r -d '' entry; do
+        [[ $entry != "$1="* ]] || {
+            printf '%s' "${entry#*=}"
+            return
+        }
+    done <"$work/game.env"
+    return 1
+}
+
+# env_is NAME VALUE
+env_is() {
+    local got
+    got=$(env_of "$1") || die "the game did not get $1"
+    [[ $got == "$2" ]] || die "the game got $1=$(printf '%q' "$got"), not $(printf '%q' "$2")"
+}
+
+# env_without NAME...
+env_without() {
+    local name
+    for name; do
+        ! env_of "$name" >/dev/null || die "the game got $name=$(env_of "$name")"
+    done
+}
+
+# What systemd or bin/gamesnack give GameSnack's own process.
+private=(INVOCATION_ID=gs-private JOURNAL_STREAM=gs-private NOTIFY_SOCKET=/gs-private SYSTEMD_EXEC_PID=gs-private
+    MANAGERPID=gs-private MANAGERPIDFDID=gs-private MEMORY_PRESSURE_WATCH=gs-private
+    MEMORY_PRESSURE_WRITE=gs-private LISTEN_FDS=gs-private WATCHDOG_USEC=gs-private)
+no_private() {
+    local entry got
+    for entry in "${private[@]}"; do
+        got=$(env_of "${entry%%=*}") || continue
+        [[ $got != *gs-private* ]] || die "the game got GameSnack's own ${entry%%=*}"
+    done
+    env_without QS_DISABLE_CRASH_HANDLER QS_GS_OWN __QS_GS_OWN GAMESNACK_USER_QPA
+}
+
+# What is the user's: values which a careless command line would change, names
+# like those of the launch script, and one which systemd does not take.
+odd=$'two\nlines, $HOME ${X} %h %% "q" \\ \xc3\xbc'
+export GS_ODD=$odd p=user-p f=user-f name=user-name unit=user-unit GS_EMPTY="" GS_BINARY=$'\xff\xfe'
+
+for entry in "${private[@]}"; do
+    export "${entry?}"
+done
+export QS_GS_OWN=gs-private __QS_GS_OWN=gs-private
+# A value of the user's own, which GameSnack does not keep for itself.
+QT_QPA_PLATFORM="wayland;xcb" start
+for entry in "${private[@]}"; do
+    unset "${entry%%=*}"
+done
+unset QS_GS_OWN __QS_GS_OWN
 wait_for "the surface" surface_up
 came_on 0
 status_is '.games == 3 and .selected == 0 and .selectedId == "test:game"' || die "status: $("$cli" status)"
@@ -205,6 +274,38 @@ wait_for "the launch to be recorded once" recorded_once test:game
 toast_is '. == null' || die "a message after a start which worked"
 pid=$(pid_of game)
 [[ $(awk '{ sub(/.*\) /, ""); print $2 }' "/proc/$pid/stat") != "$app" ]] || die "the game is a child of GameSnack"
+
+# A unit of its own, under the name in the log.
+unit=$(tail -n 1 "$work/units")
+[[ $unit == app-gamesnack-test_game-+([0-9])-+([0-9]).service ]] || die "not in a unit of its own: $unit"
+logged "gamesnack: launch test:game (systemd unit $unit)" || die "the unit is not in the log"
+unit_shows() {
+    local got
+    got=$(systemctl --user show --property="$1" --value "$unit")
+    [[ $got == "$2" ]] || die "$1 of the unit is $got, not $2"
+}
+unit_shows Description 'GameSnack: -rf "$(false)" test:game'
+unit_shows Slice app.slice
+unit_shows Type exec
+unit_shows ExitType cgroup
+unit_shows OOMPolicy continue
+
+# This session, not the one the user manager knows; nothing of GameSnack's own.
+env_is WAYLAND_DISPLAY "$WAYLAND_DISPLAY"
+env_is XDG_RUNTIME_DIR "$XDG_RUNTIME_DIR"
+env_is NIRI_SOCKET "$NIRI_SOCKET"
+env_is XDG_CONFIG_HOME "$XDG_CONFIG_HOME"
+env_is PATH "$PATH"
+env_is QT_QPA_PLATFORM "wayland;xcb"
+env_without DISPLAY GS_BINARY
+env_is GS_ODD "$odd"
+env_is GS_EMPTY ""
+for name in p f name unit; do
+    env_is "$name" "user-$name"
+done
+no_private
+[[ $(<"$work/game.cwd") == "$HOME" ]] || die "started in $(<"$work/game.cwd")"
+unset GS_ODD p f name unit GS_EMPTY GS_BINARY
 close_games
 
 # Once a window has opened, the same game may be started again at once.
@@ -321,19 +422,19 @@ stop_games
 wait_for "the windows to close" probe_gone
 rm "$work/delay"
 
-# niri fails or hangs: one warning, no start to wait for, and the next activation
-# tries again. A fake stands in GameSnack's PATH.
-mkdir "$work/fake"
-cat >"$work/fake/niri" <<'FAKE'
+# systemd fails or hangs: one warning, no start to wait for, and the next
+# activation tries again. Never the other way instead: the first may have worked.
+mkdir "$work/fake" "$work/nomanager" "$work/stuck"
+cat >"$work/fake/systemd-run" <<'FAKE'
 #!/usr/bin/env bash
-[[ "$1 $2 $3" == "msg action spawn" ]] || exec "$REAL_NIRI" "$@"
 [[ $(<"$FAKE_DIR/mode") != hang ]] || exec -a "$FAKE_DIR/hung" sleep 30
 echo "Error: no such luck" >&2
 exit 1
 FAKE
-chmod +x "$work/fake/niri"
-export FAKE_DIR=$work/fake REAL_NIRI
-REAL_NIRI=$(command -v niri)
+printf '#!/bin/sh\nexit 1\n' >"$work/nomanager/systemctl"
+printf '#!/usr/bin/env bash\nexec -a %q sleep 30\n' "$work/fake/hung" >"$work/stuck/systemctl"
+chmod +x "$work/fake/systemd-run" "$work/nomanager/systemctl" "$work/stuck/systemctl"
+export FAKE_DIR=$work/fake
 printf '{"output":"winit"}\n' >"$settings"
 echo fail >"$work/fake/mode"
 : >"$log"
@@ -353,23 +454,24 @@ for attempt in 1 2; do
     press Return
     nav_ended activated
     wait_for "the warning" more_than $((attempt - 1)) "$log" "gamesnack: cannot launch test:game"
-    expect_failure '-rf "$(false)" test:game' "niri did not answer"
+    expect_failure '-rf "$(false)" test:game' "game could not be started"
     came_on "$seen"
     ((${EPOCHREALTIME/[.,]/} - since < 3000000)) || die "navigation mode waited for a failed launch"
 done
 (($(failures) == 2)) || die "expected one warning for each attempt"
-logged "cannot launch test:game: niri msg failed: Error: no such luck" || die "no reason in the warning"
+grep -qE 'cannot launch test:game: systemd unit app-gamesnack-test_game-[0-9-]+\.service failed: Error: no such luck' \
+    "$log" || die "no reason in the warning"
 
 echo hang >"$work/fake/mode"
 seen=$(keyboards)
 press Return
 nav_ended activated
-wait_for "the warning about a hang" logged "cannot launch test:game: niri did not answer"
+wait_for "the warning about a hang" logged "cannot launch test:game: no answer within 3 s (systemd unit"
 came_on "$seen"
 not_hung() { ! pgrep -f "$work/fake/hung" >/dev/null; }
 wait_for "the hung call to end" not_hung
 (($(failures) == 3 && $(launches test:game) == 0 && $(started game) == 6)) || die "after a hang"
-expect_failure '-rf "$(false)" test:game' "niri did not answer"
+expect_failure '-rf "$(false)" test:game' "starting game took too long"
 not_recorded test:game
 [[ $(listed) == '["test:game","test:empty","test:other"]' ]] || die "a failed start moved the games: $(listed)"
 expect_ui "a failed start left a start on its way" '.launching == ""'
@@ -387,16 +489,86 @@ toast_is '. == null' || die "a message over the settings page"
 sleep 4.5
 press Escape
 wait_for "the page to close" status_is '.settings | not'
-expect_failure '-rf "$(false)" test:game' "niri did not answer"
+expect_failure '-rf "$(false)" test:game' "starting game took too long"
 log_clean "gamesnack: cannot launch test:game"
 stop
 
-# No niri at all.
+# No user manager to talk to, or one which does not answer: a session of its own,
+# without GameSnack's descriptors. The game keeps running and does not hold the
+# lock. A fake systemctl stands in GameSnack's PATH.
+lock_free() {
+    bash "$root/systemd/check-free.sh" 2>/dev/null
+}
+session_of() {
+    awk '{ sub(/.*\) /, ""); print $4 }' "/proc/$1/stat"
+}
+alone() {
+    local fd pid=$1
+    [[ $(session_of "$pid") == "$pid" ]] || die "the game is not in a session of its own"
+    for fd in "/proc/$pid/fd/"*; do
+        [[ $(readlink "$fd") != */gamesnack.*.lock ]] || die "the game holds the lock"
+    done
+}
+# Fewer than the units recorded before: the game was in none of its own.
+units_before=$(grep -c '^app-gamesnack-' "$work/units")
+runs=6
+for manager in nomanager stuck; do
+    : >"$log"
+    app_path=$work/$manager:$PATH
+    printf '{"output":"winit","autoNavigation":false}\n' >"$settings"
+    forget_launches
+    for entry in "${private[@]}"; do
+        export "${entry?}"
+    done
+    export QS_GS_OWN=gs-private __QS_GS_OWN=gs-private GS_ODD=$odd
+    QT_QPA_PLATFORM="wayland;xcb" start
+    for entry in "${private[@]}"; do
+        unset "${entry%%=*}"
+    done
+    unset QS_GS_OWN __QS_GS_OWN GS_ODD
+    wait_for "the surface" surface_up
+    wait_for "the library" status_is '.games == 3'
+    selected_is test:game
+    nav_on
+    new_window
+    : >"$work/game.argv"
+    press Return
+    wait_for "the line about the fallback" logged "gamesnack: launch test:game (setsid, no systemd user manager)"
+    runs=$((runs + 1))
+    wait_started game "$runs"
+    wait_for "the window of the game" probe_focused
+    types "$manager"
+    cmp -s "$work/expected" "$work/game.argv" ||
+        die "arguments changed: $(diff "$work/expected" "$work/game.argv")"
+    env_is WAYLAND_DISPLAY "$WAYLAND_DISPLAY"
+    env_is QT_QPA_PLATFORM "wayland;xcb"
+    env_is GS_ODD "$odd"
+    env_without DISPLAY
+    no_private
+    [[ $(<"$work/game.cwd") == "$HOME" ]] || die "started in $(<"$work/game.cwd")"
+    pid=$(pid_of game)
+    alone "$pid"
+    for signal in TERM KILL; do
+        kill -"$signal" "$app"
+        wait "$app" || true
+        kill -0 "$pid" 2>/dev/null || die "the game ended with GameSnack (SIG$signal)"
+        lock_free || die "the lock is held after SIG$signal"
+        start
+        wait_for "the surface" surface_up
+    done
+    stop
+    stop_games
+    wait_for "the windows to close" probe_gone
+    (($(grep -c '^app-gamesnack-' "$work/units") == units_before)) || die "a unit after all"
+    log_clean "gamesnack: cannot launch test:game"
+done
+wait_for "the hung calls to end" not_hung
+
+# Neither systemd-run nor niri.
 mkdir "$work/bare"
-for tool in bash env qs readlink dirname flock mkdir setpriv; do
+for tool in bash env qs readlink dirname flock mkdir setpriv setsid timeout; do
     ln -s "$(command -v "$tool")" "$work/bare/$tool"
 done
-printf '{"output":"winit","autoNavigation":false}\n' >"$settings"
 : >"$log"
 app_path=$work/bare
 forget_launches
@@ -405,26 +577,52 @@ wait_for "the surface" surface_up
 wait_for "the library" status_is '.games == 3'
 selected_is test:game
 nav_on
+new_window
 press Return
-wait_for "the warning" logged "gamesnack: cannot launch test:game: niri not found"
-(($(failures) == 1)) || die "no niri: expected one warning"
-expect_failure '-rf "$(false)" test:game' "niri did not answer"
-not_recorded test:game
-log_clean "gamesnack: cannot launch test:game" "gamesnack: no event stream from niri" \
-    "gamesnack: nav: niri msg could not"
+wait_for "the line about the fallback" logged "gamesnack: launch test:game (setsid, no systemd user manager)"
+wait_started game $((runs + 1))
+wait_for "the window of the game" probe_focused
+wait_for "it to be recorded" recorded_once test:game
+log_clean "gamesnack: no event stream from niri" "gamesnack: nav: niri msg could not"
 stop
+stop_games
+wait_for "the windows to close" probe_gone
 
 # A program which cannot be run: a message, nothing recorded, the game keeps its
-# place and may be tried again at once. niri itself would not tell.
+# place and may be tried again at once.
 : >"$work/plain"
-mkdir "$work/folder" "$work/nirionly"
-# Found by niri alone, once its configuration says so below.
-cat >"$work/nirionly/gamesnack-niri-only" <<'EOF'
+mkdir "$work/folder" "$work/own" "$work/home"
+# Executable, but nothing can execute it.
+printf '#!/nonexistent/interpreter\n' >"$work/interp"
+# Found in GameSnack's PATH alone; the user manager does not know it.
+cat >"$work/own/gamesnack-own-only" <<'EOF'
 #!/bin/sh
 echo ran >>"$1"
 EOF
-chmod +x "$work/nirionly/gamesnack-niri-only"
-jq -n --arg work "$work" '
+# In the home directory, reached with "~/" and by a relative path.
+cat >"$work/home/tool" <<'EOF'
+#!/bin/sh
+pwd >"$1"
+EOF
+# What it was given, without opening a window.
+cat >"$work/envdump" <<EOF
+#!/bin/sh
+env -0 >'$work/game.env'
+: >'$work/dumped'
+EOF
+# Like a launcher which hands over and exits: the rest must go on.
+cat >"$work/forks" <<EOF
+#!/usr/bin/env bash
+read -r cgroup </proc/self/cgroup
+echo "\${cgroup##*/}" >>'$work/units'
+sleep 60 &
+echo "\$!" >>'$work/forked'
+exit "\$1"
+EOF
+chmod +x "$work/interp" "$work/own/gamesnack-own-only" "$work/home/tool" "$work/envdump" "$work/forks"
+: >"$work/forked"
+odd_id=$'test:../a b@c%h$x\'"\n-\xc3\xbc'
+jq -n --arg work "$work" --arg odd "$odd_id" '
     def entry($id; $title; $played; $launch):
         {id: ("test:" + $id), source: "test", title: $title, lastPlayed: $played, launch: $launch};
     [entry("gone"; "Gone"; 90; ["/nonexistent/program", "--flag"]),
@@ -435,7 +633,14 @@ jq -n --arg work "$work" '
      entry("relative"; "Relative"; 40; ["./gamesnack-no-such-program"]),
      entry("markup"; "<b>Bold</b> &amp;\u0007\n\u009btail"; 30; ["/nonexistent/<i>prog\u001b"]),
      entry("touch"; "In The Path"; 20; ["touch", $work + "/touched"]),
-     entry("only"; "Only Niri"; 10; ["gamesnack-niri-only", $work + "/only.ran"])]' \
+     entry("interp"; "No Interpreter"; 19; [$work + "/interp"]),
+     entry("only"; "Own Path"; 18; ["gamesnack-own-only", $work + "/only.ran"]),
+     entry("tilde"; "Tilde"; 17; ["~/tool", $work + "/tilde.cwd"]),
+     entry("dot"; "Dot"; 16; ["./tool", $work + "/dot.cwd"]),
+     entry("dump"; "Dump"; 15; [$work + "/envdump"]),
+     entry("forks"; "Forks"; 14; [$work + "/forks", "0"]),
+     entry("broken"; "Forks and Fails"; 13; [$work + "/forks", "1"]),
+     entry("odd"; "Odd\n\u0001 %h $HOME end\\"; 12; ["touch", $work + "/odd"]) | if .id == "test:odd" then .id = $odd else . end]' \
     >"$XDG_CACHE_HOME/gamesnack/library.json"
 all=$(jq -c 'map(.id)' "$XDG_CACHE_HOME/gamesnack/library.json")
 
@@ -465,9 +670,12 @@ fails() {
 
 printf '{"output":"winit"}\n' >"$settings"
 : >"$log"
-app_path=""
+app_path=$work/own:$PATH
 forget_launches
-start
+# With an X11 display, and no QT_QPA_PLATFORM of the user's own.
+unset QT_QPA_PLATFORM
+HOME=$work/home DISPLAY=:987 start
+export QT_QPA_PLATFORM=wayland
 wait_for "the surface" surface_up
 came_on 0
 selected_is test:gone
@@ -481,7 +689,9 @@ fails test:home "At Home" "gamesnack-no-such-program is not installed"
 fails test:relative "Relative" "gamesnack-no-such-program is not installed"
 # Plain text, without control characters.
 fails test:markup "<b>Bold</b> &amp;   tail" "<i>prog  is not installed"
-fails test:only "Only Niri" "gamesnack-niri-only is not installed"
+fails test:interp "No Interpreter" "interp could not be started"
+grep -qE 'cannot launch test:interp: systemd unit app-gamesnack-test_interp-[0-9-]+\.service failed: exit status' \
+    "$log" || die "no unit to look up in the warning"
 
 # From the results of a search: they go once the start has failed, the selection
 # stays and the message shows.
@@ -573,45 +783,67 @@ wait_for "it to be recorded" recorded_once test:touch
 # No window comes of it: navigation mode is back once the start no longer counts.
 came_on "$seen"
 
-# A program which niri alone finds is started: the configuration of the nested
-# niri, a copy of its own, gets a PATH.
-pid=${NIRI_SOCKET%.sock}
-config=$(tr '\0' '\n' <"/proc/${pid##*.}/cmdline" | grep -m1 -A1 -x -e -c | tail -n 1)
-[[ $config == */gamesnack-nested.*/config.kdl ]] || die "not the nested niri's configuration: $config"
-printf '\nenvironment {\n    PATH "%s"\n}\n' "$work/nirionly:$PATH" >>"$config"
-niri_has_it() {
-    niri msg action spawn -- /bin/sh -c 'command -v gamesnack-niri-only >/dev/null && : >"$1"' sh "$work/reloaded"
-    [[ -e $work/reloaded ]]
+# started_one ID: by the selection, and recorded. back_again: navigation mode
+# returns, as no window comes of it.
+started_one() {
+    select_game "$1"
+    seen=$(keyboards)
+    press Return
+    nav_ended activated
+    wait_for "the launch of $1" logged "gamesnack: launch $1 (systemd unit "
+    wait_for "it to be recorded" recorded_once "$1"
 }
-wait_for "niri to read its configuration" niri_has_it
-on=$(lines "$log" "cannot launch test:only:")
+back_again() {
+    came_on "$seen"
+}
+
 # The launches above held the games in their places.
-select_game test:only
-press Return
-wait_for "the program only niri has" test -s "$work/only.ran"
-wait_for "the line about the launch" logged "gamesnack: launch test:only"
-wait_for "it to be recorded" recorded_once test:only
-(($(lines "$log" "cannot launch test:only:") == on)) || die "a program niri finds was refused"
+started_one test:only
+wait_for "the program only GameSnack's PATH has" test -s "$work/only.ran"
 (($(lines "$work/only.ran" ran) == 1)) || die "started more than once"
-[[ -z $(compgen -G "$XDG_RUNTIME_DIR/gamesnack-found.*") ]] || die "answers of niri were left behind"
+back_again
+for name in tilde dot; do
+    started_one "test:$name"
+    wait_for "the program in the home directory" test -s "$work/$name.cwd"
+    [[ $(<"$work/$name.cwd") == "$work/home" ]] || die "$name started in $(<"$work/$name.cwd")"
+    back_again
+done
+
+started_one test:dump
+wait_for "what it was given" test -e "$work/dumped"
+env_is DISPLAY :987
+env_is HOME "$work/home"
+env_is PATH "$work/own:$PATH"
+env_without QT_QPA_PLATFORM GAMESNACK_USER_QPA QS_DISABLE_CRASH_HANDLER
+back_again
+
+# The process which was started has ended, well or not; what it left goes on.
+forks=0
+for name in forks broken; do
+    started_one "test:$name"
+    forks=$((forks + 1))
+    wait_for "the process left behind" more_than $((forks - 1)) "$work/forked" ""
+    child=$(tail -n 1 "$work/forked")
+    sleep 1
+    kill -0 "$child" 2>/dev/null || die "$name: what the launcher left behind was killed"
+    unit=$(tail -n 1 "$work/units")
+    systemctl --user is-active --quiet "$unit" || die "$name: the unit is over: $unit"
+    systemctl --user stop "$unit"
+    back_again
+done
+
+# An id with all sorts of characters: a unit name of its own all the same.
+select_game_odd() {
+    local index
+    index=$(debug view | grep -m1 '^{' | jq --arg id "$odd_id" '.ids | index($id)')
+    [[ $index == [0-9]* ]] || die "the odd id is not listed: $(debug view)"
+    debug select "$index" >/dev/null
+    wait_for "it to be selected" status_is ".selectedId == $(jq -nc --arg id "$odd_id" '$id')"
+}
+select_game_odd
+press Return
+nav_ended activated
+wait_for "the program of the odd id" test -e "$work/odd"
+wait_for "its unit in the log" logged "(systemd unit app-gamesnack-test_a_b_c_h_x_-"
 log_clean "gamesnack: cannot launch"
 stop
-
-# niri fails or hangs while it is asked about a name: the same message as ever,
-# and nothing stays behind.
-app_path=$work/fake:$PATH
-for mode in fail hang; do
-    echo "$mode" >"$work/fake/mode"
-    : >"$log"
-    forget_launches
-    start
-    wait_for "the surface" surface_up
-    select_game test:bare
-    press Return
-    warned test:bare 1
-    expect_failure "Bare Name" "niri did not answer"
-    wait_for "the hung calls to end" not_hung
-    not_recorded test:bare
-    log_clean "gamesnack: cannot launch test:bare"
-    stop
-done

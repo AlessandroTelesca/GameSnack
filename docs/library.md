@@ -37,7 +37,7 @@ This adds any program; emulated games are added this way, with the emulator and
 ROM as the command. The command is run as given, without a shell. A relative path
 of the program is saved as a full one, but other arguments are not changed, so
 give file names there in full. A program named without a path is looked up in
-niri's `PATH`.
+GameSnack's `PATH`, which as a service is that of the systemd user manager.
 
 An installed application is added by its desktop id or `.desktop` file. Its name
 and, if it is a large enough image file, its icon become title and cover unless
