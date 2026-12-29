@@ -27,7 +27,7 @@ Needs `build/gamesnack-pad` (SDL3) and a supported [compositor](../compositors/a
 
 | Config key | Default | Meaning |
 | --- | --- | --- |
-| `buttons` | A accept, B back, X details, Y favorite, LB/RB category, Start settings, Guide nav | button to action; only the differences are stored. D-pad and stick are fixed; `accept`, `back`, `settings` must stay on some button |
+| `buttons` | A accept, B back, X details, Y favorite, LB/RB category, Start settings, Guide nav | button to action; entries override the defaults. D-pad and stick are fixed; `accept`, `back`, `settings` must stay on some button |
 
 ## Related links
 

@@ -31,7 +31,7 @@ Tests: `tests/shell/keys.test.sh`, `tests/shell/focus.test.sh`, `tests/shell/out
 
 ## Using it
 
-`gamesnack nav` (`on`, `off`) from a shell or a hotkey; the search button also turns it on. Key table: [usage](../../../docs/usage.md#navigation-mode); per-state detail: [Keys](../../../docs/layer.md#keys). It ends on Escape, `nav off`, a launch, a click elsewhere, a window or workspace change, a lost output or putting GameSnack away. `nav` brings a put-away GameSnack back first (`shell/shell.qml:setNav`).
+`gamesnack nav` (toggles; or `on`, `off`) from a shell or a hotkey; the search button also turns it on. Key table: [usage](../../../docs/usage.md#navigation-mode); per-state detail: [Keys](../../../docs/layer.md#keys). It ends on Escape, `nav off`, a launch, a click elsewhere, a window or workspace change, a lost output or putting GameSnack away. `nav` brings a put-away GameSnack back first (`shell/shell.qml:setNav`).
 
 ## Related links
 
