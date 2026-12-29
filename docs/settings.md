@@ -112,9 +112,10 @@ that one stays selected. Pressing or starting a card gives a short, quick one.
 With `animations` off all are as **Still**. None of them draws anything once it
 has ended.
 
-Buttons, categories, tabs and settings rows have no light: under the pointer or
-with the focus they have a plain still outline in the accent colour, which
-stands a little off a button filled with it.
+Buttons, categories, tabs and settings rows have no light. Under the pointer or
+with the focus a button, category or tab has a plain still outline in the accent
+colour, which stands a little off one filled with it; a settings row has a focus
+ring of its own.
 
 `pulse` and `breathe`, which older versions have written, are read as `glow`.
 

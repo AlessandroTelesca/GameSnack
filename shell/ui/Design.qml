@@ -164,7 +164,7 @@ QtObject {
     property real peekOpacity: 0.35
     property bool peekBefore: false
     // The selected cover is a wide card with the art and the logo of the game,
-    // drawn by WideCover.qml; the facts above are then pills without the logo.
+    // drawn by WideCover.qml; the facts above are then one pane, without the logo.
     property bool wideCard: false
     // How far a cover is turned while it moves, in degrees.
     property real coverTilt: 0

@@ -7,7 +7,7 @@ Measured and tested with niri 26.04 and Quickshell 0.2.1.
 | Namespace | Exists | Size | Input | Keyboard interactivity |
 |---|---|---|---|---|
 | `gamesnack` | while the configured output is connected, unless [put away](#put-away) | the output, minus what bars reserve | the visible covers and controls, or the [settings page](#the-settings-page) alone | always `none` |
-| `gamesnack-keys` | only during navigation mode | 1 x 1, top left | none | `on-demand` when asked for, `exclusive` in automatic mode |
+| `gamesnack-keys` | only during navigation mode | 1 x 1, top left | none | `on-demand` when asked for; in automatic mode `exclusive` on niri, `on-demand` on Mango |
 | `gamesnack-handle` | while [put away](#put-away), on the configured output | 20 px wide at the right edge, about a tenth of the height | all of it | always `none` |
 
 All are layer-shell surfaces on the bottom layer with exclusive zone 0. There
@@ -46,9 +46,9 @@ title and facts, then the buttons; the hints stay at the bottom edge. See
 |---|---|
 | Category bar | the search button, then one chip for each entry of `Session.categories` with its count, the current one marked. A click selects, the wheel over it steps. If not all fit, two arrows step round and the bar scrolls so that the current one is in sight. Without a real choice (`All` alone, or `All` and one source with the same games) only the search button is shown |
 | Search field | takes the place of the bar while the field is open or a search is on; `×` clears and closes. Its text comes from the key surface |
-| Facts (`i`, or `I`) | title, source, last played (date), playtime, starts from GameSnack if any, and buttons for favorite and hide (D16). It follows the selection. Right of the facts line; in a narrow or portrait window in its place. Where a low window cuts its height, the title takes one line and all moves closer, so that the buttons stay whole |
+| Facts (`i`, or `I`) | title, source, last played (date), playtime, starts from GameSnack if any, and buttons for favorite and hide. It follows the selection. Right of the facts line; in a narrow or portrait window in its place. Where a low window cuts its height, the title takes one line and all moves closer, so that the buttons stay whole |
 | Favorite mark | a star on the cover and before the facts line |
-| Hidden | a message with `Undo`, `All hidden` (if there is room) and `×`, in the row of the bar if there is room, else at the top, for 20 s after the last change to it. Several hidden games come back one by one. `All hidden` opens the list in the [settings page](#the-settings-page), which afterwards is the only way to bring a game back |
+| Hidden | a message with `Undo`, `All hidden` (if there is room) and `×`, in the row of the bar if there is room, else at the top (with `cardPosition` `top`, at the bottom above the hints), for 20 s after the last change to it. Several hidden games come back one by one. `All hidden` opens the list in the [settings page](#the-settings-page), which afterwards is the only way to bring a game back |
 | Could not start | after a [start which failed](#the-library-scanning-and-launching): `Could not start <title>`, the reason under it and `×`, where the message about hiding goes, for 10 s |
 | Settings | the gear in the row of the bar, left of the arrow, also with no games |
 | Put away | the arrow pointing right, outermost in the row of the bar, beside the gear and of its size: [puts GameSnack away](#put-away) |
@@ -178,8 +178,9 @@ keyboard away from an on-demand key surface, and Qt cancels the click. Hence
   this only if nothing was started.
 
 A click beside the controls goes to what is below and ends a session asked for,
-as before. In automatic mode the exclusive surface keeps the keyboard anyway,
-and nothing is remapped.
+as before. In automatic mode on niri the exclusive surface keeps the keyboard
+anyway, and nothing is remapped. On Mango, which does not give the keys back by
+itself, `KeyGrabber` maps its surface anew then too.
 
 Navigation mode is either asked for (`gamesnack nav`) or turns itself on, see
 [Automatic mode](#automatic-mode). Asked for, in order:
@@ -220,11 +221,12 @@ them.
 
 While GameSnack's output is the focused one and shows a workspace without
 windows, navigation mode is on without being asked for. `AutoNav.qml` decides
-that from niri's event stream and the `autoNavigation` setting (default
-`true`). It **never moves the focus**: it makes no `niri msg` call, so with the
-user on another output nothing happens. It also works at start-up.
+that from the [compositor's adapter](#compositors) and the `autoNavigation`
+setting (default `true`). It **never moves the focus**: it only reads where the
+focus is, so with the user on another output nothing happens. It also works at
+start-up.
 
-The difference is the key surface, which asks for `exclusive` focus. On the
+The difference is the key surface. On niri it asks for `exclusive` focus. On the
 bottom layer niri honours that only while no window has the focus, which is the
 condition of the mode, and it does the rest by itself:
 
@@ -236,6 +238,9 @@ condition of the mode, and it does the rest by itself:
 - in the overview the keys are niri's, and they come back afterwards;
 - losing the keyboard therefore does not end the mode, and there is no 1 s
   "no focus" timeout.
+
+On Mango the surface stays `on-demand`, and GameSnack fetches the keys back
+itself, see [Mango's event streams](#mangos-event-streams).
 
 | Starts it | Ends it | Stays off until |
 |---|---|---|
@@ -279,7 +284,7 @@ dropped, checked again for every line:
 
 - GameSnack's surface is shown (the configured output is there, and it is not
   [put away](#put-away));
-- niri's event stream is connected;
+- the compositor's event stream is connected;
 - no window has the focus, or navigation mode is on;
 - no launch is on its way (`launchingId`).
 
@@ -306,8 +311,8 @@ screen, an exclusive popup) the mode ends after 1 s and the hold is back.
 `repeat` acts only while the `press` that began it has acted: a direction held
 since before the keyboard came back does nothing until pressed again.
 
-niri's news of a new window and a line of the helper come by different pipes.
-What starts a game or takes the keyboard (A on the covers, guide, start)
+The compositor's news of a new window and a line of the helper come by different
+pipes. What starts a game or takes the keyboard (A on the covers, guide, start)
 therefore waits 100 ms and looks again.
 
 ### Buttons
@@ -362,9 +367,9 @@ It runs under `setpriv --pdeathsig`, as it inherits the lock of
 - A pad does not count as input for the compositor: an idle daemon may blank or
   lock the screen while one browses, and A still acts while the monitors are
   merely powered off.
-- "The desktop has the focus" is niri's word. A game which reads the pad without
-  having the focus (on another monitor, with the pointer or keyboard moved to the
-  empty desktop) also moves GameSnack, and A there starts a game.
+- "The desktop has the focus" is the compositor's word. A game which reads the
+  pad without having the focus (on another monitor, with the pointer or keyboard
+  moved to the empty desktop) also moves GameSnack, and A there starts a game.
 - GameSnack only reads the pad; whatever else listens to it, such as Steam on
   its guide button, reacts too.
 
@@ -626,8 +631,8 @@ repeated in `Theme`.
 **Another design** is a file `ui/<Name>Design.qml` with a `Design` at its root
 which sets the properties and redeclares the functions it does differently. It
 must not use `Theme`. Then: an instance and a case of `style` in `Theme.qml`, its
-name in `designs` of `Settings.qml` and of `settings.sh` (with the message
-there), an option in `PaneDisplay.qml`, and the docs and tests.
+name in `designs` of `Settings.qml` and of `settings.sh`, an option in
+`PaneDisplay.qml`, and the docs and tests.
 
 | For | |
 |---|---|
@@ -658,8 +663,8 @@ effect, reads and follows the three files (see
 [Designs](settings.md#designs)), and `ui/Dms.js` checks them:
 
 - A colour must be `#rrggbb`. If one which is used is missing or not one, or
-  text could not be read in them (under 4.5:1), all of that mode are replaced by
-  the baseline colours of Material 3.
+  text could not be read in them (under 4.5:1, or 3:1 for `on_primary` on
+  `primary`), all of that mode are replaced by the baseline colours of Material 3.
 - Numbers are cut to their range (`cornerRadius` 0 to 32, `fontScale` 0.75 to
   1.5), others take their default. A font which is not installed is tried
   without ` Variable`, then Inter and the others.
@@ -1309,7 +1314,10 @@ works.
 
 ## Testing
 
-`tests/run.sh` runs everything in a nested niri: `tests/shell/` has the layer,
+`tests/run.sh` runs every `tests/**/*.test.sh`. It starts no compositor itself:
+each test does what it needs. `tests/shell/` and `tests/ui/` run in a nested niri
+(but for `shell/typed`, which needs none, and `shell/monitor`, in a headless sway
+of its own), and `tests/mango/` in a headless Mango. `tests/shell/` has the layer,
 focus, keys, pointer, output, automatic mode, scanner and launch tests
 (`tests/ui/controls.test.sh` has the pointer on the controls, narrow and
 portrait windows and the starting sign). They run with

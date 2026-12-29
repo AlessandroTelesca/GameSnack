@@ -20,7 +20,7 @@ Item {
     property int factSize
 
     // Where the selected card is wide it carries the logo, and only the facts
-    // are here, each on a pill of its own.
+    // are here, in one pane with a column for each.
     readonly property bool pilled: Theme.style.wideCard
     readonly property bool usesLogo: !pilled && logo.usable
     readonly property alias title: title.text
