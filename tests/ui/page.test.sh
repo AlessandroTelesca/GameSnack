@@ -411,7 +411,7 @@ for shape in "whole $out_width $out_height" "portrait $((out_height * 9 / 16)) $
     "low 800 450"; do
     read -r mode w h <<<"$shape"
     window "$w" "$h"
-    for size in 0.8 1.3; do
+    for size in 0.7 1.5; do
         configure "\"cardSize\":$size"
         sleep 0.3
         everything "$mode, covers $size"

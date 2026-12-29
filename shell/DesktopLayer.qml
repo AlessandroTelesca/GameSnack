@@ -82,7 +82,7 @@ PanelWindow {
                     trial: window.trial
                     own: window.own
                     controller: window.controller
-                    rowTop: shelf.rowTop
+                    rowEdge: shelf.pageEdge
                 }
             }
         }

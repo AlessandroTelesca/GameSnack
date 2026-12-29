@@ -3,10 +3,13 @@ import QtQuick.Effects
 import QtQuick.Shapes
 
 // The light of the design "modern" on a button or a cover: a soft still glow
-// for as long as it is selected, and a light which runs once round its edge when
-// it becomes so, quicker, brighter and with a flash when it does something.
-// Nothing of it moves at rest, and only the still glow is there without
-// animations.
+// for as long as it is selected, and, as "light" of the settings has it
+// ("way"): "circle", a light which runs once round its edge when it becomes so;
+// "pulse", a glow round the whole edge which swells twice instead; "breathe",
+// that glow going softly up and down for as long as it is selected; or "still",
+// nothing more. Each is quicker or brighter, with a flash, when it does
+// something. Only "breathe" moves at rest, and only the still glow is there
+// without animations.
 Item {
     id: light
 
@@ -32,6 +35,23 @@ Item {
     // How far the light reaches beyond the outline.
     readonly property int reach: Math.ceil(12 * thin) + 6
 
+    readonly property string way: Theme.animations ? Theme.lightStyle : "still"
+    // On a cover rather than a button.
+    readonly property bool cover: button?.quiet ?? false
+    // Selected with the input on it, shown and not covered: what may breathe. One
+    // of them does (Theme.breather).
+    readonly property bool breathable: way === "breathe" && Theme.awake && held && !button.resting
+        && visible && width > 0
+    readonly property bool breathing: breathable && Theme.breather === light
+    // A breath takes 3 s, in steps of a thirtieth of a second: no more frames
+    // than a slow change needs, whatever the monitor can do.
+    readonly property int breathSteps: Math.round(3000 * Theme.lightSlow / 33)
+    property int breathStep: 0
+    // Of the glow of "pulse" and "breathe", from 0 to 1.
+    readonly property real level: breathing
+        ? 0.18 + 0.82 * (0.5 + 0.5 * Math.cos(2 * Math.PI * breathStep / breathSteps))
+        : way === "pulse" && run.running ? swell(phase) : 0
+
     property bool armed: false
     property bool fast: false
     // From 0 to 1 in a lap.
@@ -50,7 +70,8 @@ Item {
     }
 
     function lap(quick: bool): void {
-        if (!Theme.animations || button === null || !visible || width <= 0) return;
+        // Where nothing is to run on arrival, a press still has its flash.
+        if (way === "still" || (way === "breathe" && !quick) || button === null || !visible || width <= 0) return;
         // Not made slower by what follows from a press, nor started again by
         // it: the press and what it does are one.
         if (fast && run.running && (!quick || phase < 0.6)) return;
@@ -70,10 +91,23 @@ Item {
         run.stop();
     }
 
+    // Of "pulse" along "phase": two swells, the second weaker, or for a press one
+    // which is brighter.
+    function swell(at: real): real {
+        if (fast) return Math.sin(Math.PI * at);
+        const wave = Math.sin(2 * Math.PI * at);
+        return (at < 0.5 ? 0.85 : 0.6) * wave * wave;
+    }
+
     // A button which comes into being selected is not one which becomes so.
-    Component.onCompleted: Qt.callLater(() => light.armed = true)
+    Component.onCompleted: {
+        Theme.breathes(light, breathable);
+        Qt.callLater(() => light.armed = true);
+    }
 
     onLitChanged: if (armed && !lit && !fast) halt()
+    onWayChanged: halt()
+    onBreathableChanged: Theme.breathes(light, breathable)
 
     Connections {
         target: light.button
@@ -106,18 +140,40 @@ Item {
         property: "phase"
         from: 0
         to: 1
-        duration: (light.fast ? 440 : light.button?.quiet ? 900 : 760) * Theme.lightSlow
-        easing.type: light.fast ? Easing.OutSine : Easing.InOutSine
+        duration: (light.way === "pulse" ? (light.fast ? 520 : light.cover ? 1600 : 1400)
+            : light.fast ? 440 : light.cover ? 900 : 760) * Theme.lightSlow
+        easing.type: light.way === "pulse" ? Easing.Linear : light.fast ? Easing.OutSine : Easing.InOutSine
         onRunningChanged: Theme.style.lightsRunning += running ? 1 : -1
     }
 
+    // A cover has a coloured shadow of its own, which breathes along.
+    Binding {
+        target: light.button
+        property: "breath"
+        value: light.breathing ? light.level : 1
+        when: light.button !== null
+    }
+
     // Also one which goes in the middle of its lap.
-    Component.onDestruction: if (run.running) run.stop()
+    Component.onDestruction: {
+        if (run.running) run.stop();
+        Theme.breathes(light, false);
+    }
+
+    Timer {
+        interval: 33
+        repeat: true
+        running: light.breathing
+        // Each time from its brightest, so that it is seen at once.
+        onRunningChanged: light.breathStep = 0
+        onTriggered: light.breathStep = (light.breathStep + 1) % light.breathSteps
+    }
 
     // The still glow: an edge and what spills from it.
     Item {
         anchors.fill: parent
-        opacity: light.held ? 1 : 0
+        // While it breathes the whole glow is what goes up and down.
+        opacity: light.held && !light.breathing ? 1 : 0
         visible: opacity > 0
 
         Behavior on opacity {
@@ -170,8 +226,55 @@ Item {
     Loader {
         anchors.fill: parent
         anchors.margins: -light.reach
-        active: run.running
+        active: run.running && light.way === "circle"
         sourceComponent: comet
+    }
+
+    // The glow of "pulse" and "breathe". Only its opacity moves: nothing of it is
+    // made or blurred anew for a frame.
+    Loader {
+        anchors.fill: parent
+        active: light.breathing || (light.way === "pulse" && run.running)
+        opacity: light.level
+        sourceComponent: glow
+    }
+
+    // An edge, and rings outside it which grow fainter.
+    Component {
+        id: glow
+
+        Item {
+            id: halo
+
+            // Wide and strong on a cover, to be seen from across a room.
+            readonly property int rings: 14
+            readonly property int step: Math.max(1, Math.round((light.cover
+                ? Math.min(16 * light.thin, light.height * 0.08)
+                : Math.min(9 * light.thin, light.height * 0.35)) / rings))
+
+            Repeater {
+                model: halo.rings
+
+                Rectangle {
+                    required property int index
+                    anchors.fill: parent
+                    anchors.margins: -(index + 1) * halo.step
+                    radius: light.radius + (index + 1) * halo.step
+                    color: "transparent"
+                    border.width: halo.step
+                    border.color: Qt.alpha(light.colour, 0.9 * Math.pow(1 - index / halo.rings, 1.5))
+                }
+            }
+
+            // Paler than the ring of a cover, or it would be lost on that.
+            Rectangle {
+                anchors.fill: parent
+                radius: light.radius
+                color: "transparent"
+                border.width: Math.round(2 * light.thin)
+                border.color: Qt.tint(light.colour, "#66ffffff")
+            }
+        }
     }
 
     // The sides and corners of an outline for a band of a width, clockwise from

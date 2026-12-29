@@ -134,16 +134,42 @@ for name in autoNavigation onlineArtwork animations; do
     ok "{\"$name\": true}"
     ok "{\"$name\": false}"
 done
-for value in 0.79 1.31 0 -1 '"1"' 1e999 true '[1]'; do
-    refused 65 cardSize "{\"cardSize\": $value}"
+for name in cardSize selectedSize; do
+    for value in 0.69 1.51 0 -1 '"1"' 1e999 true '[1]'; do
+        refused 65 "$name" "{\"$name\": $value}"
+    done
+    has "what it must be" "$err" "$name must be a number from 0.7 to 1.5"
+    for value in 0.7 1 1.5; do
+        ok "{\"$name\": $value}"
+        eq "$name $value" "$value" "$(content ".$name")"
+    done
 done
-for value in 0.8 1 1.3; do
-    ok "{\"cardSize\": $value}"
+ok '{"selectedSize": null}'
+eq "selectedSize removed with null" false "$(content 'has("selectedSize")')"
+for value in '"glow"' '"Circle"' '""' 1 true '[]'; do
+    refused 65 light "{\"light\": $value}"
 done
+has "what it must be" "$err" "light must be circle, pulse, breathe or still"
+for value in pulse breathe still circle; do
+    ok "{\"light\": \"$value\"}"
+    eq "light $value" "\"$value\"" "$(content .light)"
+done
+ok '{"light": null}'
+eq "light removed with null" false "$(content 'has("light")')"
 for value in '"neon"' '"DMS"' '""' 1 true '[]'; do
     refused 65 design "{\"design\": $value}"
 done
 has "what it must be" "$err" "design must be dms, classic or modern"
+for value in '"left"' '"Top"' '""' 0 -1 true '[]'; do
+    refused 65 cardPosition "{\"cardPosition\": $value}"
+done
+has "what it must be" "$err" "cardPosition must be bottom or top"
+for value in top bottom; do
+    ok "{\"cardPosition\": \"$value\"}"
+    eq "cardPosition $value" "\"$value\"" "$(content .cardPosition)"
+done
+ok '{"cardPosition": null}'
+eq "cardPosition removed with null" false "$(content 'has("cardPosition")')"
 for value in dms modern classic; do
     ok "{\"design\": \"$value\"}"
     eq "design $value" "\"$value\"" "$(content .design)"
@@ -426,6 +452,11 @@ eq "defaults" '["DP-2",true,true,"","dms",1,0.5,true,{},"accept","back"]' \
     "$(jq -c '.defaults | [.output, .autoNavigation, .onlineArtwork, .steamGridDbKey, .design, .cardSize, .backdrop,
         .animations, .sources, .buttons.a, .buttons.b]' <<<"$out")"
 eq "designs" '["dms","classic","modern"]' "$(jq -c .designs <<<"$out")"
+eq "lights" '["circle","pulse","breathe","still"]' "$(jq -c .lights <<<"$out")"
+eq "new defaults" '[null,"bottom","circle"]' "$(jq -c '.defaults | [.selectedSize, .cardPosition, .light]' <<<"$out")"
+eq "positions" '["bottom","top"]' "$(jq -c .positions <<<"$out")"
+eq "ranges" '{"cardSize":[0.7,1.5],"selectedSize":[0.7,1.5],"backdrop":[0,1]}' \
+    "$(jq -c .ranges <<<"$out")"
 run bash "$settings_sh"
 eq "no command" 64 "$status"
 run bash "$settings_sh" set check

@@ -30,6 +30,11 @@ Rectangle {
     readonly property int padding: Math.round(textSize * (kind === "field" ? 0.4 : Theme.style.rowPadding))
     // Of the line with the label; it does not change with the focus.
     readonly property int lineHeight: Math.round(smallSize * 2.05)
+    // Choices which do not fit beside the label, with room for "Reset", stand
+    // below it, as many on a line as fit.
+    readonly property bool wrapped: kind === "choice"
+        && label.implicitWidth + choice.implicitWidth + reset.implicitWidth + 3 * Math.round(textSize * 0.6)
+            > column.width
 
     // A button which is the whole row looks like one without the focus, too.
     readonly property bool plate: kind === "button" && (spec.action ?? "") === ""
@@ -222,33 +227,13 @@ Rectangle {
                     }
                 }
 
-                // One of a few: side by side, the current one marked.
-                Row {
-                    id: choice
+                // The choices, where they fit on this line.
+                Item {
+                    id: beside
                     anchors.verticalCenter: parent.verticalCenter
-                    visible: row.kind === "choice"
-                    opacity: row.usable ? 1 : 0.6
-                    spacing: Math.round(row.textSize * 0.3)
-
-                    Repeater {
-                        id: options
-                        model: row.kind === "choice" ? row.spec.options.length : 0
-
-                        Chip {
-                            required property int index
-                            readonly property var option: row.spec.options?.[index] ?? null
-                            role: "segment"
-                            textSize: row.smallSize
-                            text: option?.label ?? ""
-                            marked: option !== null && option.value === row.spec.value
-                            activateOnPress: true
-                            onTouched: row.page.session.keysTaken()
-                            onActivated: {
-                                row.page.select(row.modelData, false);
-                                if (row.usable) row.spec.set(option.value);
-                            }
-                        }
-                    }
+                    visible: row.kind === "choice" && !row.wrapped
+                    width: choice.width
+                    height: choice.height
                 }
 
                 // A switch: a knob which is at the right and lit when on.
@@ -281,6 +266,43 @@ Rectangle {
                             color: Theme.text
                             size: Math.round(parent.width * 0.7)
                         }
+                    }
+                }
+            }
+        }
+
+        Item {
+            id: below
+            visible: row.wrapped
+            width: parent.width
+            height: choice.height
+        }
+
+        // One of a few: side by side, the current one marked. In the line of the
+        // label where that has room, else in one of its own (see "wrapped").
+        Row {
+            id: choice
+            parent: row.wrapped ? below : beside
+            visible: row.kind === "choice"
+            opacity: row.usable ? 1 : 0.6
+            spacing: Math.round(row.textSize * 0.3)
+
+            Repeater {
+                id: options
+                model: row.kind === "choice" ? row.spec.options.length : 0
+
+                Chip {
+                    required property int index
+                    readonly property var option: row.spec.options?.[index] ?? null
+                    role: "segment"
+                    textSize: row.smallSize
+                    text: option?.label ?? ""
+                    marked: option !== null && option.value === row.spec.value
+                    activateOnPress: true
+                    onTouched: row.page.session.keysTaken()
+                    onActivated: {
+                        row.page.select(row.modelData, false);
+                        if (row.usable) row.spec.set(option.value);
                     }
                 }
             }

@@ -33,7 +33,13 @@ at start-up, or when the list changes.
 
 From the bottom: the row of covers, above it the category bar, then the play
 button with the button for the facts, then logo or title and one line of facts.
-Sizes follow the window, those of the covers also `cardSize`.
+Sizes follow the window, those of the covers also `cardSize` and
+`selectedSize` (see [Settings](#settings-settingsjson)).
+
+With `cardPosition` at `top` it is turned over. From the top: the covers, the
+line under them, the category bar, then logo or title and facts, then the
+buttons; the hints stay at the bottom edge. See `cardPosition` under
+[Settings](#settings-settingsjson).
 
 | Control | |
 |---|---|
@@ -362,8 +368,8 @@ It runs under `setpriv --pdeathsig`, as it inherits the lock of
 
 A panel on the `gamesnack` surface (`ui/SettingsPage.qml`, loaded only while it
 is open), never a window. At the right of a wide window; in a tall one it stands
-on the covers. The shelf stays in sight around it, so that cover size and
-wallpaper show as they change. The page is as wide as its sections need to
+on the covers, or hangs below them where they are at the top. The shelf stays in sight around it, so that the sizes
+of the covers and the wallpaper show as they change. The page is as wide as its sections need to
 stand on one line, where the window has that room; in the design `classic` they
 wrap. While it is open the shelf takes no key, button
 or click, and shows no facts, message or hints of its own.
@@ -378,8 +384,9 @@ the facts, the search and the selection. Navigation mode stays on. Whatever ends
 navigation mode (a window, a click elsewhere, `nav off`, the output gone) closes
 the page.
 
-Sections: **Display** (monitor, cover size, how much of the wallpaper shows,
-animations), **Behavior** (`autoNavigation`), **Launchers** (on or off, with
+Sections: **Display** (monitor, design and its light, the two sizes of the
+covers, how much of the wallpaper shows, animations), **Behavior**
+(`autoNavigation`), **Launchers** (on or off, with
 the number of games shown and hidden), [**Your games**](#your-games), **Hidden
 games** (`Show again`), **Online pictures** (on or off, and the key for
 SteamGridDB), [**Controller**](#controller) (what the gamepad's buttons do).
@@ -595,7 +602,7 @@ there), an option in `PaneDisplay.qml`, and the docs and tests.
 |---|---|
 | colours | all are properties; with alpha for what is see-through. `light` says that the ink is dark, which `Logo.qml` and the generated covers follow |
 | shapes | `radius(role, height, textSize)`, `coverRadius`, `chipFill`, `chipInk`, `chipEdge` and the sizes of switch, slider and field |
-| sizes of covers | `coverScale(offset)`, a factor for the cover that many places from the selected one. The row is laid out from it, and takes as many covers as fit, at most `coverPlaces`. The selected one (0) has to be the largest: the focus ring, the room above the row and the size at which art is read follow from it. Covers have the shape `coverAspect`, widened by `coverStretch(offset)` |
+| sizes of covers | `coverScale(offset)`, a factor for the cover that many places from the selected one, of the plain size which the settings give it (`selectedSize` for 0, `cardSize` for the others). The row is laid out from it, and takes as many covers as fit, at most `coverPlaces`. In the design the selected one (0) has to be the largest, and 1 the largest of the others: the focus ring, the height of the row and the room above it follow from these. Covers have the shape `coverAspect`, widened by `coverStretch(offset)` |
 | the row | `coverGap`, `coverLift` (0 stands on the floor, 1 lifts the small ones to the top of the selected one), `coverFade(offset)`, `coverShade(offset)`, `coverLead` (covers kept before the selected one while keys or wheel step, -1 for scrolling only as needed), `peekOpacity`, `peekBefore` and `peekCut` (the one after the row is cut by the window's edge), `coverTilt`, `moveTime`, `hoverHold` (how far, in card widths, the pointer has to go on from where it selected before it selects again) |
 | a low window | `selectedScale(height)` (instead of `coverScale(0)`), `gapLeast(height, reach)`, `barAir(height)` |
 | the settings page | `tabPadding(textSize)`, `rowRingWidth(textSize)`, `rowIndent(textSize)` and the colours and paddings of rows |
@@ -612,8 +619,10 @@ is: the play button, which has neither halo nor lap from it), `marked` (the
 current one of several), `inset` (it is cut at its edges: a settings row, which
 has a ring of its own) and `quiet` (a cover),
 and a signal `flashed` for what is done without a press: Enter, the pad, a key.
-A decoration may animate, but has to stand still at rest (no frames), and not
-move at all with `Theme.animations` off.
+A decoration may animate, but has to stand still at rest (no frames; the light
+"breathe" of `modern`, which the user asks for, is the one exception), and not
+move at all with `Theme.animations` off. The Decor also has `resting`: a cover
+which is selected while the input is elsewhere.
 
 **`dms`** (`ui/DmsDesign.qml`) is Material 3 as DankMaterialShell draws it: flat
 surfaces of the `surface_container` family, corners from `cornerRadius`, the
@@ -677,6 +686,20 @@ widgets, and the theme by name (the colours are in `dms-colors.json`).
   with a gradient whose ends move with it, so that it falls off in one piece
   from head to tail without a custom shader. It exists only while it runs, so at
   rest no frame is drawn, and with `Theme.animations` off there is none.
+  That is `light` `"circle"`, the default. The others draw no band:
+  - `"pulse"`: in the place of a lap a glow round the whole edge (an edge and
+    rings, drawn once) swells twice over 1.4 s (1.6 s on a card), for a press
+    once, brighter, in 0.52 s. It counts as a light as a lap does.
+  - `"breathe"`: nothing on arrival. The same glow goes from full down to 18%
+    and back in 3 s for as long as the thing is under the pointer or has the
+    focus of the keys, and for the selected card in navigation mode or under
+    the pointer. One at a time (`Theme.breather`: a button before a cover, the
+    last first). Only its opacity changes, by a timer at 30 steps a second, so
+    there are about 30 frames a second and no blur is made anew. It stops while
+    GameSnack is put away, without animations, and while the workspace of its
+    output has a window, as niri tells (`Theme.awake`).
+  - `"still"`: nothing but the still glow. A press has a flash in all but this
+    one.
 
 ## The library: scanning and launching
 
@@ -782,8 +805,11 @@ out. The shell reads it (`Settings.qml`), as do `scan.sh` (`sources`) and
 | `autoNavigation` | `true`, `false` | `true` | see [Automatic mode](#automatic-mode) |
 | `steamGridDbKey` | letters, digits, `._~+/=-`, up to 200 | none | see [Art fetch](#art-fetch) |
 | `onlineArtwork` | `true`, `false` | `true` | the same |
-| `cardSize` | 0.8 to 1.3 | `1` | factor for the covers, see below |
+| `cardSize` | 0.7 to 1.5 | `1` | factor for the covers which are not selected, see below |
+| `selectedSize` | 0.7 to 1.5 | as `cardSize` | factor for the selected cover |
 | `design` | `"dms"`, `"classic"`, `"modern"` | `"dms"` | how everything looks, see [Designs](#designs) |
+| `cardPosition` | `"bottom"`, `"top"` | `"bottom"` | where the row of covers is, see below |
+| `light` | `"circle"`, `"pulse"`, `"breathe"`, `"still"` | `"circle"` | in `modern`, the light round what is selected |
 | `backdrop` | 0 to 1 | `0.5` | how much the pictures cover the wallpaper |
 | `animations` | `true`, `false` | `true` | `false`: nothing moves or fades |
 | `sources` | `{"<adapter>": false}` | all on | a launcher which is off is not scanned and its games are not listed; a change starts a scan |
@@ -795,10 +821,29 @@ but `true` or nothing counts as `false`, as `artwork.sh` reads it. A map with on
 bad entry is bad as a whole. A file which is not a JSON object, or cannot be
 read, gives all defaults and one line; for the scan it means every launcher.
 
-- **`cardSize`**. Covers, ring and row follow; so does the number of places in
-  the row. Above 1 the covers grow only as far as the facts panel still fits
-  above the row, so in a low window a large value does little: at 800 x 450 the
-  widest cover is 89 instead of 84 pixels, not 109.
+- **`cardSize`** and **`selectedSize`**. Covers, ring and row follow; so does
+  the number of places in the row. Each changes its own covers, but for that
+  number and the gaps: those on either side of the selected cover are as wide as
+  goes with its size (`selectedGap` of `Shelf.qml`), so that its ring keeps
+  clear of covers which are smaller, and never narrower than the others. The
+  height of the row is that of its tallest cover, so a selected one which is
+  smaller stands on the floor, or in `modern` half way up, among taller ones.
+  Above 1 the covers grow only as far as the facts panel still fits above the
+  row, so in a low window a large value does little or nothing. Art is read for
+  the larger of the two sizes.
+- **`cardPosition`** at `top` (`turned` in `Theme.qml` and `Shelf.qml`) puts the
+  row at the upper edge, as far from it as the hints are from the lower one, but
+  never so near that the ring is cut. Covers of different heights hang from a
+  common line, in `modern` around a common middle. Under them come the line
+  which tells where the row is, then the categories with the gear and the arrow.
+  Logo, facts and buttons stand between these and the hints, a little above the
+  middle of what is there. The facts panel stays between the categories and the
+  hints. A message which finds no room beside the categories is at the bottom,
+  right of the buttons. The sharp art is at the bottom and fades upwards, and
+  the shade has its full strength from the row down. In a tall window the
+  settings page hangs below the row. The limit on sizes above 1 is the one of
+  `bottom`, so switching changes no size. Where a row leaves too little room,
+  in either position, logo and title give way.
 - **`backdrop`** has two halves (`Theme.qml`); the settings page shows
   `1 - backdrop` as the share of wallpaper.
 
@@ -811,7 +856,7 @@ read, gives all defaults and one line; for the scan it means every launcher.
   | 1 | 0% | full | opaque: no pixel of the surface depends on the wallpaper |
 
   The sharp art is where it is at every value, and fades out to the left and
-  downwards. The **ground** (`ui/Ground.qml`) is what it fades into, over the
+  downwards (upwards with the covers at the top). The **ground** (`ui/Ground.qml`) is what it fades into, over the
   whole surface: the same picture (hero, else cover), read at an eighth of the
   window's size, but at most 240 across, so that no shape of it shows again,
   then mixed 0.6 towards `#101014`, which keeps dark art from turning black,
@@ -872,11 +917,12 @@ another change is still running, 78 the file is not valid. Success:
 
 | Member | |
 |---|---|
-| `output`, `autoNavigation`, `onlineArtwork`, `design`, `cardSize`, `backdrop`, `animations` | the values in effect |
+| `output`, `autoNavigation`, `onlineArtwork`, `design`, `light`, `cardSize`, `selectedSize`, `cardPosition`, `backdrop`, `animations` | the values in effect |
+| `selectedSizeSet` | `selectedSize` has a value of its own |
 | `sources`, `sourceOn(name)` | launchers which are off are `false`; names and titles are `Session.sourceNames` |
 | `buttons` | every button with its action |
 | `hasArtworkKey`, `artworkAllowed` | the key itself is not there |
-| `defaults`, `designs`, `ranges`, `buttonDefaults`, `actionNames`, `fixedButtons`, `requiredActions` | the rules |
+| `defaults`, `designs`, `lights`, `ranges`, `buttonDefaults`, `actionNames`, `fixedButtons`, `requiredActions` | the rules |
 | `outputs`, `screenOf(name)` | `[{name, model}]` of the connected outputs, and the screen of one |
 | `ignored`, `fileError` | keys whose values are not used; why the file as a whole is not |
 | `writable`, `writeProblem`, `check()` | whether a change could be saved; call `check()` when opening the page |
@@ -1028,6 +1074,11 @@ Measured over the whole process tree (`qs`, `niri msg event-stream`,
 | a monitor on trial, with a pad | 0.56% | 1 a second, the countdown |
 | under a window, fullscreen or not; output missing; a launch waiting | 0 (no helper) | 0 |
 
+The one exception is the light `breathe` of the design `modern`: while something
+is selected and can be seen it draws about 30 frames a second, the opacity of a
+picture already made. Put away, under a window, or with animations off it is 0
+again. Its CPU has not been measured.
+
 The pad was a virtual one of SDL. Memory is about 250 MiB (PSS), nearly all of
 it `qs`. It does not grow with use: after 1400 steps through the shelf, 100
 openings of the settings page with a form, 100 times navigation off and on and
@@ -1158,7 +1209,9 @@ works.
   it.
 - At rest nothing is drawn: no frames, no Wayland messages, the event stream
   included. The same with navigation mode on, asked for or automatic, with the
-  search field, the facts or the settings page open. A scan which changes nothing
+  search field, the facts or the settings page open. The one exception is the
+  light `"breathe"` of `modern`, which the user chooses: about 30 frames a
+  second for as long as something breathes. A scan which changes nothing
   draws nothing. (Qt draws once more some 4 s after a key surface was first
   mapped.) What it costs: [At rest](#at-rest).
 - In automatic mode navigation mode is on whenever the desktop is empty, so a
@@ -1207,7 +1260,16 @@ it can take pictures in the middle of one. `tests/ui/logo.test.sh` draws
 generated logos, dark, light and broken, and compares them on screenshots with
 those of a copy of GameSnack which changes none. `tests/ui/cards-small.test.sh`
 and `cards-large.test.sh` run the layout checks of `controls.test.sh` at both ends
-of `cardSize`, through `GAMESNACK_TEST_SETTINGS`. `tests/ui/design.test.sh`
+of `cardSize`, through `GAMESNACK_TEST_SETTINGS`. `tests/ui/sizes.test.sh`
+compares the rectangles of the default sizes with recorded numbers, in every
+design, and then has each of `cardSize` and `selectedSize` change what it should
+and nothing lie over anything else at the ends; `tests/ui/position.test.sh` has
+the covers at the top: the order from the top in every design and size of window,
+the facts, the search, a message, an empty library, switching while it runs,
+clicks, and a bar at the top;
+`tests/ui/light.test.sh` has the four lights of `modern` (the debug function
+`breath`, and `GAMESNACK_LIGHT_SLOW`) and counts the frames of each at rest.
+`tests/ui/design.test.sh`
 changes, breaks and removes made-up files of DankMaterialShell, and reads the
 colours and the contrast of the design `dms` from screenshots. Tests run with the
 default design, `dms`. Those which check what the classic one looks like

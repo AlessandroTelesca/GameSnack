@@ -165,12 +165,16 @@ Item {
             shadowVerticalOffset: 2
         }
 
+        // What the line of facts takes off the height, with the space over it.
+        readonly property real below: factRow.visible ? factRow.height + spacing : 0
+
+        // Logo and title give way where the row leaves too little room over it.
         Logo {
             id: logo
             visible: panel.usesLogo
             source: panel.logoHeight > 0 && !panel.pilled ? Format.fileUrl(panel.game?.logo) : ""
             maxWidth: panel.logoWidth
-            maxHeight: panel.logoHeight
+            maxHeight: Math.max(0, Math.min(panel.logoHeight, panel.height - column.below))
         }
 
         Text {
@@ -186,7 +190,8 @@ Item {
             font.letterSpacing: -panel.titleSize * 0.015
             lineHeight: 0.95
             wrapMode: Text.Wrap
-            maximumLineCount: 3
+            maximumLineCount: Math.max(1, Math.min(3,
+                Math.floor((panel.height - column.below) / (panel.titleSize * 1.15))))
             elide: Text.ElideRight
         }
 

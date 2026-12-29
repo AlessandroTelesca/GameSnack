@@ -180,7 +180,7 @@ for shape in "wide $out_width $out_height" "portrait $((out_height * 9 / 16)) $o
     read -r name w h <<<"$shape"
     window "$w" "$h"
     declare -A card=()
-    for size in 1 0.8 1.3; do
+    for size in 1 0.7 1.5; do
         set_to "{\"cardSize\": $size}" ".cardSize == $size"
         sleep 0.3
         for game in 0 2 8; do
@@ -200,16 +200,16 @@ for shape in "wide $out_width $out_height" "portrait $((out_height * 9 / 16)) $o
         card[$size]=$(report | jq '.cards[1].hit.w // .cards[0].hit.w')
         printf '%s %s: cover %s wide, %s places\n' "$name" "$size" "${card[$size]}" "$(report | jq .places)"
     done
-    ((card[0.8] < card[1])) || die "$name: not smaller at 0.8"
-    ((card[1.3] >= card[1])) || die "$name: smaller at 1.3"
+    ((card[0.7] < card[1])) || die "$name: not smaller at 0.7"
+    ((card[1.5] >= card[1])) || die "$name: smaller at 1.5"
     # Only a low window has no room for larger ones.
-    [[ $name == low ]] || ((card[1.3] * 100 >= card[1] * 125)) || die "$name: not larger at 1.3"
+    [[ $name == low ]] || ((card[1.5] * 100 >= card[1] * 125)) || die "$name: not larger at 1.5"
 done
 window "$out_width" "$out_height"
 press Escape
 nav_ended escape
 
-for size in 0.8 1.3; do
+for size in 0.7 1.5; do
     set_to "{\"cardSize\": $size}" ".cardSize == $size"
     idle "covers at $size"
 done
