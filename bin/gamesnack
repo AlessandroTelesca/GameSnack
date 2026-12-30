@@ -26,6 +26,7 @@ commands:
                        add a game
   add --desktop FILE_OR_ID [--title T] [--cover F] ...
                        add an installed application
+                       (--icon NAME_OR_FILE: a cover made of an icon)
   edit ID [--title T] [--cover F] ... [-- COMMAND...]
                        change a game you added
   remove ID            remove a game you added
@@ -118,7 +119,7 @@ manage() {
                 usage
                 return
                 ;;
-            --title | --cover | --hero | --logo | --desktop) value=1 ;;
+            --title | --cover | --hero | --logo | --desktop | --icon) value=1 ;;
             -*) ;;
             *) sub=${sub:-$arg} ;;
         esac
