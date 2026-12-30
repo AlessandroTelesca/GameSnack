@@ -115,7 +115,7 @@ press() {
 fresh
 rm -rf -- "${HOME:?}/.config"
 call status
-eq "no config: status" "0 true Mango" "$status $(get '"\(.problem | test("is not there")) \(.name)"')"
+eq "no config: status" "0 true Mango" "$status $(get '"\(.blocked | test("is not there")) \(.name)"')"
 set_ toggle Super+G
 eq "no config: set" 1 "$status"
 [[ ! -e $dir ]] || fail "a config was made"
@@ -160,7 +160,7 @@ eq "a third ($err)" 0 "$status"
 eq "the config is not written again" "$config_before" "$(stat -c '%i %y' "$config")"
 has "a key alone" "$(cat "$ours")" "bind=NONE,F9,spawn,"
 call status
-eq "all three" "Super+Shift+G Super+adiaeresis F9" "$(get '[.binds[].key] | join(" ")')"
+eq "all three" "Super+Shift+G Super+adiaeresis F9" "$(get '[.binds.toggle, .binds.nav, .binds.settings | .key] | join(" ")')"
 eq "as shown" "Super+Ä" "$(get .binds.nav.label)"
 call remove '{"action":"nav"}'
 eq "removed ($err)" "0 " "$status $(get .binds.nav.key)"
@@ -251,7 +251,7 @@ fresh
 mv "$config" "$dir/config.toml"
 before=$(snapshot)
 call status
-has "TOML" "$(get .problem)" "is TOML"
+has "TOML" "$(get .blocked)" "is TOML"
 set_ toggle Super+G
 eq "TOML: set" 1 "$status"
 eq "TOML: untouched" "$before" "$(snapshot)"
@@ -293,23 +293,81 @@ kill "$pid" 2>/dev/null || true
 wait "$pid" 2>/dev/null || true
 unset MANGO_INSTANCE_SIGNATURE
 
-# ------------------------------------------------------------------ uninstall
+# ------------------------------------------------------------------ the line added by hand
+
+# own ACTION KEY: "set", leaving the line to the user.
+own() {
+    call set "{\"action\":\"$1\",\"key\":\"$2\",\"manual\":true}"
+}
 
 fresh
-set_ toggle Super+G
-cp "$config" "$tmp/before.conf"
-call uninstall
-eq "uninstall" "0 true" "$status $(get .kept)"
-[[ -e $ours ]] || fail "the included file is gone"
-[[ $(cat "$ours") != *bind=* ]] || fail "binds left"
-cmp -s "$config" "$tmp/before.conf" || fail "uninstall changed the config"
-# Also from a session of another compositor.
-GAMESNACK_COMPOSITOR=niri run bash "$hotkeys" uninstall
-has "what is left is said" "$out" "delete the line $line"
-printf 'bind=SUPER,q,quit\n' >"$config"
-call uninstall
-eq "uninstall, not included" "0 false" "$status $(get .kept)"
-[[ ! -e $ours ]] || fail "the file stayed"
+call status
+eq "before" "false end source=$ours" "$(get '"\(.manual) \(.where) \(.manualLine)"')"
+own toggle Super+G
+eq "by hand ($err)" "0 true false" "$status $(get '"\(.manual) \(.included)"')"
+cmp -s "$config" <(printf '%s' "$plain") || fail "by hand: the config changed"
+[[ ! -e $backup ]] || fail "by hand: a copy of the config"
+press show 0x47 34 MS
+eq "check while by hand" "true false" "$(get '"\(.ok) \(.needsInclude)"')"
+set_ show Super+Shift+G false
+eq "a second ($err)" "0 true" "$status $(get .manual)"
+set_ hide Super+Shift+H false
+eq "a third ($err)" 0 "$status"
+has "show" "$(cat "$ours")" "bind=SUPER+SHIFT,G,spawn,'$root/bin/gamesnack' show"
+has "hide" "$(cat "$ours")" "bind=SUPER+SHIFT,H,spawn,'$root/bin/gamesnack' hide"
+call status
+eq "read back" "Super+G Super+Shift+G Super+Shift+H" "$(get '[.binds.toggle, .binds.show, .binds.hide | .key] | join(" ")')"
+call remove '{"action":"hide"}'
+eq "removed by hand ($err)" "0 " "$status $(get .binds.hide.key)"
+no_leftovers "by hand"
+# The line in a file which a file of the config sources; Mango has to be told.
+mkdir "$dir/deeper"
+printf 'source=%s/deeper/a.conf\n' "$dir" >>"$config"
+printf 'auto_reload_config=0\nsource=%s\n' "$ours" >"$dir/deeper/a.conf"
+export MANGO_INSTANCE_SIGNATURE=$tmp/no-such-socket
+call reload
+eq "found further down ($err)" "0 true false" "$status $(get '"\(.included) \(.manual)"')"
+eq "told to reload" "dispatch reload_config" "$(cat "$STUB_LOG.mmsg")"
+unset MANGO_INSTANCE_SIGNATURE
+
+# TOML: by hand only.
+fresh
+rm "$config"
+config=$dir/config.toml
+printf 'x = 1\n' >"$config"
+press toggle 0x47 34 M
+eq "TOML: check" "true true top" "$(get '"\(.needsInclude) \(.blocked | test("is TOML")) \(.where)"')"
+call status
+eq "TOML: the line" "source = \"$ours\"" "$(get .manualLine)"
+own toggle Super+G
+eq "TOML: by hand ($err)" 0 "$status"
+eq "TOML: untouched" "x = 1" "$(cat "$config")"
+printf 'source = "%s"\nx = 1\n' "$ours" >"$config"
+call status
+eq "TOML: found" "true false" "$(get '"\(.included) \(.manual)"')"
+set_ nav Super+N false
+eq "TOML: with the line ($err)" 0 "$status"
+config=$dir/config.conf
+
+# A read-only config, and none of the user's own.
+if ((EUID != 0)); then
+    fresh
+    chmod 400 "$config"
+    press toggle 0x47 34 M
+    eq "read-only: check" "true true" "$(get '"\(.needsInclude) \(.blocked | test("is not writable"))"')"
+    own toggle Super+G
+    eq "read-only: by hand ($err)" 0 "$status"
+    cmp -s "$config" <(printf '%s' "$plain") || fail "read-only: the config changed"
+    chmod 600 "$config"
+fi
+fresh
+rm -rf -- "${HOME:?}/.config"
+press toggle 0x47 34 M
+eq "no config: check ($err)" "true true" "$(get '"\(.needsInclude) \(.blocked | test("is not there"))"')"
+[[ ! -e $dir ]] || fail "no config: a check made the directory"
+own toggle Super+G
+eq "no config: by hand ($err)" 0 "$status"
+[[ -e $ours && ! -e $config ]] || fail "no config: the wrong files"
 
 # ------------------------------------------------------------------ with Mango
 

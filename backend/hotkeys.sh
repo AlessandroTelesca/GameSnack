@@ -8,22 +8,26 @@
 #                                       it is, and whether it can be set
 #        hotkeys.sh [--json] set        a combination for an action, on stdin
 #        hotkeys.sh [--json] remove     an action, on stdin
-#        hotkeys.sh [--json] uninstall  empty the file, for install.sh
+#        hotkeys.sh [--json] reload     "status", after having the compositor read
+#                                       its config again if it must be told
 #
-# Actions: "toggle" (show or hide), "nav" (keyboard navigation), "settings".
+# Actions: "toggle" (show or hide), "show", "hide", "nav" (keyboard navigation),
+# "settings".
 # Standard input is one JSON object:
 #   check   {"action": A, "press": {"key": Qt::Key, "scan": scan code,
 #                                   "mods": Qt::KeyboardModifiers}}
-#   set     {"action": A, "key": "Super+Shift+G", "include": true}
+#   set     {"action": A, "key": "Super+Shift+G", "include": true, "manual": true}
 #   remove  {"action": A}
 # "include": true allows "set" to add the include line to the compositor's
-# config, which it needs once. The user is asked first.
+# config, which it needs once. The user is asked first. "manual": true has it
+# write its own file only, for the user to add the line. While that file is there
+# and the config does not load it, "set" goes on in that way on its own.
 #
 # niri and Mango are written for. niri's config takes the include line at its
 # top, where what the user binds comes later and so wins; in Mango's the first
 # of two binds wins, so it goes at the end.
 #
-# What is in the file is made of the three actions, this program's own path and
+# What is in the file is made of the actions, this program's own path and
 # combinations which match the rules here: nothing from the input is run.
 #
 # --json prints one line on stdout:
@@ -50,12 +54,14 @@ export LC_ALL=C.UTF-8
 root=$(dirname -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")")
 config_home=${XDG_CONFIG_HOME-}
 [[ $config_home == /* ]] || config_home=${HOME-}/.config
-actions=(toggle nav settings)
+actions=(toggle show hide nav settings)
 max_input=4096
 json=0
 # Temporary files and directories, removed however this ends.
 pending=()
 pending_dirs=()
+# Our own file, made new for a change which has not yet gone through.
+made=""
 # The compositor, as lib/compositor.sh names it and as it is spoken of.
 name=""
 shown_name=""
@@ -78,6 +84,7 @@ die() {
 
 cleanup() {
     ((${#pending[@]} == 0)) || rm -f -- "${pending[@]}"
+    [[ -z $made ]] || rm -f -- "$made"
     ((${#pending_dirs[@]} == 0)) || rm -rf --one-file-system -- "${pending_dirs[@]}"
 }
 
@@ -173,8 +180,19 @@ label() {
 }
 
 # ------------------------------------------------------------------ niri
-# All that knows niri is here. Each compositor has: NAME_paths, NAME_read_config,
-# NAME_read_ours, NAME_written and NAME_apply.
+# All that knows niri is here. Each compositor has:
+#   NAME_paths        sets "config", "config_dir", "ours"; "include_line", which
+#                     is added to the config, and "manual_line", with the full
+#                     path, for any file of it; "where" ("top" or "end") that
+#                     goes and "why"; "wins" ("first" or "last"), which of two
+#                     binds of a combination counts
+#   NAME_read_config  what the config says: "included", "bound", "bound_after"
+#   NAME_read_ours    "hotkey", from our file
+#   NAME_written      our file, from "hotkey"
+#   NAME_try          that into a temporary file, "fresh", checked
+#   NAME_apply        our file and, if allowed, the line in the config
+#   NAME_blocked      adds to "blocked", why the line cannot be added
+#   NAME_reload       has the compositor read a changed file
 
 # Reads a KDL file, as niri's: "include PATH", "bind COMBINATION WHAT" for every
 # bind in "binds", and "modkey NAME", tab separated, in the order of the file.
@@ -305,6 +323,11 @@ niri_paths() {
     # Includes are found beside the path given, not beside what it links to.
     ours=$config_dir/gamesnack.kdl
     include_line='include "gamesnack.kdl"'
+    local quoted=${ours//\\/\\\\}
+    manual_line="include \"${quoted//\"/\\\"}\""
+    where=top
+    why="niri lets the later of two binds of a key win, so there your own stay in force."
+    wins=last
 }
 
 # The command which the compositor runs. Its own PATH may lack ~/.local/bin.
@@ -338,7 +361,10 @@ walk() {
                 fi
                 ;;
             modkey) modkey=$value ;;
-            bind) bound+=("$value"$'\t'"$what") ;;
+            bind)
+                bound+=("$value"$'\t'"$what")
+                bound_after+=("$included")
+                ;;
         esac
     done <<<"$output"
 }
@@ -371,17 +397,18 @@ normal() {
 }
 
 # taken_by COMBINATION: into "taken" what the user's own config has it do, or
-# nothing, and into "theirs_win" whether that bind beats ours.
+# nothing, and into "theirs_win" whether that bind beats ours, which it does from
+# the side of our line which "wins" says.
 taken_by() {
-    local want index
+    local want index side=0
+    [[ $wins == first ]] || side=1
     taken=""
     theirs_win=1
     want=$(normal "$1")
     for index in "${!bound[@]}"; do
         [[ $(normal "${bound[index]%%$'\t'*}") == "$want" ]] || continue
         taken=${bound[index]#*$'\t'}
-        # Of a bind after our line, only Mango has any.
-        [[ ${bound_after[index]-0} == 1 ]] || {
+        ((included)) && [[ ${bound_after[index]-0} != "$side" ]] || {
             theirs_win=1
             return 0
         }
@@ -392,7 +419,7 @@ taken_by() {
 # Fills "hotkey" with what our file binds.
 niri_read_ours() {
     local type value what action
-    hotkey=([toggle]="" [nav]="" [settings]="")
+    no_hotkeys
     [[ -f $ours ]] || return 0
     while IFS=$'\t' read -r type value what; do
         [[ $type == bind ]] || continue
@@ -405,6 +432,8 @@ niri_read_ours() {
 title() {
     case $1 in
         toggle) echo "Show or hide GameSnack" ;;
+        show) echo "Show GameSnack" ;;
+        hide) echo "Hide GameSnack" ;;
         nav) echo "GameSnack keyboard navigation" ;;
         settings) echo "Open GameSnack's settings" ;;
     esac
@@ -463,6 +492,22 @@ with_line() {
     tail -c +$((skip + 1)) -- "$1"
 }
 
+niri_blocked() {
+    :
+}
+
+# niri reads a changed file of its config by itself.
+niri_reload() {
+    :
+}
+
+niri_try() {
+    fresh=$(mktemp "$config_dir/.gamesnack-XXXXXX.kdl") || die 1 "cannot write in $config_dir"
+    pending+=("$fresh")
+    niri_written >"$fresh" || die 1 "cannot write $fresh"
+    validate "$fresh" || die 1 "niri would not accept the change, nothing was changed: $complaint"
+}
+
 # apply ALLOW_INCLUDE: writes "hotkey" to our file, and the include line to
 # the config if it is not there and that is allowed. Both are checked together
 # by niri before either takes its place.
@@ -498,6 +543,9 @@ niri_apply() {
 
     chmod 644 "$fresh"
     [[ ! -e $ours ]] || chmod --reference="$ours" "$fresh"
+    # Should the config not get its line, a new file is not to stay: it would
+    # say that the user adds the line.
+    [[ -e $ours ]] || made=$ours
     mv -fT -- "$fresh" "$ours" || die 1 "cannot write $ours"
     ((add)) || return 0
 
@@ -513,6 +561,7 @@ niri_apply() {
     cp -p -- "$target" "$backup" || die 1 "cannot make a copy of the config, which is as before"
     sync -- "$new" 2>/dev/null || true
     mv -fT -- "$new" "$target" || die 1 "cannot write $target"
+    made=""
 }
 
 # ------------------------------------------------------------------ Mango
@@ -566,6 +615,17 @@ mango_paths() {
     config_dir=${config%/*}
     ours=$config_dir/gamesnack.conf
     include_line='source=./gamesnack.conf'
+    wins=first
+    if mango_toml; then
+        local quoted=${ours//\\/\\\\}
+        manual_line="source = \"${quoted//\"/\\\"}\""
+        where=top
+        why="Above the first [section] heading: below one the line belongs to that section."
+    else
+        manual_line="source=$ours"
+        where=end
+        why="Mango takes the first of two binds of a key, so there your own stay in force."
+    fi
 }
 
 # Whether that config is TOML, which takes other lines.
@@ -728,7 +788,7 @@ mango_read_config() {
 
 mango_read_ours() {
     local line value mods symbol function argument action part parts
-    hotkey=([toggle]="" [nav]="" [settings]="")
+    no_hotkeys
     while IFS= read -r line; do
         [[ $line == bind=* ]] || continue
         value=${line#*=}
@@ -799,7 +859,10 @@ mango_check() {
     check=$(mktemp "$config_dir/.gamesnack-XXXXXX.conf") || die 1 "cannot write in $config_dir"
     pending+=("$check")
     {
-        cat -- "$config"
+        # Alone where no line can follow the config's.
+        if [[ -r $config ]] && ! mango_toml; then
+            cat -- "$config"
+        fi
         printf '\nsource=./%s\n' "${new##*/}"
     } >"$check" || die 1 "cannot write $check"
     # A runtime directory of its own: what is found wrong is written there, where
@@ -885,6 +948,7 @@ mango_apply() {
     mango_try
     chmod 644 "$fresh"
     [[ ! -e $ours ]] || chmod --reference="$ours" "$fresh"
+    ((!add)) || [[ -e $ours ]] || made=$ours
     mv -fT -- "$fresh" "$ours" || die 1 "cannot write $ours"
     if ((add)); then
         new=$(mktemp "${target%/*}/.gamesnack-XXXXXX.conf") || die 1 "cannot write in ${target%/*}"
@@ -900,8 +964,20 @@ mango_apply() {
         cp -p -- "$target" "$backup" || die 1 "cannot make a copy of the config, which is as before"
         sync -- "$new" 2>/dev/null || true
         mv -fT -- "$new" "$target" || die 1 "cannot write $target"
+        made=""
     fi
     mango_reload
+}
+
+mango_blocked() {
+    if [[ ! -e $config ]]; then
+        # A file of the user's would take the place of the whole of that one.
+        if [[ -z $mango_given && -f /etc/mango/config.conf ]]; then
+            blocked+=": Mango uses /etc/mango/config.conf. Copy that there first"
+        fi
+    elif mango_toml; then
+        blocked="$config is TOML, to which GameSnack cannot add its line"
+    fi
 }
 
 # Mango reads its config again by itself when a file of it changes, unless told
@@ -934,18 +1010,59 @@ written() {
     "${name}_written"
 }
 
+# apply ALLOW_INCLUDE MANUAL
 apply() {
-    "${name}_apply" "$1"
+    if (($2)); then
+        manual_apply
+    else
+        "${name}_apply" "$1"
+    fi
 }
 
-# Where a change of the config goes, and whether it can be made.
+# Our own file alone, whatever the config is like: the user adds the line.
+manual_apply() {
+    local problem
+    problem=$(obstacle)
+    [[ -z $problem ]] || die 1 "$problem"
+    [[ -d $config_dir && -w $config_dir ]] || die 1 "cannot write in $config_dir"
+    [[ ! -e $ours || (-f $ours && -w $ours) ]] || die 1 "cannot write $ours"
+    # Left by a run that was killed.
+    rm -f -- "${config_dir:?}"/.gamesnack-??????."${ours##*.}"
+    "${name}_try"
+    chmod 644 "$fresh"
+    [[ ! -e $ours ]] || chmod --reference="$ours" "$fresh"
+    mv -fT -- "$fresh" "$ours" || die 1 "cannot write $ours"
+    "${name}_reload"
+}
+
+no_hotkeys() {
+    local each
+    for each in "${actions[@]}"; do
+        hotkey[$each]=""
+    done
+}
+
+# Why the line cannot be added to the config, or nothing, into "blocked"; else
+# where the change goes into "target".
+auto_blocked() {
+    blocked=""
+    if [[ ! -e $config && ! -L $config ]]; then
+        blocked="$shown_name's config $config is not there"
+    elif ! target=$(readlink -e -- "$config"); then
+        blocked="the link $config leads nowhere"
+    elif [[ ! -f $target || ! -r $target ]]; then
+        blocked="cannot read $config"
+    elif [[ ! -w $target || ! -w ${target%/*} ]]; then
+        local what=$target
+        [[ $target == "$config" ]] || what="$target, to which $config links,"
+        blocked="$what is not writable"
+    fi
+    "${name}_blocked"
+}
+
 writable_config() {
-    [[ -e $config || -L $config ]] || die 1 "$shown_name's config $config is not there"
-    target=$(readlink -e -- "$config") || die 1 "the link $config leads nowhere"
-    [[ -f $target && -r $target ]] || die 1 "cannot read $config"
-    local what=$target
-    [[ $target == "$config" ]] || what="$target, to which $config links,"
-    [[ -w $target && -w ${target%/*} ]] || die 1 "$what is not writable. Add the line $include_line to it yourself."
+    auto_blocked
+    [[ -z $blocked ]] || die 1 "$blocked"
 }
 
 # The name of the copy of the config, one which is free.
@@ -976,7 +1093,7 @@ read_input() {
         die 65 "standard input is not a JSON object"
     action=$(printf '%s' "$input" | jq -r '.action | strings')
     case $action in
-        toggle | nav | settings) ;;
+        toggle | show | hide | nav | settings) ;;
         *) die 65 "unknown action" ;;
     esac
 }
@@ -989,17 +1106,9 @@ supported() {
     use "$found"
 }
 
-# Why nothing can be set, or nothing.
+# Why our file cannot be written, or nothing.
 obstacle() {
-    if [[ ! -f $config || ! -r $config ]]; then
-        printf "%s's config %s is not there" "$shown_name" "$config"
-        # A file of the user's would take the place of the whole of that one.
-        if [[ $name == mango && -z $mango_given && -f /etc/mango/config.conf ]]; then
-            printf ': Mango uses /etc/mango/config.conf. Copy that there first'
-        fi
-    elif [[ $name == mango ]] && mango_toml; then
-        printf '%s is TOML, to which GameSnack cannot add its line. Bind the commands yourself' "$config"
-    elif [[ ! -w $config_dir ]]; then
+    if [[ -d $config_dir && ! -w $config_dir ]]; then
         printf 'cannot write in %s' "$config_dir"
     elif [[ $name == mango ]]; then
         mango_command_problem
@@ -1010,14 +1119,20 @@ obstacle() {
 state() {
     local action found problem="" list=() known=0
     found=$(compositor)
-    declare -A hotkey=([toggle]="" [nav]="" [settings]="")
-    local included=0 config="" ours="" config_dir="" include_line=""
+    declare -A hotkey=()
+    no_hotkeys
+    local included=0 config="" ours="" config_dir="" include_line="" manual_line="" where="" why="" wins=first
+    local blocked="" manual=0
     if [[ $found == niri || $found == mango ]]; then
         known=1
         use "$found"
         read_config
         read_ours
         problem=$(obstacle)
+        if ((!included)); then
+            auto_blocked
+            [[ ! -e $ours ]] || manual=1
+        fi
     else
         name=$found
         shown_name=$found
@@ -1032,14 +1147,18 @@ state() {
         respond --arg compositor "$name" --arg name "$shown_name" --argjson known "$known" \
             --arg problem "$problem" --arg config "$config" --arg file "$ours" \
             --arg line "$include_line" --argjson included "$included" --arg command "$(command_path)" \
+            --argjson manual "$manual" --arg manualLine "$manual_line" --arg where "$where" --arg why "$why" \
+            --arg blocked "$blocked" \
             '{ok: true, compositor: $compositor, name: $name, supported: ($known == 1), problem: $problem,
               config: $config, file: $file, line: $line, included: ($included == 1), command: $command,
+              manual: ($manual == 1), manualLine: $manualLine, where: $where, why: $why, blocked: $blocked,
               binds: ([$ARGS.positional | range(0; length; 5) as $i | .[$i:$i + 5]
                   | {key: .[0], value: {key: .[1], label: .[2], taken: .[3], theirsWin: (.[4] == "1")}}]
                   | from_entries)}' \
             --args "${list[@]}"
     else
         ((known)) || printf 'compositor: not supported, bind the commands yourself\n'
+        ((!manual)) || printf '%s does not load %s\n' "$config" "$ours"
         [[ -z $problem ]] || printf '%s\n' "$problem"
         for action in "${actions[@]}"; do
             printf '%-9s %s\n' "$action" "${hotkey[$action]:-none}"
@@ -1068,7 +1187,7 @@ refuse_key() {
 }
 
 do_check() {
-    local key
+    local key needs=0 blocked=""
     read_input
     supported
     key=$(printf '%s' "$input" | jq -r "$keys"'.press
@@ -1076,48 +1195,52 @@ do_check() {
           else key_name as $name | if $name == "" then "" else combination($name) end end' 2>/dev/null) ||
         die 65 "that is not a key press"
     [[ -n $key ]] || die 65 "That key cannot be used here. Bind it in $shown_name's config yourself."
-    [[ $name != mango ]] || lock
+    [[ $name != mango || ! -d $config_dir ]] || lock
     declare -A hotkey=()
     read_config
     read_ours
     refuse_key "$key"
-    if ((!included)); then
-        writable_config
+    problem=$(obstacle)
+    [[ -z $problem ]] || die 1 "$problem"
+    # Not while our file is there: the user adds the line then.
+    if ((!included)) && [[ ! -e $ours ]]; then
+        needs=1
+        auto_blocked
     fi
     # Mango also takes for one what is written differently, such as a key by its
     # code: it is asked.
     if [[ $name == mango ]]; then
         # The same key by its code, which is what the press says.
         local scan fresh
-        problem=$(obstacle)
-        [[ -z $problem ]] || die 1 "$problem"
         scan=$(printf '%s' "$input" | jq -r '.press.scan')
         taken_by "${key%"${key##*+}"}code:$scan"
         [[ -z $taken ]] || die 65 "$(label "$key") is taken in Mango's config: ${taken:0:80}"
-        if mango_program; then
+        if [[ -d $config_dir ]] && mango_program; then
             hotkey[$action]=$key
             mango_try
         fi
     fi
     if ((json)); then
-        local where=top
-        [[ $name != mango ]] || where=end
-        respond --arg key "$key" --arg label "$(label "$key")" --argjson needs "$((!included))" \
-            --arg compositor "$name" --arg name "$shown_name" --arg where "$where" \
+        respond --arg key "$key" --arg label "$(label "$key")" --argjson needs "$needs" \
+            --arg compositor "$name" --arg name "$shown_name" --arg where "$where" --arg blocked "$blocked" \
             --arg config "$config" --arg file "$ours" --arg line "$include_line" --arg backup "$(backup_name)" \
             '{ok: true, key: $key, label: $label, needsInclude: ($needs == 1), compositor: $compositor,
-              name: $name, where: $where, config: $config, file: $file, line: $line, backup: $backup}'
+              name: $name, where: $where, blocked: $blocked, config: $config, file: $file, line: $line,
+              backup: $backup}'
     else
         printf '%s\n' "$key"
     fi
 }
 
 do_set() {
-    local key allow
+    local key allow manual
     read_input
     key=$(printf '%s' "$input" | jq -r '.key | strings')
     allow=$(printf '%s' "$input" | jq -r 'if .include == true then 1 else 0 end')
+    manual=$(printf '%s' "$input" | jq -r 'if .manual == true then 1 else 0 end')
     supported
+    # Without a config of the user's there may be no directory for our file.
+    ((!manual)) || mkdir -p -- "$config_dir" 2>/dev/null || die 1 "cannot write in $config_dir"
     lock
     declare -A hotkey=()
     read_config
@@ -1126,10 +1249,17 @@ do_set() {
     [[ $key =~ ^[A-Za-z0-9_+]{1,60}$ ]] || die 65 "That is not a combination GameSnack knows."
     refuse_key "$key"
     hotkey[$action]=$key
-    apply "$allow"
+    if ((included || allow)); then
+        manual=0
+    elif [[ -e $ours ]]; then
+        manual=1
+    fi
+    apply "$allow" "$manual"
     state
 }
 
+# The file is emptied, never deleted: a config may load it in a way which is not
+# seen here, and to niri and Mango a missing file is an error.
 do_remove() {
     read_input
     supported
@@ -1140,7 +1270,7 @@ do_remove() {
         hotkey[$action]=""
         read_config
         if ((included)); then
-            apply 0
+            apply 0 0
         else
             written >"$ours" || die 1 "cannot write $ours"
         fi
@@ -1148,31 +1278,12 @@ do_remove() {
     state
 }
 
-# The file stays while the config includes it, empty of binds: a missing one
-# is an error to niri and to Mango, and their configs are not edited here. Both
-# are seen to, whichever runs.
-do_uninstall() {
-    local kept=0 each said=()
-    for each in niri mango; do
-        use "$each"
-        [[ -e $ours ]] || continue
-        lock
-        read_config
-        if ((included)); then
-            declare -A hotkey=([toggle]="" [nav]="" [settings]="")
-            written >"$ours" || die 1 "cannot write $ours"
-            kept=1
-            said+=("hotkeys removed. $ours is left empty, as $config includes it:"
-                "to remove it, delete the line $include_line there first, then the file.")
-        else
-            rm -f -- "$ours" || die 1 "cannot remove $ours"
-        fi
-    done
-    if ((json)); then
-        respond --argjson kept "$kept" '{ok: true, kept: ($kept == 1)}'
-    elif ((kept)); then
-        printf '%s\n' "${said[@]}"
-    fi
+do_reload() {
+    local auto_reload=1
+    supported
+    read_config
+    ((!included)) || "${name}_reload"
+    state
 }
 
 command=""
@@ -1181,7 +1292,7 @@ bound_after=()
 for argument; do
     case $argument in
         --json) json=1 ;;
-        status | check | set | remove | uninstall)
+        status | check | set | remove | reload)
             [[ -z $command ]] || problem="more than one command"
             command=$argument
             ;;

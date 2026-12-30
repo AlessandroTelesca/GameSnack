@@ -8,7 +8,7 @@ set -euo pipefail
 
 self=$(readlink -f -- "${BASH_SOURCE[0]}")
 source "${self%/*}/lib.sh"
-needs="gcc wayland-scanner pkg-config awk"
+needs="gcc wayland-scanner pkg-config awk wl-paste"
 if [[ ${1-} != --* ]]; then
     [[ ${GAMESNACK_TEST_VISIBLE-} != 1 ]] || skip "needs the headless sway around the nested niri"
     command -v pkg-config >/dev/null && pkg-config --exists wayland-client xkbcommon ||
@@ -48,7 +48,7 @@ env WAYLAND_DISPLAY="$parent" "$work/vkey" wait </dev/null >/dev/null 2>&1 &
 pids+=("$!")
 
 # Codes of linux/input-event-codes.h.
-super=125 shift=42 key_q=16 key_g=34 key_f9=67 comma=51 kp1=79 semicolon=39 minus=12
+super=125 shift=42 key_q=16 key_g=34 key_f9=67 key_f10=68 key_f11=87 comma=51 kp1=79 semicolon=39 minus=12
 
 # hit CODE+CODE...: as on the keyboard.
 hit() {
@@ -180,14 +180,64 @@ enter_key
 expect_page "back" '.sub == "" and .focus == "hotkey:toggle"'
 cmp -s "$niri_config" "$work/niri-before.kdl" || die "Cancel changed niri's config"
 [[ ! -e $ours ]] || die "Cancel wrote a file"
+
+# A config which cannot be written: the line is left to the user, no other way.
+chmod 400 "$niri_config"
+capture toggle
+hit "$super+$shift+$key_g"
+expect_page "the question" '.sub == "include" and .focus == "cancel" and .title == "Add the line yourself?"'
+expect_page "no way to add it" '[.rows[].id] == ["note:what", "cancel", "self"]'
+expect_page "why" "$(row note:what).detail | contains(\"is not writable\")"
+esc
+expect_page "back" '.sub == "" and .focus == "hotkey:toggle"'
+chmod 600 "$niri_config"
+
+# By hand: the file is written, the config is left alone, and the page says so.
 capture toggle
 hit "$super+$shift+$key_g"
 expect_page "the question" '.sub == "include"'
 down
 expect_page "on Add" '.focus == "add"'
+down
+expect_page "on myself" '.focus == "self"'
 enter_key
+expect_page "the instructions" '.sub == "manual" and .focus == "copy"'
+line="include \"$ours\""
+expect_page "the line" "$(row note:line).detail == $(jq -n --arg line "$line" '$line')"
+expect_page "not loaded" "$(row note:state).detail | contains(\"does not load gamesnack.kdl yet\")"
+expect_page "the commands" "$(row note:command:show).detail | endswith(\"/bin/gamesnack show\")"
+cmp -s "$niri_config" "$work/niri-before.kdl" || die "by hand changed niri's config"
+grep -q "Super+Shift+G .*\"toggle\"" "$ours" || die "not in the file: $(cat "$ours")"
+enter_key
+expect_page "copied" "$(row copy).detail == \"Copied.\""
+[[ $(env WAYLAND_DISPLAY="$WAYLAND_DISPLAY" timeout 5 wl-paste -n) == "$line" ]] || die "not on the clipboard"
+down
+expect_page "on Check again" '.focus == "check"'
+enter_key
+expect_page "checked" "$(row note:state).detail | startswith(\"Checked: your config does not load\")"
+esc
+expect_page "back" '.sub == "" and .focus == "hotkey:toggle"'
 mark_is toggle "Super+Shift+G"
-detail_has toggle "Set."
+detail_has toggle "does not load gamesnack.kdl yet"
+expect_page "the warning" "$(row manual).detail | contains(\"work once it does\")"
+# A further key is not asked about.
+capture hide
+hit "$key_f10"
+mark_is hide F10
+expect_page "no question" '.sub == ""'
+cmp -s "$niri_config" "$work/niri-before.kdl" || die "a further key changed niri's config"
+# Later the line can still be added by GameSnack.
+to manual
+enter_key
+expect_page "the instructions" '.sub == "manual" and .focus == "copy"'
+to add
+enter_key
+expect_page "added" '.sub == "" and ([.rows[].id] | index("manual") == null)'
+capture show
+hit "$key_f11"
+mark_is show F11
+detail_has show "Set."
+mark_is toggle "Super+Shift+G"
 [[ $(head -n 1 "$niri_config") == 'include "gamesnack.kdl"' ]] || die "no include line: $(cat "$niri_config")"
 cmp -s "$niri_config.gamesnack-backup" "$work/niri-before.kdl" || die "no copy of the config"
 grep -q "Super+Shift+G .*\"toggle\"" "$ours" || die "not in the file: $(cat "$ours")"
@@ -203,6 +253,19 @@ printf 'hotkey to put away: %d ms\n' $(((${EPOCHREALTIME/[.,]/} - start_at) / 10
 status_is '(.settings or .nav) | not' || die "the page stayed: $("$cli" status)"
 hit "$super+$shift+$key_g"
 back "the hotkey"
+wait_for "automatic mode" status_is '.nav'
+wait_for "its keyboard" keyboard_there
+# One key each way, which does nothing the second time.
+hit "$key_f10"
+gone "the hotkey to hide"
+hit "$key_f10"
+sleep 0.7
+status_is '.hidden' || die "hide brought it back"
+hit "$key_f11"
+back "the hotkey to show"
+hit "$key_f11"
+sleep 0.7
+status_is '.hidden | not' || die "show put it away"
 wait_for "automatic mode" status_is '.nav'
 wait_for "its keyboard" keyboard_there
 
