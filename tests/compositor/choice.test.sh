@@ -50,7 +50,19 @@ row other "another desktop with niri's socket left over" WAYLAND_DISPLAY=wayland
 row other "only a socket of another display" WAYLAND_DISPLAY=wayland-0 "NIRI_SOCKET=$(sock wayland-1)"
 row other "GNOME" WAYLAND_DISPLAY=wayland-0 XDG_CURRENT_DESKTOP=GNOME
 row other "KDE" WAYLAND_DISPLAY=wayland-0 XDG_CURRENT_DESKTOP=KDE
-row other "Hyprland" WAYLAND_DISPLAY=wayland-1 XDG_CURRENT_DESKTOP=Hyprland HYPRLAND_INSTANCE_SIGNATURE=abc
+row hyprland "a Hyprland session" WAYLAND_DISPLAY=wayland-1 XDG_CURRENT_DESKTOP=Hyprland HYPRLAND_INSTANCE_SIGNATURE=abc
+row hyprland "Hyprland by its name only" XDG_CURRENT_DESKTOP=Hyprland
+row hyprland "Hyprland started by hand" WAYLAND_DISPLAY=wayland-1 HYPRLAND_INSTANCE_SIGNATURE=abc
+row hyprland "Hyprland by its signature, niri's left over" WAYLAND_DISPLAY=wayland-1 "NIRI_SOCKET=$(sock wayland-0)" \
+    HYPRLAND_INSTANCE_SIGNATURE=abc
+row hyprland "Hyprland, mango's left over" XDG_CURRENT_DESKTOP=Hyprland "MANGO_INSTANCE_SIGNATURE=$mango" \
+    HYPRLAND_INSTANCE_SIGNATURE=abc
+row mango "mango, Hyprland's left over" XDG_CURRENT_DESKTOP=mango "MANGO_INSTANCE_SIGNATURE=$mango" \
+    HYPRLAND_INSTANCE_SIGNATURE=abc
+row niri "niri nested in Hyprland" WAYLAND_DISPLAY=wayland-2 "NIRI_SOCKET=$(sock wayland-2)" \
+    XDG_CURRENT_DESKTOP=Hyprland HYPRLAND_INSTANCE_SIGNATURE=abc
+row other "told so, under Hyprland" GAMESNACK_COMPOSITOR=other XDG_CURRENT_DESKTOP=Hyprland HYPRLAND_INSTANCE_SIGNATURE=abc
+row hyprland "told Hyprland" GAMESNACK_COMPOSITOR=hyprland XDG_CURRENT_DESKTOP=niri
 row other "told so, under niri" GAMESNACK_COMPOSITOR=other WAYLAND_DISPLAY=wayland-1 "NIRI_SOCKET=$(sock wayland-1)"
 row niri "told so, under nothing" GAMESNACK_COMPOSITOR=niri
 row mango "told mango" GAMESNACK_COMPOSITOR=mango XDG_CURRENT_DESKTOP=niri

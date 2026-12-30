@@ -2,7 +2,8 @@
 # Which compositor this runs under. The same rule as shell/compositor/Choice.js,
 # which explains it; tests/compositor/choice.test.sh holds the two together.
 
-# compositor: prints "niri", "mango", "other" or what GAMESNACK_COMPOSITOR says.
+# compositor: prints "niri", "mango", "hyprland", "other" or what
+# GAMESNACK_COMPOSITOR says.
 compositor() {
     local name=${GAMESNACK_COMPOSITOR-} socket=${NIRI_SOCKET-} display=${WAYLAND_DISPLAY-}
     local theirs="" entry desktops=()
@@ -20,7 +21,7 @@ compositor() {
     IFS=: read -ra desktops <<<"${XDG_CURRENT_DESKTOP-}"
     for entry in "${desktops[@]}"; do
         case ${entry,,} in
-            niri | mango)
+            niri | mango | hyprland)
                 printf '%s' "${entry,,}"
                 return
                 ;;
@@ -28,6 +29,8 @@ compositor() {
     done
     if [[ -n ${MANGO_INSTANCE_SIGNATURE-} ]]; then
         printf mango
+    elif [[ -n ${HYPRLAND_INSTANCE_SIGNATURE-} ]]; then
+        printf hyprland
     elif [[ -n $socket && (-z $theirs || -z $display) ]]; then
         printf niri
     else
