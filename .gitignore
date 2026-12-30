@@ -1,7 +1,7 @@
 .tl-scratch/
 
 # build output
-build/
+/build/
 *.o
 
 # local data and secrets (sample fixtures under tests/ stay committable)

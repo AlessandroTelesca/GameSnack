@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=GameSnack
+Comment=Show the GameSnack game library
+Exec=gamesnack show
+Categories=Game;

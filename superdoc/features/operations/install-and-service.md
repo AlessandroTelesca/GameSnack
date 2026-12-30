@@ -1,38 +1,50 @@
 # Install and service - `install.sh` and the systemd unit
 
-`install.sh` installs GameSnack for the current user from a checkout. The checkout stays the program: only the link `~/.local/bin/gamesnack` and the user unit `gamesnack.service` are created, plus `build/`.
+`install.sh` installs GameSnack for the current user and follows the [ritz-get program spec](https://github.com/Ritze03/Ritz-get/blob/main/SPEC.md), version 1. The clone stays the program: outside it there are only symlinks into it.
+
+| Outside the clone | Points to |
+| --- | --- |
+| `~/.local/bin/gamesnack` | `bin/gamesnack` |
+| `$XDG_CONFIG_HOME/systemd/user/gamesnack.service` | `build/gamesnack.service`, generated |
+
+`systemctl enable` adds its own link under `graphical-session.target.wants/`.
 
 ## How it works
 
-**Install** (`install.sh:install`), in order:
+`install.sh` is ritz-get's `template/install.sh` with only the per-program section changed. *Why:* the spec owns the rest (arguments, root refusal, exit codes, `link`, `unlink_ours`); do not edit it here. POSIX sh, so `backend/lib/compositor.sh` cannot be sourced.
 
-1. Refuses a checkout path with a control character, `"` or `\`, *Why:* a systemd unit cannot take it safely.
-2. `install.sh:check_tools` (exit 69 if one is missing), then `install.sh:check_ownership`. A missing niri and Mango is only a warning.
-3. `install.sh:build`: meson into `build/`. A missing compiler, meson or ninja, or a failed build, is a note or warning, not an error.
-4. Links the command, `install.sh:write_unit` (temporary file, then rename), `daemon-reload`, `enable`; with `--now` also `reset-failed` and `restart`.
-5. Prints advice by `install.sh:installed_for`: the running compositor, or outside a session the installed one.
+**Install**, in order:
 
-**Ownership.** `install.sh:check_ownership` stops with exit 73 rather than overwrite what it did not create. A unit is ours if it starts with the marker line and a `# Checkout: <dir>` line (`install.sh:unit_checkout`). Another checkout's unit or link is replaced only if that checkout is gone. Do not change the marker or the two-line head of `systemd/gamesnack.service.in` without handling units written by older versions.
+1. `install.sh:check_tools`: every missing tool is a `missing:` line and exit 3. Then the refusals (exit 1): a checkout path with a control character, `"` or `\` (*Why:* a unit cannot take it safely), and files which are not ours. Nothing has changed yet.
+2. `install.sh:build`: meson into a fresh `build/meson/`, then `build/shortcuts2json` and `build/gamesnack-pad` are renamed over the old ones. *Why* fresh: a meson directory holds absolute paths and does not survive a moved clone. A failed build exits 1 and keeps the old programs. meson, ninja and a C compiler are required; SDL3 is optional (`note:`, no `gamesnack-pad`). The messages of meson are in `build/meson.log`.
+3. `install.sh:write_unit`, `install.sh:install_files`: the links, then the user manager if `systemctl --user show-environment` answers: `enable --now` on a first install (no command link before), `try-restart` later. Without a manager, or without a unit of ours to restart, a `restart:` line.
 
-**The unit** (`systemd/gamesnack.service.in`; `@CHECKOUT@` and `@ROOT@` are filled in, `@ROOT@` escaped by `install.sh:escape` for `%` and `$`):
+**The user's opt-out.** A later run links the unit only if `gamesnack.service` is still there. `systemctl disable` removes the link of a linked unit, so disabling keeps it away for good; `systemctl --user enable --now <clone>/build/gamesnack.service` brings it back. A masked unit is left alone.
 
-- `ConditionEnvironment=|NIRI_SOCKET` / `|MANGO_INSTANCE_SIGNATURE`: under another desktop the start is skipped without an error.
+**What is ours.** A command link to any `*/bin/gamesnack` or a dead one, a unit link to any `*/build/gamesnack.service` or a dead one: they are moved to this clone. *Why:* a moved clone, or a new one beside an old checkout, takes over. A real unit file is ours only if its first line is the marker (`install.sh:marker`), which the installer before ritz-get wrote; it is replaced by the link. Anything else is refused. Keep the marker as the first line of the template.
+
+**The unit** (`systemd/gamesnack.service.in`; `@ROOT@` is filled in, escaped for `%` and `$`):
+
+- `ConditionEnvironment=|NIRI_SOCKET` / `|MANGO_INSTANCE_SIGNATURE` / `|HYPRLAND_INSTANCE_SIGNATURE`: under another desktop the start is skipped without an error. It needs the variable in the environment of the systemd user manager.
 - `PartOf`, `After`, `Requisite=graphical-session.target`: it lives with the graphical session.
 - `ExecCondition` runs `systemd/check-free.sh`: exit 1 while another GameSnack holds the session lock, so there is no failure and no restart loop. Do not change the lock file name there or in `bin/gamesnack:run` alone.
 - `Restart=on-failure`, at most 5 starts in 60 s. No `RestartSteps`, see [docs/layer.md](../../../docs/layer.md#after-a-crash).
 
-**Uninstall** (`install.sh:remove`): ownership check, `disable --now` (if that fails, nothing is removed), removes unit and link, then `backend/hotkeys.sh uninstall` removes the [hotkeys](../settings/hotkeys.md) set on the settings page. An included hotkey file is emptied, not deleted. Settings, data, cache, `build/` and the checkout stay.
+**Remove** (`install.sh:remove_files`): only links into this clone. Only if the unit is one of them is the service disabled and stopped (*Why:* removing a second clone must not stop the first's). Config, data, cache, `build/` and the clone stay. [Hotkey](../settings/hotkeys.md) files beside the compositor's config are not touched (*Why:* the spec forbids editing user config); a `note:` names them. A real unit file of the old installer stays, with a `note:`.
+
+**Start menu.** `gamesnack.desktop` (`gamesnack show`) is installed by ritz-get when the user asks, never by `install.sh`.
 
 **Do not**
 
-- run it as root (exit 77), *Why:* it installs for the current user only;
+- run it as root, *Why:* it installs for the current user only;
+- write anything outside the clone but with `link`;
 - add a tool the runtime needs without adding it to `check_tools`, the fake tool list in `tests/install/lib.sh` and [docs/install.md](../../../docs/install.md#requirements).
 
-**Tests** (`tests/install/`, throwaway `HOME` with fake `systemctl` and `meson`): `install.test.sh`, `safety.test.sh` (ownership), `uninstall.test.sh`, `unit.test.sh` (odd paths, the lock condition), `compositors.test.sh` (messages and unit conditions).
+**Tests** (`tests/install/`, throwaway `HOME` with fake `systemctl` and `meson`): `install.test.sh`, `safety.test.sh` (ownership, upgrade from the old installer), `uninstall.test.sh`, `unit.test.sh` (odd paths, the lock condition, unit conditions). ritz-get's `tests/spec-check.sh` checks conformance. Never run `install.sh` in a test with the real `HOME` or user manager.
 
 ## Using it
 
-`./install.sh [--now] [--dry-run]` and `./install.sh --uninstall [--dry-run]`, from the checkout. Run it again after an update or after moving the checkout (delete `build/` first). Steps for users: [docs/install.md](../../../docs/install.md).
+`./install.sh --install` and `./install.sh --remove`, from the clone; `--yes` as ritz-get passes it. Run `--install` again after an update or after moving the clone. Its manifest `data:` folders are `~/.config/gamesnack`, `~/.local/share/gamesnack` and `~/.cache/gamesnack`. Steps for users: [docs/install.md](../../../docs/install.md).
 
 ## Related links
 

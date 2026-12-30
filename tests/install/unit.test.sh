@@ -11,7 +11,7 @@ for name in "plain" "with space" 'per%cent %h' 'dol$lar ${HOME} $$' "quo'te =; &
     co="$tmp/odd/$name"
     checkout "$co"
     rm -f "$link" "$unit"
-    installer
+    installer --install --yes
     check "$name: install" [ "$status" = 0 ]
     escaped=${co//%/%%}
     escaped=${escaped//\$/\$\$}
@@ -19,7 +19,7 @@ for name in "plain" "with space" 'per%cent %h' 'dol$lar ${HOME} $$' "quo'te =; &
     check "$name: link" [ "$link" -ef "$co/bin/gamesnack" ]
     if [[ -n $analyze ]]; then
         status=0
-        out=$("$analyze" --user verify "$unit" 2>&1) || status=$?
+        out=$("$analyze" --user verify "$co/build/gamesnack.service" 2>&1) || status=$?
         # Only what is said about this unit: others on the system are not ours.
         check "$name: verify" [ "$status:$(grep -c gamesnack <<<"$out")" = 0:0 ]
     fi
@@ -29,12 +29,11 @@ for name in 'double"quote' 'back\slash' $'new\nline'; do
     co="$tmp/refused/$name"
     checkout "$co"
     rm -f "$link" "$unit"
-    : >"$LOG"
-    installer
+    installer --install --yes
     check "$name: refused" [ "$status" = 1 ]
     check "$name: says why" has "Move the checkout"
     check "$name: nothing written" absent "$unit"
-    check "$name: nothing run" [ ! -s "$LOG" ]
+    check "$name: nothing run" unlogged '^(meson|systemctl)'
 done
 
 # condition: exit status of the ExecCondition script.
@@ -65,5 +64,26 @@ kill "$running"
 wait "$running" || true
 condition
 check "free again" [ "$status" = 0 ]
+
+# Under which desktops systemd would start it (systemd-analyze judges the
+# conditions by its own environment, so none of the user's units are touched).
+[[ -n $analyze ]] || exit "$fails"
+mapfile -t conditions < <(grep '^Condition' "$repo/systemd/gamesnack.service.in")
+check "the unit has conditions" [ "${#conditions[@]}" -gt 1 ]
+# starts yes|no WHAT VARIABLE=VALUE...: whether they hold with those alone.
+starts() {
+    local want=$1 what=$2 got=yes
+    shift 2
+    out=$(env -i "$@" "$analyze" condition "${conditions[@]}" 2>&1) || got=no
+    status=$got
+    check "unit: $what" [ "$got" = "$want" ]
+}
+starts yes "niri" WAYLAND_DISPLAY=wayland-1 NIRI_SOCKET=/x
+starts yes "mango" WAYLAND_DISPLAY=wayland-0 MANGO_INSTANCE_SIGNATURE=/x
+starts yes "Hyprland" WAYLAND_DISPLAY=wayland-1 HYPRLAND_INSTANCE_SIGNATURE=abc
+starts no "GNOME" WAYLAND_DISPLAY=wayland-0 XDG_CURRENT_DESKTOP=GNOME
+starts no "KDE" WAYLAND_DISPLAY=wayland-0 XDG_CURRENT_DESKTOP=KDE
+starts no "sway" WAYLAND_DISPLAY=wayland-1 XDG_CURRENT_DESKTOP=sway SWAYSOCK=/x
+starts no "no display" NIRI_SOCKET=/x
 
 exit "$fails"

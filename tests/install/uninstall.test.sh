@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Uninstall removes its own two files and nothing of the user's.
+# --remove takes away its own links and nothing of the user's.
 set -euo pipefail
 # shellcheck source=tests/install/lib.sh
 . "$(dirname -- "${BASH_SOURCE[0]}")/lib.sh"
@@ -10,61 +10,75 @@ echo '{}' >"$XDG_DATA_HOME/gamesnack/state.json"
 echo '[]' >"$XDG_CACHE_HOME/gamesnack/library.json"
 echo other >"${unit%/*}/other.service"
 
-installer --uninstall
-check "nothing installed" [ "$status" = 0 ]
-check "nothing run then" [ ! -s "$LOG" ]
-
-installer
-: >"$LOG"
 before=$(snapshot)
-installer --uninstall --dry-run
-check "dry run changes nothing" [ "$(snapshot)" = "$before" ]
-check "dry run runs nothing" [ ! -s "$LOG" ]
+installer --remove --yes
+check "nothing installed" [ "$status" = 0 ]
+check "nothing installed: nothing changed" [ "$(snapshot)" = "$before" ]
+check "nothing installed: nothing stopped" unlogged 'disable|stop'
 
-fake systemctl '[[ $2 != disable ]]'
-installer --uninstall
-check "disable failure" [ "$status" = 1 ]
-check "unit kept" [ -f "$unit" ]
-check "link kept" [ -L "$link" ]
-
-fake systemctl
-: >"$LOG"
-installer --uninstall
-check "uninstall succeeds" [ "$status" = 0 ]
+installer --install --yes
+mkdir -p "${wants%/*}"
+ln -s "$co/build/gamesnack.service" "$wants"
+rm "$tmp/bin/meson" "$tmp/bin/cc" "$tmp/bin/ninja"
+installer --remove --yes
+check "remove needs no build tools" [ "$status" = 0 ]
 check "disabled and stopped" logged "systemctl --user disable --now gamesnack.service"
 check "daemon-reload" logged "systemctl --user daemon-reload"
 check "unit gone" absent "$unit"
+check "wants gone" absent "$wants"
 check "link gone" absent "$link"
 for file in "$XDG_CONFIG_HOME/gamesnack/settings.json" "$XDG_DATA_HOME/gamesnack/state.json" \
     "$XDG_CACHE_HOME/gamesnack/library.json" "${unit%/*}/other.service"; do
     check "kept $file" [ -f "$file" ]
 done
-check "paths printed" has "$XDG_DATA_HOME/gamesnack"
+check "no hotkey note without hotkeys" [ "${out/note: hotkeys}" = "$out" ]
+fake meson "$meson"
+fake cc
+fake ninja
 
-# Hotkeys from the settings page. niri includes the file, so it stays, empty of
-# binds; the config is not touched.
-config=$XDG_CONFIG_HOME/niri/config.kdl
-ours=$XDG_CONFIG_HOME/niri/gamesnack.kdl
-mkdir -p "${config%/*}"
-printf 'include "gamesnack.kdl"\nbinds { }\n' >"$config"
-printf 'binds {\n    Super+G hotkey-overlay-title="Show or hide GameSnack" { spawn "gamesnack" "toggle"; }\n}\n' >"$ours"
-installer
-before=$(snapshot)
-installer --uninstall --dry-run
-check "dry run leaves the hotkeys" [ "$(snapshot)" = "$before" ]
-check "dry run says so" has "hotkeys.sh uninstall"
-text=$(<"$config")
-installer --uninstall
-check "uninstall with hotkeys" [ "$status" = 0 ]
-check "file kept for the include" [ -f "$ours" ]
-check "without binds" [ "$(grep -c binds "$ours")" = 0 ]
-check "config untouched" [ "$(<"$config")" = "$text" ]
-check "what is left is said" has 'delete the line include "gamesnack.kdl"'
+# Partly installed: the command link is gone.
+installer --install --yes
+rm "$link"
+installer --remove --yes
+check "partly installed" [ "$status" = 0 ]
+check "partly installed: unit gone" absent "$unit"
 
-# Not included: the file goes.
-printf 'binds { }\n' >"$config"
-installer
-installer --uninstall
-check "a file nobody includes is removed" absent "$ours"
+# A manager which refuses does not keep the links.
+installer --install --yes
+fake systemctl '[[ $2 != disable ]]'
+installer --remove --yes
+check "disable failure" [ "$status" = 0 ]
+check "disable failure is told" has "note: could not stop the service"
+check "disable failure: unit gone" absent "$unit"
+fake systemctl
+
+# A unit disabled by hand is still stopped.
+installer --install --yes
+rm "$unit"
+installer --remove --yes
+check "disabled by hand: stopped" logged "systemctl --user stop gamesnack.service"
+
+# The old installer's unit is a file: not deleted, but told.
+printf '%s\n' "$marker" >"$unit"
+installer --remove --yes
+check "old unit: remove" [ "$status" = 0 ]
+check "old unit: kept" [ -f "$unit" ]
+check "old unit: told" has "written by an older install.sh"
+rm "$unit"
+
+# Hotkeys set on the settings page are the user's: named, not touched.
+mkdir -p "$XDG_CONFIG_HOME/niri" "$HOME/.config/mango" "$XDG_CONFIG_HOME/hypr"
+printf 'include "gamesnack.kdl"\n' >"$XDG_CONFIG_HOME/niri/config.kdl"
+echo 'binds { }' >"$XDG_CONFIG_HOME/niri/gamesnack.kdl"
+echo '# keys' >"$HOME/.config/mango/gamesnack.conf"
+echo '-- keys' >"$XDG_CONFIG_HOME/hypr/gamesnack.lua"
+installer --install --yes
+before=$(command find "$XDG_CONFIG_HOME"/{niri,mango,hypr} -type f -exec sha256sum {} + | sort)
+installer --remove --yes
+check "hotkeys: remove" [ "$status" = 0 ]
+for file in niri/gamesnack.kdl mango/gamesnack.conf hypr/gamesnack.lua; do
+    check "hotkeys: $file named" has "note: hotkeys stay in $XDG_CONFIG_HOME/$file"
+done
+check "hotkeys: untouched" [ "$(command find "$XDG_CONFIG_HOME"/{niri,mango,hypr} -type f -exec sha256sum {} + | sort)" = "$before" ]
 
 exit "$fails"
