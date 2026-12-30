@@ -133,14 +133,14 @@ stop
 wait_for "the surface to go away" no_surface
 log_clean
 
-# Hyprland, for which there is no adapter yet, gets the same one.
+# sway, for which there is no adapter, gets the same one.
 : >"$log"
-generic XDG_CURRENT_DESKTOP=Hyprland
-(($(lines "$log" "gamesnack: no support for this compositor") == 1)) || die "Hyprland: not the generic adapter"
-stays_off "Hyprland"
+generic XDG_CURRENT_DESKTOP=sway
+(($(lines "$log" "gamesnack: no support for this compositor") == 1)) || die "sway: not the generic adapter"
+stays_off "sway"
 nav_on
 press Escape
 nav_ended escape
-[[ ! -s $work/niri-calls ]] || die "Hyprland: niri was called: $(cat "$work/niri-calls")"
+[[ ! -s $work/niri-calls ]] || die "sway: niri was called: $(cat "$work/niri-calls")"
 stop
 log_clean

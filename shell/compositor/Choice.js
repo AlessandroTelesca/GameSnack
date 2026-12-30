@@ -1,7 +1,7 @@
 .pragma library
 
-// Which compositor this runs under: "niri", "mango" or "other". env gives the
-// value of an environment variable by its name. backend/lib/compositor.sh has
+// Which compositor this runs under: "niri", "mango", "hyprland" or "other". env
+// gives the value of an environment variable by its name. backend/lib/compositor.sh has
 // the same rule, and tests/compositor/choice.test.sh holds the two together.
 //
 // GAMESNACK_COMPOSITOR, if set, decides (for the tests, and as a way out should
@@ -24,9 +24,10 @@ function compositor(env) {
     if (theirs !== "" && theirs === display) return "niri";
 
     for (const name of value("XDG_CURRENT_DESKTOP").toLowerCase().split(":"))
-        if (name === "niri" || name === "mango") return name;
+        if (name === "niri" || name === "mango" || name === "hyprland") return name;
 
     if (value("MANGO_INSTANCE_SIGNATURE") !== "") return "mango";
+    if (value("HYPRLAND_INSTANCE_SIGNATURE") !== "") return "hyprland";
     if (socket !== "" && (theirs === "" || display === "")) return "niri";
     return "other";
 }
