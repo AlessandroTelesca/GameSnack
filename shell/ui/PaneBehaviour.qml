@@ -12,15 +12,16 @@ Pane {
 
     readonly property var hotkeys: page.hotkeys
     readonly property var info: hotkeys.info
-    readonly property var actions: ["toggle", "nav", "settings"]
-    readonly property var names: ({ toggle: "Show or hide GameSnack", nav: "Keyboard navigation",
-        settings: "Open the settings" })
+    readonly property var actions: ["toggle", "show", "hide", "nav", "settings"]
+    readonly property var names: ({ toggle: "Show or hide GameSnack", show: "Show GameSnack",
+        hide: "Hide GameSnack", nav: "Keyboard navigation", settings: "Open the settings" })
     // The variable is for the tests.
     readonly property int limit: Number(Quickshell.env("GAMESNACK_CAPTURE_MS")) || 10000
 
     // The action which waits for its keys, "" if none does.
     property string action
-    // The run which is awaited: {token, about, command}, or null.
+    // The run which is awaited: {token, about, command, own}, or null; "own"
+    // for a set which leaves the line to the user.
     property var awaited: null
     // What there is to say, below the row of which action.
     property string told
@@ -28,6 +29,14 @@ Pane {
     property bool bad
 
     readonly property Pane include: PaneInclude { page: pane.page }
+    readonly property Pane manual: PaneManual {
+        page: pane.page
+        behaviour: pane
+    }
+    // Of the file which the config is to load.
+    readonly property string file: info?.file.split("/").pop() ?? ""
+    // Our file is there and the config does not load it.
+    readonly property string unloaded: "Set, but your config does not load " + file + " yet."
 
     // Mango takes the keys when it reads its config again, as it does after a
     // hotkey is set or removed. Running for as long as that may take.
@@ -38,13 +47,13 @@ Pane {
 
     // What was said is over once the section is left.
     readonly property bool inSight: page.pane === pane
-    onInSightChanged: if (!inSight && page.sub !== include) told = ""
+    onInSightChanged: if (!inSight && page.sub !== include && page.sub !== manual) told = ""
 
     ids: ["autoNavigation", "note:hotkeys"].concat(
         info === null ? ["note:reading"]
         : !info.supported ? ["note:unsupported"].concat(actions.map(action => "note:command:" + action))
-        : (info.problem !== "" ? ["note:problem"] : []).concat(actions.map(action => "hotkey:" + action),
-            ["note:keys"]))
+        : (info.problem !== "" ? ["note:problem"] : []).concat(info.manual ? ["manual"] : [],
+            actions.map(action => "hotkey:" + action), ["note:keys"]))
 
     function tell(about: string, text: string, isBad: bool): void {
         told = about;
@@ -74,11 +83,12 @@ Pane {
     }
 
     function ask(about: string, command: string, input: var): void {
-        awaited = { token: hotkeys.run(command, input), about: about, command: command };
+        awaited = { token: hotkeys.run(command, input), about: about, command: command,
+            own: input?.manual === true };
     }
 
-    function set(about: string, combination: string, allowed: bool): void {
-        ask(about, "set", { action: about, key: combination, include: allowed });
+    function set(about: string, combination: string, allowed: bool, own: bool): void {
+        ask(about, "set", { action: about, key: combination, include: allowed, manual: own });
     }
 
     function remove(about: string): void {
@@ -114,17 +124,24 @@ Pane {
             pane.awaited = null;
             if (reply.ok && run.command !== "check" && pane.info?.compositor === "mango"
                     && pane.page.session.navActive) pane.reread.restart();
+            const instructed = pane.page.pane === pane.manual;
             if (!reply.ok) {
                 pane.tell(run.about, pane.page.short(reply.error.message), true);
+                if (instructed) pane.manual.problem = pane.message;
+            } else if (run.command === "reload") {
+                pane.manual.checked = true;
             } else if (run.command === "remove") {
                 pane.tell(run.about, "Removed.", false);
             } else if (run.command === "set") {
-                pane.tell(run.about, "Set. It works from now on.", false);
+                pane.tell(run.about, reply.manual ? pane.unloaded : "Set. It works from now on.", false);
+                if (run.own && pane.page.pane === pane) pane.page.open(pane.manual);
+                else if (instructed && !reply.manual) pane.page.close();
             } else if (!reply.needsInclude) {
-                pane.set(run.about, reply.key, false);
+                pane.set(run.about, reply.key, false, false);
             } else if (pane.page.pane === pane) {
                 // The one time that the compositor's config is touched, and only if asked.
-                pane.include.ask(reply, () => pane.set(run.about, reply.key, true));
+                pane.include.ask(reply, () => pane.set(run.about, reply.key, true, false),
+                    () => pane.set(run.about, reply.key, false, true));
                 pane.page.open(pane.include);
             }
         }
@@ -161,6 +178,14 @@ Pane {
                 + "keys in its config:" };
         case "note:problem":
             return { kind: "note", warning: true, text: page.short(info?.problem ?? "") };
+        case "manual": {
+            const bound = manual.bound !== "";
+            return {
+                kind: "button", label: bound ? unloaded : "Your config does not load " + file + " yet.",
+                action: "Instructions", warning: bound, detail: bound ? "The hotkeys work once it does." : "",
+                activate: () => page.open(manual)
+            };
+        }
         case "note:keys":
             return { kind: "note", text: "Use Super, Ctrl or Alt with a key, or an F key. A combination which "
                 + (info?.name ?? "the compositor")

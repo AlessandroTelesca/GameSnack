@@ -250,7 +250,7 @@ eq "a third ($err)" 0 "$status"
 eq "the config is not written again" "$config_before" "$(stat -c '%i %y' "$config")"
 eq "one include" 1 "$(grep -c gamesnack "$config")"
 call status
-eq "all three" "Super+Shift+G Super+Shift+N F9" "$(get '[.binds[].key] | join(" ")')"
+eq "all three" "Super+Shift+G Super+Shift+N F9" "$(get '[.binds.toggle, .binds.nav, .binds.settings | .key] | join(" ")')"
 valid "three hotkeys"
 set_ nav Super+Shift+M false
 eq "changed" "Super+Shift+M" "$(get .binds.nav.key)"
@@ -428,7 +428,7 @@ if ((EUID != 0)); then
     chmod 400 "$config"
     refused_as_is "a read-only config" "is not writable"
     press toggle 0x47 34 M
-    eq "said before the user is asked" 1 "$status"
+    eq "said before the user is asked" "0 true" "$status $(get '.blocked | test("is not writable")')"
 fi
 fresh
 ln -sfn "$tmp/nowhere" "$config"
@@ -460,7 +460,7 @@ no_leftovers "refused by niri"
 # No config at all.
 rm -rf -- "${XDG_CONFIG_HOME:?}"
 call status
-eq "no config: status" "0 true" "$status $(get '.problem | test("is not there")')"
+eq "no config: status" "0 true" "$status $(get '.blocked | test("is not there")')"
 set_ toggle Super+G
 eq "no config: set" 1 "$status"
 [[ ! -e $XDG_CONFIG_HOME ]] || fail "a config was made"
@@ -497,25 +497,85 @@ GAMESNACK_LOCK_WAIT=1 set_ toggle Super+G
 eq "while locked" 75 "$status"
 exec 8<&-
 
-# ------------------------------------------------------------------ uninstall
+# ------------------------------------------------------------------ the line added by hand
+
+# own ACTION KEY: "set", leaving the line to the user.
+own() {
+    call set "{\"action\":\"$1\",\"key\":\"$2\",\"manual\":true}"
+}
 
 fresh
-set_ toggle Super+G
 cp "$config" "$tmp/before.kdl"
-call uninstall
-eq "uninstall" "0 true" "$status $(get .kept)"
-[[ -e $ours ]] || fail "the included file is gone"
-[[ $(cat "$ours") != *binds* ]] || fail "binds left"
-cmp -s "$config" "$tmp/before.kdl" || fail "uninstall changed the config"
-valid "after uninstall"
-run bash "$hotkeys" uninstall
-has "what is left is said" "$out" "delete the line $line"
-# Not included any more: the file goes.
-printf 'binds { }\n' >"$config"
-call uninstall
-eq "uninstall, not included" "0 false" "$status $(get .kept)"
-[[ ! -e $ours ]] || fail "the file stayed"
-call uninstall
-eq "uninstall of nothing" 0 "$status"
+call status
+eq "before" "false false top  include \"$ours\"" \
+    "$(get '"\(.manual) \(.included) \(.where) \(.blocked) \(.manualLine)"')"
+own toggle Super+G
+eq "by hand ($err)" "0 true false" "$status $(get '"\(.manual) \(.included)"')"
+cmp -s "$config" "$tmp/before.kdl" || fail "by hand: the config changed"
+[[ ! -e $backup ]] || fail "by hand: a copy of the config"
+has "by hand: the file" "$(cat "$ours")" '"toggle"'
+# Further keys go the same way, unasked, and the page is not told to ask.
+press show 0x47 34 MS
+eq "check while by hand" "true false" "$(get '"\(.ok) \(.needsInclude)"')"
+set_ show Super+Shift+G false
+eq "a second ($err)" "0 true" "$status $(get .manual)"
+set_ hide Super+Shift+H false
+eq "a third ($err)" 0 "$status"
+has "show" "$(cat "$ours")" "Super+Shift+G hotkey-overlay-title=\"Show GameSnack\" { spawn \"$root/bin/gamesnack\" \"show\"; }"
+has "hide" "$(cat "$ours")" "\"Hide GameSnack\" { spawn \"$root/bin/gamesnack\" \"hide\"; }"
+call status
+eq "read back" "Super+G Super+Shift+G Super+Shift+H" "$(get '[.binds.toggle, .binds.show, .binds.hide | .key] | join(" ")')"
+set_ hide Super+Shift+G false
+eq "show's for hide" 65 "$status"
+call remove '{"action":"hide"}'
+eq "removed by hand ($err)" "0 " "$status $(get .binds.hide.key)"
+[[ $(cat "$ours") != *Hide* ]] || fail "hide stayed"
+cmp -s "$config" "$tmp/before.kdl" || fail "by hand: the config changed after all"
+no_leftovers "by hand"
+# The line in a file which a file of the config includes.
+mkdir "$dir/deeper"
+printf 'include "deeper/a.kdl"\n' >>"$config"
+printf 'include "%s"\n' "$ours" >"$dir/deeper/a.kdl"
+valid "the line by hand"
+call reload
+eq "found further down ($err)" "0 true false" "$status $(get '"\(.included) \(.manual)"')"
+# A bind of the user's own before the line loses, one after it wins.
+printf 'binds {\n    Mod+G { close-window; }\n}\n' >"$dir/deeper/first.kdl"
+printf 'include "deeper/first.kdl"\ninclude "deeper/a.kdl"\n' >"$config"
+call status
+eq "theirs first" "close-window false" "$(get '"\(.binds.toggle.taken) \(.binds.toggle.theirsWin)"')"
+printf 'include "deeper/a.kdl"\ninclude "deeper/first.kdl"\n' >"$config"
+call status
+eq "theirs last" "close-window true" "$(get '"\(.binds.toggle.taken) \(.binds.toggle.theirsWin)"')"
+
+# The automatic way can be chosen later.
+fresh
+own toggle Super+G
+set_ toggle Super+G true
+eq "then automatic ($err)" "0 true false" "$status $(get '"\(.included) \(.manual)"')"
+eq "the line now" "$line" "$(head -n 1 "$config")"
+
+# A config niri refuses already, a read-only one, a link to nothing, none at all.
+fresh $'no-such-setting {\n}\n'
+own toggle Super+G
+eq "beside a broken config ($err)" 0 "$status"
+niri validate -c "$ours" >/dev/null 2>&1 || fail "the file alone is refused"
+if ((EUID != 0)); then
+    fresh
+    chmod 400 "$config"
+    press toggle 0x47 34 M
+    eq "read-only: check" "true true" "$(get '"\(.needsInclude) \(.blocked | test("is not writable"))"')"
+    own toggle Super+G
+    eq "read-only: by hand ($err)" 0 "$status"
+    cmp -s "$config" <(printf '%s' "$plain") || fail "read-only: the config changed"
+fi
+fresh
+ln -sfn "$tmp/nowhere" "$config"
+own toggle Super+G
+eq "a link to nothing: by hand ($err)" 0 "$status"
+rm -rf -- "${XDG_CONFIG_HOME:?}"
+own toggle Super+G
+eq "no config: by hand ($err)" 0 "$status"
+[[ -e $ours && ! -e $config ]] || fail "no config: the wrong files"
 
 finish
