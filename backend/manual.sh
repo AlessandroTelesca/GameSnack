@@ -3,17 +3,26 @@
 # ${XDG_DATA_HOME:-~/.local/share}/gamesnack/games.json (see lib/games.sh).
 # A scan is needed afterwards for a change to show in the library.
 #
-# usage: manual.sh [--json] add --title T [--cover F] [--hero F] [--logo F] -- COMMAND [ARGS...]
-#        manual.sh [--json] add --desktop FILE_OR_ID [--title T] [--cover F] [--hero F] [--logo F] [-- COMMAND [ARGS...]]
-#        manual.sh [--json] edit ID [--title T] [--cover F] [--hero F] [--logo F] [-- COMMAND [ARGS...]]
+# usage: manual.sh [--json] add --title T [--cover F | --icon I] [--hero F] [--logo F] -- COMMAND [ARGS...]
+#        manual.sh [--json] add --desktop FILE_OR_ID [--title T] [--cover F | --icon I] [--hero F] [--logo F] [-- COMMAND [ARGS...]]
+#        manual.sh [--json] edit ID [--title T] [--cover F | --icon I] [--hero F] [--logo F] [-- COMMAND [ARGS...]]
 #        manual.sh [--json] remove ID
 #        manual.sh [--json] list
 #        manual.sh [--json] art ID cover|hero|logo FILE
 #        manual.sh [--json] art ID cover|hero|logo --clear
+#        manual.sh [--json] art ID cover --icon I
+#        manual.sh [--json] desktop FILE_OR_ID
 #
 # ID is "manual:..." for edit and remove, and any id of the library for art. An
 # empty F ("") means no image. Images are PNG, JPEG or WebP up to 30 MiB, and are
 # copied to .../gamesnack/artwork/manual/.
+#
+# --icon makes a cover of an icon: I is an image file (also SVG) or the name of
+# an icon, which is looked for in the current theme, in hicolor and in pixmaps,
+# the largest one. With ImageMagick it is set in the middle of a 600x900 cover,
+# without it used as it is. An SVG needs rsvg-convert or ImageMagick.
+#
+# desktop adds nothing: it says what "add --desktop" would.
 #
 # A desktop entry is started with "gio launch FILE", which follows later changes
 # of the entry and handles its Exec, Path and Terminal keys.
@@ -24,6 +33,8 @@
 #     remove     "id"
 #     list       "games": [...], "art": {ID: {KIND: path}}
 #     art        "id", "art": {cover, hero, logo}, "" where nothing is set
+#     desktop    "title", "command", "icon" (a file, "" if none is found),
+#                "iconName" (as the entry has it)
 #   {"ok": false, "warnings": [], "error": {"status": N, "message": ""}}
 # Warnings and errors also go to stderr.
 #
@@ -250,9 +261,18 @@ art_value() {
 
 # ---------------------------------------------------------------- desktop entries
 
+# Sets dirs to the data directories, the user's first.
+data_dirs() {
+    local data=${XDG_DATA_HOME-}
+    [[ $data == /* ]] || data=$HOME/.local/share
+    IFS=: read -r -d '' -a dirs < <(printf '%s:%s:%s:%s\0' "$data" \
+        "${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" "$data/flatpak/exports/share" \
+        "${GAMESNACK_FLATPAK_DIR:-/var/lib/flatpak}/exports/share") || true
+}
+
 # find_desktop FILE_OR_ID: sets desktop_file.
 find_desktop() {
-    local arg=$1 data dirs dir id candidate file names=()
+    local arg=$1 dirs dir id candidate file names=()
     if [[ $arg == */* ]]; then
         [[ -f $arg ]] || die 66 "no such desktop file: $arg"
         desktop_file=$arg
@@ -264,11 +284,7 @@ find_desktop() {
     # An id may itself end in ".desktop", such as org.telegram.desktop.
     names+=("$arg.desktop")
 
-    data=${XDG_DATA_HOME-}
-    [[ $data == /* ]] || data=$HOME/.local/share
-    IFS=: read -r -d '' -a dirs < <(printf '%s:%s:%s:%s\0' "$data" \
-        "${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" "$data/flatpak/exports/share" \
-        "${GAMESNACK_FLATPAK_DIR:-/var/lib/flatpak}/exports/share") || true
+    data_dirs
     for dir in "${dirs[@]}"; do
         [[ $dir == /* ]] || continue
         dir=${dir%/}/applications
@@ -371,6 +387,122 @@ desktop_cover() {
     store_art "$icon"
 }
 
+# ---------------------------------------------------------------- icons
+
+image_magick() {
+    command -v magick || command -v convert
+}
+
+# The icon theme of GTK, or nothing.
+icon_theme() {
+    local config=${XDG_CONFIG_HOME-} theme=""
+    [[ $config == /* ]] || config=$HOME/.config
+    [[ ! -r $config/gtk-3.0/settings.ini ]] ||
+        theme=$(sed -n 's/^[ \t]*gtk-icon-theme-name[ \t]*=[ \t]*//p' "$config/gtk-3.0/settings.ini" | head -n 1)
+    if [[ -z $theme ]] && command -v gsettings >/dev/null; then
+        theme=$(gsettings get org.gnome.desktop.interface icon-theme 2>/dev/null) || theme=""
+        theme=${theme//\'/}
+    fi
+    [[ $theme == */* || $theme == .* ]] || printf '%s' "$theme"
+}
+
+# find_icon NAME: sets icon_file to the largest file of that name, or "". An SVG
+# counts as largest if it can be converted.
+find_icon() {
+    local name=${1%.@(png|svg|xpm)} dirs dir theme file type size best=0 rank svg=0 magick=0
+    local themes=() places=() found=()
+    icon_file=""
+    [[ -n $name && $name != */* && $name != *[\*\?\[]* ]] || return 0
+    image_magick >/dev/null && magick=1
+    ((!magick)) && ! command -v rsvg-convert >/dev/null || svg=1
+    data_dirs
+    theme=$(icon_theme)
+    [[ -z $theme || $theme == hicolor ]] || themes+=("$theme")
+    themes+=(hicolor)
+    for theme in "${themes[@]}"; do
+        places+=("$HOME/.icons/$theme")
+        for dir in "${dirs[@]}"; do
+            [[ $dir != /* ]] || places+=("${dir%/}/icons/$theme")
+        done
+    done
+    for dir in "${dirs[@]}"; do
+        [[ $dir != /* ]] || places+=("${dir%/}/pixmaps")
+    done
+    for dir in "${places[@]}"; do
+        [[ -d $dir ]] || continue
+        mapfile -d '' -t found < <(find -L "$dir" -type f \
+            \( -name "$name.png" -o -name "$name.svg" -o -name "$name.xpm" \) -print0 2>/dev/null)
+        for file in "${found[@]}"; do
+            case $file in
+                *.svg) rank=$((svg * 1000000)) ;;
+                *.xpm) rank=$magick ;;
+                *)
+                    size=$(image_size "$file" png) || continue
+                    rank=${size%% *}
+                    ;;
+            esac
+            # An SVG which cannot be converted is better than nothing: it says
+            # what is missing.
+            if ((rank > best)) || [[ -z $icon_file ]]; then
+                best=$rank
+                icon_file=$file
+            fi
+        done
+    done
+}
+
+# icon_cover NAME_OR_FILE: makes a cover of the icon, and sets art_path to it.
+icon_cover() {
+    local icon=$1 source type="" magick render
+    [[ -n $icon ]] || die 64 "--icon needs a name or a file"
+    if [[ $icon == */* ]]; then
+        [[ -e $icon ]] || die 66 "no such file: $icon"
+        [[ -f $icon && -r $icon ]] || die 65 "not a file which can be read: $icon"
+        icon_file=$icon
+    else
+        find_icon "$icon"
+        [[ -n $icon_file ]] || die 66 "no icon of that name: $icon"
+    fi
+    (($(stat -L -c %s -- "$icon_file") <= max_image)) || die 65 "larger than 30 MiB: $icon_file"
+    magick=$(image_magick) || magick=""
+    type=$(image_type "$icon_file") || type=${icon_file##*.}
+    # A copy of a plain name: ImageMagick reads more into a name than the file.
+    case ${type,,} in
+        png | jpg | webp | xpm)
+            source=$work/icon.${type,,}
+            cp -- "$icon_file" "$source" || die 1 "cannot read $icon_file"
+            ;;
+        svg)
+            source=$work/icon.png
+            if command -v rsvg-convert >/dev/null; then
+                rsvg-convert -w 512 -h 512 -a -o "$source" <"$icon_file" 2>/dev/null ||
+                    die 65 "the SVG icon cannot be converted: $icon_file"
+            elif [[ -n $magick ]]; then
+                cp -- "$icon_file" "$work/icon.svg"
+                "$magick" -background none -density 384 "svg:$work/icon.svg" -resize 512x512 "png:$source" 2>/dev/null ||
+                    die 65 "the SVG icon cannot be converted: $icon_file"
+            else
+                die 1 "an SVG icon needs rsvg-convert or ImageMagick: $icon_file"
+            fi
+            type=png
+            ;;
+        *) die 65 "not an image which can be used as an icon: $icon_file" ;;
+    esac
+    if [[ -z $magick ]]; then
+        [[ $type != xpm ]] || die 1 "an XPM icon needs ImageMagick: $icon_file"
+        warn "ImageMagick is not installed, the icon is used as it is"
+        store_art "$source"
+        return
+    fi
+    # The icon in the middle, on itself blurred and darkened.
+    render=("$magick" "(" "${type,,}:$source[0]" -background "#202028" -flatten
+        -resize "60x90^" -gravity center -extent 60x90 -blur 0x8 -resize "600x900!" -modulate 60 ")"
+        "(" "${type,,}:$source[0]" -resize 400x400 ")" -gravity center -composite -strip
+        "png:$work/cover.png")
+    "${render[@]}" 2>/dev/null || die 65 "the icon cannot be read: $icon_file"
+    store_art "$work/cover.png"
+}
+
 # What "gio launch" would fail on later.
 check_entry_program() {
     local exec=${entry[Exec]-} try=${entry[TryExec]-} program
@@ -440,6 +572,30 @@ answer_game() {
     fi
 }
 
+do_desktop() {
+    local desktop_file="" icon_file="" name
+    local -A entry=()
+    ((${#positional[@]} == 1)) || die 64 "desktop needs one file or id"
+    find_desktop "${positional[0]}"
+    read_desktop
+    name=${entry[Icon]-}
+    valid_text "$desktop_file" "${entry[Name]-}" "$name"
+    check_entry_program
+    if [[ $name == /* ]]; then
+        [[ ! -f $name ]] || icon_file=$name
+    else
+        find_icon "$name"
+    fi
+    if ((json)); then
+        respond true --arg title "${entry[Name]-}" --arg file "$desktop_file" \
+            --arg icon "$icon_file" --arg name "$name" \
+            '{title: $title, command: ["gio", "launch", $file], icon: $icon, iconName: $name}'
+    else
+        printf 'title\t%s\ncommand\tgio launch %s\nicon\t%s\n' "$(shown "${entry[Name]-}")" \
+            "$(shown "$desktop_file")" "$(shown "$icon_file")"
+    fi
+}
+
 do_add() {
     local title id kind desktop_file="" art_path=""
     local -A entry=() art=([cover]="" [hero]="" [logo]="")
@@ -465,7 +621,10 @@ do_add() {
     lock
     load
     for kind in cover hero logo; do
-        if [[ -n ${option[$kind]+set} ]]; then
+        if [[ $kind == cover && -n ${option[icon]+set} ]]; then
+            icon_cover "${option[icon]}"
+            art[cover]=$art_path
+        elif [[ -n ${option[$kind]+set} ]]; then
             art_value "${option[$kind]}"
             art[$kind]=$art_path
         elif [[ $kind == cover && -n ${option[desktop]+set} ]]; then
@@ -502,8 +661,12 @@ do_edit() {
         change --arg id "$id" --slurpfile value "$work/command" '(.games[] | select(.id == $id)).command = $value[0]'
     fi
     for kind in cover hero logo; do
-        [[ -n ${option[$kind]+set} ]] || continue
-        art_value "${option[$kind]}"
+        if [[ $kind == cover && -n ${option[icon]+set} ]]; then
+            icon_cover "${option[icon]}"
+        else
+            [[ -n ${option[$kind]+set} ]] || continue
+            art_value "${option[$kind]}"
+        fi
         change --arg id "$id" --arg kind "$kind" --arg value "$art_path" '(.games[] | select(.id == $id))[$kind] = $value'
     done
     save
@@ -546,7 +709,10 @@ do_list() {
 
 do_art() {
     local id kind file="" manual=0 art_path=""
-    if [[ -n ${option[clear]+set} ]]; then
+    if [[ -n ${option[icon]+set} ]]; then
+        [[ -z ${option[clear]+set} ]] || die 64 "--icon and --clear do not go together"
+        ((${#positional[@]} == 2)) && [[ ${positional[1]} == cover ]] || die 64 "art --icon needs an id and cover"
+    elif [[ -n ${option[clear]+set} ]]; then
         ((${#positional[@]} == 2)) || die 64 "art --clear needs an id and cover, hero or logo"
     else
         ((${#positional[@]} == 3)) || die 64 "art needs an id, cover, hero or logo, and a file or --clear"
@@ -563,7 +729,11 @@ do_art() {
     lock
     load
     ((!manual)) || need_game "$id"
-    art_value "$file"
+    if [[ -n ${option[icon]+set} ]]; then
+        icon_cover "${option[icon]}"
+    else
+        art_value "$file"
+    fi
     # A manual game holds its own images.
     if ((manual)); then
         change --arg id "$id" --arg kind "$kind" --arg value "$art_path" '(.games[] | select(.id == $id))[$kind] = $value'
@@ -610,7 +780,7 @@ while (($#)); do
             ;;
         --json) json=1 ;;
         -h | --help) help=1 ;;
-        --title | --cover | --hero | --logo | --desktop)
+        --title | --cover | --hero | --logo | --desktop | --icon)
             if (($# < 2)); then
                 problem=${problem:-"$1 needs a value"}
             else
@@ -649,10 +819,10 @@ trap 'exit 143' TERM
 trap 'exit 129' HUP
 
 case $command in
-    add) allowed=" title cover hero logo desktop " ;;
-    edit) allowed=" title cover hero logo " ;;
-    remove | list) allowed=" " ;;
-    art) allowed=" clear " ;;
+    add) allowed=" title cover hero logo desktop icon " ;;
+    edit) allowed=" title cover hero logo icon " ;;
+    remove | list | desktop) allowed=" " ;;
+    art) allowed=" clear icon " ;;
     "")
         ((json)) || usage >&2
         die 64 "no command"
@@ -666,6 +836,7 @@ esac
 for name in "${!option[@]}"; do
     [[ $allowed == *" $name "* ]] || die 64 "$command does not take --$name"
 done
+[[ -z ${option[icon]+set} || -z ${option[cover]+set} ]] || die 64 "--icon and --cover do not go together"
 
 work=$(mktemp -d) || die 1 "cannot create a temporary directory"
 "do_$command"

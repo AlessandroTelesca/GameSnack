@@ -119,7 +119,7 @@ eq "--json as an argument" "true --json" "$(stored "$id" '.command | join(" ")')
 manual --help
 eq "help: status" 0 "$status"
 has "help" "$out" "usage: manual.sh [--json] add --title T"
-eq "help: lines" 7 "$(wc -l <<<"$out")"
+eq "help: lines" 9 "$(wc -l <<<"$out")"
 
 no_leftovers
 finish
